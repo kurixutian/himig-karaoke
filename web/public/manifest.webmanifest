@@ -1,0 +1,9 @@
+{
+  "name": "Himig Karaoke",
+  "short_name": "Himig KTV",
+  "description": "Local-first QR karaoke for browsers, phones, and budget Android TV boxes.",
+  "start_url": "./remote",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#ff5c39"
+}

@@ -3,9 +3,19 @@ import { PlayerPage } from './pages/PlayerPage';
 import { RemotePage } from './pages/RemotePage';
 import { TvPage } from './pages/TvPage';
 
+const BASE_PREFIX = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+function stripBase(pathname: string): string {
+  if (BASE_PREFIX && pathname.startsWith(BASE_PREFIX)) {
+    return pathname.slice(BASE_PREFIX.length) || '/';
+  }
+  return pathname;
+}
+
 function normalizePath(pathname: string): '/remote' | '/tv' | '/player' {
-  if (pathname.startsWith('/tv')) return '/tv';
-  if (pathname.startsWith('/player')) return '/player';
+  const clean = stripBase(pathname);
+  if (clean.startsWith('/tv')) return '/tv';
+  if (clean.startsWith('/player')) return '/player';
   return '/remote';
 }
 
@@ -22,8 +32,9 @@ export function App() {
 
   const navigate = (next: string) => {
     const target = normalizePath(next);
-    if (window.location.pathname !== target) {
-      window.history.pushState({}, '', target);
+    const full = `${BASE_PREFIX}${target}`;
+    if (window.location.pathname !== full) {
+      window.history.pushState({}, '', full);
     }
     setPath(target);
   };
