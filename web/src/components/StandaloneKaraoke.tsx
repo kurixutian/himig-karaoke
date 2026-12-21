@@ -51,6 +51,11 @@ import { QrScannerSheet } from './QrScannerSheet';
 import { QueueList } from './QueueList';
 import { SongPreviewSheet } from './SongPreviewSheet';
 import { SongSidebar } from './SongSidebar';
+import {
+  SUPPORT_MUTED_KEY,
+  SUPPORT_SONG_COUNT_KEY,
+  SupportAboutSheet,
+} from './SupportAboutSheet';
 import { StandaloneSearch } from './StandaloneSearch';
 import { UserInsightsPanel } from './UserInsightsPanel';
 
@@ -87,6 +92,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const onboardInitialStep: 0 | 2 = hasCompletedOnboarding() ? 2 : 0;
   const [showScanner, setShowScanner] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
+  const [supportAutoPrompt, setSupportAutoPrompt] = useState(false);
+  const lastCountedSongIdRef = useRef<string | null>(null);
   const [showTune, setShowTune] = useState(false);
   const [localPitch, setLocalPitch] = useState(0);
   const [reactionCooldown, setReactionCooldown] = useState(false);
@@ -351,6 +359,24 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
+  }, [state.current?.id]);
+
+  // Show optional Support & About modal every 3 unique songs played (unless muted).
+  useEffect(() => {
+    const id = state.current?.id;
+    if (!id || id === lastCountedSongIdRef.current) return;
+    lastCountedSongIdRef.current = id;
+    try {
+      if (localStorage.getItem(SUPPORT_MUTED_KEY) === '1') return;
+      const next = (Number(localStorage.getItem(SUPPORT_SONG_COUNT_KEY)) || 0) + 1;
+      localStorage.setItem(SUPPORT_SONG_COUNT_KEY, String(next));
+      if (next % 3 === 0) {
+        setSupportAutoPrompt(true);
+        setShowSupport(true);
+      }
+    } catch {
+      // ignore storage errors in private browsing
+    }
   }, [state.current?.id]);
 
   const handleAddYouTube = (
@@ -693,14 +719,29 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           </div>
         </div>
         <div className="remote-header-actions">
-          <button type="button" onClick={() => setShowSidebar(true)} aria-label="Open song sidebar">
-            <IconMusic size={14} /> Songs
+          <button
+            type="button"
+            onClick={() => setShowSidebar(true)}
+            aria-label="Songs"
+            title="Songs"
+          >
+            <IconMusic size={17} /> <span className="action-label">Songs</span>
           </button>
-          <button type="button" onClick={() => setShowScanner(true)} aria-label="Scan QR code">
-            <IconQr size={14} /> Scan
+          <button
+            type="button"
+            onClick={() => setShowScanner(true)}
+            aria-label="Scan QR code"
+            title="Scan QR"
+          >
+            <IconQr size={17} /> <span className="action-label">Scan</span>
           </button>
-          <button type="button" onClick={() => onNavigate('/tv')}>
-            <IconMonitor size={14} /> Stage
+          <button
+            type="button"
+            onClick={() => onNavigate('/tv')}
+            aria-label="Stage view"
+            title="Stage"
+          >
+            <IconMonitor size={17} /> <span className="action-label">Stage</span>
           </button>
         </div>
       </header>
@@ -866,6 +907,15 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           <button type="button" onClick={() => setShowOnboarding(true)}>
             View First-Time Guide
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSupportAutoPrompt(false);
+              setShowSupport(true);
+            }}
+          >
+            About &amp; Support (Buy Me a Coffee / Star)
+          </button>
           <div className="hint-box">
             Want full LAN USB/MicroSD playback &amp; live FFmpeg pitch shifting on TV98 or PC?
             <div style={{ marginTop: '0.5rem' }}>
@@ -1019,6 +1069,19 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         onReserve={(r, playNext) =>
           handleAddYouTube(r.videoId, r.title, r.channel, playNext, r.thumbnailUrl, r.durationSec)
         }
+      />
+      <SupportAboutSheet
+        open={showSupport}
+        isAutoPrompt={supportAutoPrompt}
+        onClose={() => setShowSupport(false)}
+        onMuteAutoPrompt={() => {
+          try {
+            localStorage.setItem(SUPPORT_MUTED_KEY, '1');
+          } catch {
+            // ignore storage errors
+          }
+          setShowSupport(false);
+        }}
       />
     </div>
   );

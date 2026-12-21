@@ -99,3 +99,9 @@ export const IconUsers = (p: IconProps) => (
 export const IconMonitor = (p: IconProps) => (
   <Svg {...p}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 20h8M12 17v3" /></Svg>
 );
+export const IconCoffee = (p: IconProps) => (
+  <Svg {...p}><path d="M17 8h1.5a2.5 2.5 0 0 1 0 5H17" /><path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z" /><path d="M8 4v1.5M12 4v1.5" /></Svg>
+);
+export const IconStar = (p: IconProps) => (
+  <Svg {...p}><polygon points="12 3.5 14.8 9.1 21 10 16.5 14.4 17.6 20.6 12 17.7 6.4 20.6 7.5 14.4 3 10 9.2 9.1 12 3.5" /></Svg>
+);
