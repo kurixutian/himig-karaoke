@@ -55,7 +55,7 @@ interface OnboardingSheetProps {
   requireChoice?: boolean;
   theme: MaterialTheme;
   onThemeChange: (t: MaterialTheme) => void;
-  onFinish: (singerName: string, choice: RoomChoice) => void;
+  onFinish: (singerName: string, choice: RoomChoice, roomCode?: string) => void;
 }
 
 export function OnboardingSheet({
@@ -67,11 +67,13 @@ export function OnboardingSheet({
   onFinish,
 }: OnboardingSheetProps) {
   const [step, setStep] = useState(initialStep);
+  const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState('');
   const [name, setName] = useState(initialName === 'Guest' ? '' : initialName);
 
-  const finish = (choice: RoomChoice) => {
+  const finish = (choice: RoomChoice, roomCode?: string) => {
     markOnboardingComplete();
-    onFinish(name.trim() || 'Guest', choice);
+    onFinish(name.trim() || 'Guest', choice, roomCode);
   };
 
   return (
@@ -125,12 +127,12 @@ export function OnboardingSheet({
           </>
         )}
 
-        {step === 2 && (
+        {step === 2 && !joining && (
           <>
             <div>
               <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>Host or Join a room</h2>
               <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.86rem', lineHeight: 1.45 }}>
-                Works on any screen size. Pick whether this session plays the room queue or joins another host.
+                Host shows the QR code and room code immediately. Join opens the code box and QR scanner.
               </p>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
@@ -138,7 +140,7 @@ export function OnboardingSheet({
                 <IconMonitor size={20} />
                 <span>Host a room</span>
               </button>
-              <button type="button" className="tonal" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish('join')}>
+              <button type="button" className="tonal" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => setJoining(true)}>
                 <IconUsers size={20} />
                 <span>Join a room</span>
               </button>
@@ -149,6 +151,40 @@ export function OnboardingSheet({
           </>
         )}
 
+        {step === 2 && joining && (
+          <form
+            style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (code.trim().length >= 4) finish('join', code.trim().toUpperCase());
+            }}
+          >
+            <div>
+              <h2 style={{ margin: '0 0 0.3rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>Join a room</h2>
+              <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.86rem' }}>
+                Enter the 5-character code from the host screen or scan its QR code.
+              </p>
+            </div>
+            <input
+              type="text"
+              className="pair-code-input"
+              placeholder="K7M2P"
+              maxLength={6}
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoFocus
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+            <button type="submit" className="primary" style={{ width: '100%' }} disabled={code.trim().length < 4}>
+              Join Room
+            </button>
+            <button type="button" className="tonal" style={{ width: '100%' }} onClick={() => finish('scan')}>
+              <IconQr size={16} /> Scan QR Code
+            </button>
+          </form>
+        )}
+
         <div className="onboard-dots">
           {[0, 1, 2].map((i) => (
             <span key={i} className={`onboard-dot ${step === i ? 'active' : ''}`} />
@@ -156,7 +192,11 @@ export function OnboardingSheet({
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-          {!requireChoice ? (
+          {joining ? (
+            <button type="button" className="ghost" onClick={() => setJoining(false)}>
+              Back
+            </button>
+          ) : !requireChoice ? (
             <button type="button" className="ghost" onClick={() => finish('host')}>
               Skip
             </button>
@@ -167,10 +207,12 @@ export function OnboardingSheet({
             <button type="button" className="primary" onClick={() => setStep(step === 0 ? 1 : 2)}>
               Next
             </button>
-          ) : (
+          ) : !joining ? (
             <button type="button" className="ghost" onClick={() => setStep(1)}>
               Name &amp; Theme
             </button>
+          ) : (
+            <span />
           )}
         </div>
       </div>

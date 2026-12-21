@@ -458,7 +458,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     flashToast(`Joining room ${clean}...`);
   }, [flashToast]);
 
-  const handleOnboardingFinish = (name: string, choice: RoomChoice) => {
+  const handleOnboardingFinish = (name: string, choice: RoomChoice, roomCode?: string) => {
     setSingerName(name);
     saveSingerName(name);
     setShowOnboarding(false);
@@ -466,11 +466,13 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       setState(createInitialStandaloneState(generateRoomCode()));
       setRole('host');
       setPeerConnected(true);
+      onNavigate('/tv'); // Jump straight to QR + room code screen
     } else if (choice === 'scan') {
       setShowScanner(true);
+    } else if (roomCode) {
+      joinRoomByCode(roomCode);
     } else {
       setRole('none');
-      setShowOnboarding(false);
       setTab('host');
     }
   };
