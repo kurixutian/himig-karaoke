@@ -12,9 +12,9 @@
   letter-spacing: 0.25rem;
   padding: 0.65rem;
   background: var(--surface-2);
-  border: 2px solid var(--border);
   border-radius: var(--radius-sm);
-  color: var(--accent);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .keypad-grid {

@@ -3,9 +3,11 @@ import {
   PITCH_MIN,
   type Capabilities,
   type PlaybackState,
+  type PlayerCommandType,
+  type VocalChannelMode,
 } from '@himig-karaoke/shared';
 import { formatDuration, formatPitch } from '../lib/format';
-import type { PlayerCommandType, VocalChannelMode } from '@himig-karaoke/shared';
+import { IconMusic, IconPause, IconPlay, IconRestart, IconSkip } from './Icons';
 
 const NEXT_VOCAL: Record<VocalChannelMode, VocalChannelMode> = {
   both: 'left',
@@ -14,9 +16,9 @@ const NEXT_VOCAL: Record<VocalChannelMode, VocalChannelMode> = {
 };
 
 const VOCAL_LABELS: Record<VocalChannelMode, string> = {
-  both: 'Stereo',
-  left: 'Vocal L',
-  right: 'Vocal R',
+  both: 'ST',
+  left: 'L',
+  right: 'R',
 };
 
 interface PlaybackBarProps {
@@ -33,76 +35,89 @@ export function PlaybackBar({ playback, capabilities, canControl, onCommand }: P
     <div className="playback-bar">
       <div className="playback-inner">
         <div className="playback-row">
+          <div className="now-thumb">
+            {item?.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" /> : <IconMusic size={14} />}
+          </div>
           <div className="track-meta">
-            <div className="track-title">
-              {item ? item.title : 'Idle — Waiting for songs'}
+            <div className="track-title" style={{ WebkitLineClamp: 1 }}>
+              {item ? item.title : 'Ready to sing'}
             </div>
-            <div className="track-sub">
+            <div className="track-sub tabular">
               {item
                 ? `${item.singerName} · ${formatDuration(playback.positionSec)} / ${formatDuration(playback.durationSec)}`
-                : 'Scan QR or pick a song from Search'}
+                : 'Pick a song from Search'}
             </div>
           </div>
-          <span className="pill-badge">{formatPitch(playback.pitch)}</span>
-        </div>
-
-        <div className="playback-row">
           <div className="track-actions">
             <button
               type="button"
+              className="icon-btn"
               disabled={!canControl || !item}
+              aria-label="Restart"
               onClick={() => void onCommand('restart')}
             >
-              ↺
+              <IconRestart size={16} />
             </button>
             <button
               type="button"
-              className="primary"
+              className="icon-btn primary"
               disabled={!canControl || !item}
+              aria-label={playback.isPlaying ? 'Pause' : 'Play'}
               onClick={() => void onCommand('toggle')}
             >
-              {playback.isPlaying ? 'Pause' : 'Play'}
+              {playback.isPlaying ? <IconPause size={16} /> : <IconPlay size={16} />}
             </button>
             <button
               type="button"
+              className="icon-btn"
               disabled={!canControl || !item}
+              aria-label="Skip"
               onClick={() => void onCommand('skip')}
             >
-              Skip
-            </button>
-          </div>
-
-          <div className="track-actions">
-            {capabilities.vocalToggle && (
-              <button
-                type="button"
-                disabled={!canControl || !item}
-                title="Cycle stereo / left / right channel for multiplex KTV tracks"
-                onClick={() =>
-                  void onCommand('vocal_channel', NEXT_VOCAL[playback.vocalChannel ?? 'both'])
-                }
-              >
-                {VOCAL_LABELS[playback.vocalChannel ?? 'both']}
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={!canControl || !capabilities.pitchShift || playback.pitch <= PITCH_MIN}
-              title={capabilities.pitchShift ? 'Lower key' : 'Pitch shift requires ffmpeg + librubberband'}
-              onClick={() => void onCommand('pitch', playback.pitch - 1)}
-            >
-              Key −
-            </button>
-            <button
-              type="button"
-              disabled={!canControl || !capabilities.pitchShift || playback.pitch >= PITCH_MAX}
-              title={capabilities.pitchShift ? 'Raise key' : 'Pitch shift requires ffmpeg + librubberband'}
-              onClick={() => void onCommand('pitch', playback.pitch + 1)}
-            >
-              Key +
+              <IconSkip size={16} />
             </button>
           </div>
         </div>
+
+        {(capabilities.pitchShift || capabilities.vocalToggle) && item && (
+          <div className="playback-row" style={{ fontSize: '0.78rem' }}>
+            <span className="pill-badge">{formatPitch(playback.pitch)}</span>
+            <div className="track-actions">
+              {capabilities.vocalToggle && (
+                <button
+                  type="button"
+                  style={{ padding: '0.24rem 0.52rem', fontSize: '0.74rem' }}
+                  disabled={!canControl}
+                  onClick={() =>
+                    void onCommand('vocal_channel', NEXT_VOCAL[playback.vocalChannel ?? 'both'])
+                  }
+                >
+                  {VOCAL_LABELS[playback.vocalChannel ?? 'both']}
+                </button>
+              )}
+              {capabilities.pitchShift && (
+                <>
+                  <button
+                    type="button"
+                    style={{ padding: '0.24rem 0.55rem', fontSize: '0.78rem' }}
+                    disabled={!canControl || playback.pitch <= PITCH_MIN}
+                    onClick={() => void onCommand('pitch', playback.pitch - 1)}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    style={{ padding: '0.24rem 0.55rem', fontSize: '0.78rem' }}
+                    disabled={!canControl || playback.pitch >= PITCH_MAX}
+                    onClick={() => void onCommand('pitch', playback.pitch + 1)}
+                  >
+                    +
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

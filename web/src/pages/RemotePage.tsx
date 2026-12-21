@@ -9,6 +9,14 @@ import type {
 } from '@himig-karaoke/shared';
 import { AdminSheet } from '../components/AdminSheet';
 import { HistoryPanel } from '../components/HistoryPanel';
+import {
+  IconClap,
+  IconFlame,
+  IconHeart,
+  IconMic,
+  IconPhone,
+  IconTv,
+} from '../components/Icons';
 import { PairGate } from '../components/PairGate';
 import { PlaybackBar } from '../components/PlaybackBar';
 import { QueueList } from '../components/QueueList';
@@ -207,41 +215,45 @@ export function RemotePage({ onNavigate }: { onNavigate: (path: string) => void 
     <div className="remote-shell">
       <header className="remote-header">
         <div className="remote-brand">
-          <strong>Himig Karaoke</strong>
-          <span>
-            <span className={`status-dot ${conn.connected ? 'online' : ''}`} />
-            {roomState ? `Room ${roomState.roomCode}` : 'Connecting...'}
-          </span>
+          <span className="brand-mark"><IconMic size={16} /></span>
+          <div className="remote-brand-text">
+            <strong>Himig Karaoke</strong>
+            <span>
+              <span className={`status-dot ${conn.connected ? 'online' : ''}`} />
+              {roomState ? roomState.roomCode : 'Connecting...'}
+            </span>
+          </div>
         </div>
         <div className="remote-header-actions">
           <button type="button" onClick={() => onNavigate('/player')}>
-            Player
+            <IconPhone size={14} /> Player
           </button>
           <button type="button" onClick={() => onNavigate('/tv')}>
-            TV
+            <IconTv size={14} /> TV
           </button>
         </div>
       </header>
 
-      <div className="card">
-        <div className="singer-row">
-          <label htmlFor="singer-input">Singing as</label>
+      <div className="quick-strip">
+        <label className="singer-pill" htmlFor="singer-input">
+          <IconMic size={15} />
           <input
             id="singer-input"
             type="text"
             maxLength={32}
+            placeholder="Your name"
             value={singerName}
             onChange={(e) => {
               setSingerName(e.target.value);
               saveSingerName(e.target.value);
             }}
           />
-        </div>
+        </label>
         <div className="reaction-bar">
-          <button type="button" onClick={() => void handleReaction('clap')}>👏</button>
-          <button type="button" onClick={() => void handleReaction('heart')}>❤️</button>
-          <button type="button" onClick={() => void handleReaction('fire')}>🔥</button>
-          <button type="button" onClick={() => void handleReaction('encore')}>🎤</button>
+          <button type="button" aria-label="Applause" onClick={() => void handleReaction('clap')}><IconClap size={16} /></button>
+          <button type="button" aria-label="Love" onClick={() => void handleReaction('heart')}><IconHeart size={16} /></button>
+          <button type="button" aria-label="Fire" onClick={() => void handleReaction('fire')}><IconFlame size={16} /></button>
+          <button type="button" aria-label="Encore" onClick={() => void handleReaction('encore')}><IconMic size={16} /></button>
         </div>
       </div>
 

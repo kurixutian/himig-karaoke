@@ -18,6 +18,7 @@ export interface StandaloneTrack {
   subtitle: string;
   singerName: string;
   videoId?: string;
+  thumbnailUrl?: string;
   objectUrl?: string;
   isVideo: boolean;
   durationSec: number | null;
@@ -38,7 +39,7 @@ export type P2PMessage =
   | { type: 'state'; state: StandaloneState }
   | { type: 'reaction'; reaction: ReactionEvent }
   | { type: 'score'; score: ScoreCard }
-  | { type: 'add_yt'; videoId: string; title: string; subtitle: string; singerName: string; playNext?: boolean }
+  | { type: 'add_yt'; videoId: string; title: string; subtitle: string; singerName: string; thumbnailUrl?: string; playNext?: boolean }
   | { type: 'remove'; id: string }
   | { type: 'move'; id: string; dir: -1 | 1 }
   | { type: 'cmd'; command: 'toggle' | 'skip' | 'restart' | 'ended'; tempo?: number }
@@ -92,6 +93,7 @@ export function toQueueItem(track: StandaloneTrack): QueueItem {
     ownerClientId: 'browser',
     durationSec: track.durationSec,
     isVideo: track.isVideo,
+    thumbnailUrl: track.thumbnailUrl ?? (track.videoId ? `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg` : undefined),
     addedAt: track.addedAt,
     resolveStatus: 'ready',
   };

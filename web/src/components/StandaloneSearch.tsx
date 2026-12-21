@@ -2,10 +2,12 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
 import { extractYouTubeVideoId, searchYouTubeBrowser } from '../lib/webYoutube';
+import { IconCheck, IconExternal, IconPlus, IconSearch } from './Icons';
+import { SongPreviewSheet } from './SongPreviewSheet';
 
 interface StandaloneSearchProps {
   canPickLocalFiles: boolean;
-  onAddYouTube: (videoId: string, title: string, channel: string, playNext: boolean) => void;
+  onAddYouTube: (videoId: string, title: string, channel: string, playNext: boolean, thumbnailUrl?: string) => void;
   onAddLocalFiles: (files: FileList) => void;
 }
 
@@ -20,6 +22,24 @@ export function StandaloneSearch({
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [preview, setPreview] = useState<YouTubeResult | null>(null);
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+
+  const markAdded = (videoId: string) => {
+    setAddedIds((prev) => ({ ...prev, [videoId]: true }));
+    window.setTimeout(() => {
+      setAddedIds((prev) => {
+        const next = { ...prev };
+        delete next[videoId];
+        return next;
+      });
+    }, 1800);
+  };
+
+  const reserve = (track: YouTubeResult, playNext: boolean) => {
+    onAddYouTube(track.videoId, track.title, track.channel, playNext, track.thumbnailUrl);
+    markAdded(track.videoId);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -29,9 +49,15 @@ export function StandaloneSearch({
     setStatus(null);
     const directId = extractYouTubeVideoId(raw);
     if (directId) {
-      onAddYouTube(directId, `YouTube Video (${directId})`, 'Direct Link', false);
+      onAddYouTube(
+        directId,
+        `YouTube (${directId})`,
+        'Direct Link',
+        false,
+        `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
+      );
       setQuery('');
-      setStatus('Added YouTube video to queue!');
+      setStatus('Reserved direct YouTube link.');
       return;
     }
 
@@ -42,7 +68,7 @@ export function StandaloneSearch({
       setResults(res.results);
       setFallbackUrl(res.fallbackUrl);
       if (res.results.length === 0) {
-        setStatus('Live search API busy — tap "Open on YouTube", copy a video link, and paste it above.');
+        setStatus('Search API busy. Open YouTube, copy a link, and paste it above.');
       }
     } finally {
       setLoading(false);
@@ -52,24 +78,37 @@ export function StandaloneSearch({
   const handleFiles = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       onAddLocalFiles(e.target.files);
-      setStatus(`Added ${e.target.files.length} local file(s) to queue!`);
+      setStatus(`Added ${e.target.files.length} local file(s) to queue.`);
       e.target.value = '';
     }
   };
 
   return (
-    <div className="card">
+    <div className="search-panel">
+      <form className="search-bar-wrap" onSubmit={(e) => void handleSubmit(e)}>
+        <IconSearch size={18} />
+        <input
+          type="search"
+          placeholder="Search song or paste YouTube link"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit" className="primary" disabled={loading}>
+          {loading ? '...' : 'Search'}
+        </button>
+      </form>
+
       <div className="source-chips">
         <button
           type="button"
           className={`chip ${karaokeChip ? 'active' : ''}`}
           onClick={() => setKaraokeChip((prev) => !prev)}
         >
-          + karaoke {karaokeChip ? '✓' : ''}
+          Karaoke {karaokeChip ? 'on' : 'off'}
         </button>
         {canPickLocalFiles && (
-          <label className="chip" style={{ cursor: 'pointer', display: 'inline-block' }}>
-            + Local MP4 / MP3
+          <label className="chip" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+            <IconPlus size={13} /> Local file
             <input
               type="file"
               multiple
@@ -81,57 +120,61 @@ export function StandaloneSearch({
         )}
       </div>
 
-      <form className="search-controls" onSubmit={(e) => void handleSubmit(e)}>
-        <input
-          type="search"
-          placeholder="Search song or paste YouTube URL / ID..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button type="submit" className="primary" disabled={loading}>
-          {loading ? '...' : 'Go'}
-        </button>
-      </form>
-
       {status && <div className="hint-box">{status}</div>}
 
       {fallbackUrl && results.length === 0 && (
         <a href={fallbackUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
           <button type="button" style={{ width: '100%' }}>
-            Open &ldquo;{query}&rdquo; on YouTube (copy link &amp; paste above)
+            <IconExternal size={15} /> Open &ldquo;{query}&rdquo; on YouTube
           </button>
         </a>
       )}
 
       {results.length > 0 && (
-        <div className="result-list">
-          {results.map((r) => (
-            <div className="track-row" key={r.id}>
-              <div className="track-meta">
-                <div className="track-title">{r.title}</div>
-                <div className="track-sub">
-                  {r.channel} · {formatDuration(r.durationSec)}
+        <div className="card" style={{ padding: '0.35rem 0.75rem' }}>
+          <div className="result-list">
+            {results.map((r) => {
+              const isAdded = Boolean(addedIds[r.videoId]);
+              return (
+                <div className="song-row" key={r.id}>
+                  <button
+                    type="button"
+                    className="song-hit"
+                    onClick={() => setPreview(r)}
+                    title="Tap to preview before reserving"
+                  >
+                    <div className="song-thumb">
+                      <img src={r.thumbnailUrl} alt="" loading="lazy" />
+                      {r.durationSec ? (
+                        <span className="song-dur">{formatDuration(r.durationSec)}</span>
+                      ) : null}
+                    </div>
+                    <div className="track-meta">
+                      <div className="track-title">{r.title}</div>
+                      <div className="track-sub">{r.channel} · Tap to preview</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className={`reserve-btn ${isAdded ? 'done' : ''}`}
+                    aria-label={isAdded ? `Added ${r.title}` : `Reserve ${r.title}`}
+                    onClick={() => reserve(r, false)}
+                  >
+                    {isAdded ? <IconCheck size={18} /> : <IconPlus size={18} />}
+                  </button>
                 </div>
-              </div>
-              <div className="track-actions">
-                <button
-                  type="button"
-                  onClick={() => onAddYouTube(r.videoId, r.title, r.channel, true)}
-                >
-                  Next
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => onAddYouTube(r.videoId, r.title, r.channel, false)}
-                >
-                  + Queue
-                </button>
-              </div>
-            </div>
-          ))}
+              );
+            })}
+          </div>
         </div>
       )}
+
+      <SongPreviewSheet
+        track={preview}
+        canPlayNext
+        onClose={() => setPreview(null)}
+        onReserve={reserve}
+      />
     </div>
   );
 }

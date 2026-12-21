@@ -18,6 +18,18 @@ import {
   type StandaloneTrack,
 } from '../lib/webKaraoke';
 import { buildYouTubeEmbedUrl } from '../lib/webYoutube';
+import {
+  IconAward,
+  IconClap,
+  IconFlame,
+  IconHeart,
+  IconMic,
+  IconMusic,
+  IconPhone,
+  IconRestart,
+  IconSkip,
+  IconTv,
+} from './Icons';
 import { QueueList } from './QueueList';
 import { ScoreCardOverlay } from './ScoreCardOverlay';
 import { StandaloneSearch } from './StandaloneSearch';
@@ -142,6 +154,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               subtitle: msg.subtitle,
               singerName: msg.singerName,
               videoId: msg.videoId,
+              thumbnailUrl: msg.thumbnailUrl ?? `https://i.ytimg.com/vi/${msg.videoId}/hqdefault.jpg`,
               isVideo: true,
               durationSec: null,
               addedAt: Date.now(),
@@ -249,7 +262,14 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     else el.pause();
   }, [state.isPlaying, state.current?.id, state.current?.objectUrl]);
 
-  const handleAddYouTube = (videoId: string, title: string, channel: string, playNext: boolean) => {
+  const handleAddYouTube = (
+    videoId: string,
+    title: string,
+    channel: string,
+    playNext: boolean,
+    thumbnailUrl?: string,
+  ) => {
+    const thumb = thumbnailUrl ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
     if (role === 'remote') {
       remotePeerRef.current?.send({
         type: 'add_yt',
@@ -257,6 +277,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         title,
         subtitle: channel,
         singerName,
+        thumbnailUrl: thumb,
         playNext,
       });
       return;
@@ -269,6 +290,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         subtitle: channel,
         singerName,
         videoId,
+        thumbnailUrl: thumb,
         isVideo: true,
         durationSec: null,
         addedAt: Date.now(),
@@ -439,15 +461,22 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     <div className="remote-shell">
       <header className="remote-header">
         <div className="remote-brand">
-          <strong>Himig Karaoke</strong>
-          <span>
-            <span className="status-dot online" />
-            Room {state.roomCode} · {role === 'remote' ? 'P2P Remote' : `Live (${state.connectedPeers} phone${state.connectedPeers === 1 ? '' : 's'})`}
-          </span>
+          <span className="brand-mark"><IconMic size={16} /></span>
+          <div className="remote-brand-text">
+            <strong>Himig Karaoke</strong>
+            <span>
+              <span className="status-dot online" />
+              {state.roomCode} · {role === 'remote' ? 'Remote' : `${state.connectedPeers} linked`}
+            </span>
+          </div>
         </div>
         <div className="remote-header-actions">
-          <button type="button" onClick={() => onNavigate('/tv')}>TV</button>
-          <button type="button" onClick={() => onNavigate('/player')}>Player</button>
+          <button type="button" onClick={() => onNavigate('/tv')}>
+            <IconTv size={14} /> TV
+          </button>
+          <button type="button" onClick={() => onNavigate('/player')}>
+            <IconPhone size={14} /> Player
+          </button>
         </div>
       </header>
 
@@ -459,25 +488,26 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         </div>
       )}
 
-      <div className="card">
-        <div className="singer-row">
-          <label htmlFor="st-singer">Singing as</label>
+      <div className="quick-strip">
+        <label className="singer-pill" htmlFor="st-singer">
+          <IconMic size={15} />
           <input
             id="st-singer"
             type="text"
             maxLength={32}
+            placeholder="Your name"
             value={singerName}
             onChange={(e) => {
               setSingerName(e.target.value);
               saveSingerName(e.target.value);
             }}
           />
-        </div>
+        </label>
         <div className="reaction-bar">
-          <button type="button" onClick={() => sendReaction('clap')}>👏</button>
-          <button type="button" onClick={() => sendReaction('heart')}>❤️</button>
-          <button type="button" onClick={() => sendReaction('fire')}>🔥</button>
-          <button type="button" onClick={() => sendReaction('encore')}>🎤</button>
+          <button type="button" aria-label="Applause" onClick={() => sendReaction('clap')}><IconClap size={16} /></button>
+          <button type="button" aria-label="Love" onClick={() => sendReaction('heart')}><IconHeart size={16} /></button>
+          <button type="button" aria-label="Fire" onClick={() => sendReaction('fire')}><IconFlame size={16} /></button>
+          <button type="button" aria-label="Encore" onClick={() => sendReaction('encore')}><IconMic size={16} /></button>
         </div>
       </div>
 
@@ -591,20 +621,52 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       <div className="playback-bar">
         <div className="playback-inner">
           <div className="playback-row">
+            <div className="now-thumb">
+              {state.current?.thumbnailUrl ? (
+                <img src={state.current.thumbnailUrl} alt="" />
+              ) : state.current?.videoId ? (
+                <img src={`https://i.ytimg.com/vi/${state.current.videoId}/hqdefault.jpg`} alt="" />
+              ) : (
+                <IconMusic size={14} />
+              )}
+            </div>
             <div className="track-meta">
-              <div className="track-title">
-                {state.current ? state.current.title : 'Ready — Add a YouTube link or local file'}
+              <div className="track-title" style={{ WebkitLineClamp: 1 }}>
+                {state.current ? state.current.title : 'Ready to sing'}
               </div>
-              <div className="track-sub">
+              <div className="track-sub tabular">
                 {state.current ? state.current.singerName : `Room ${state.roomCode}`}
               </div>
             </div>
             <div className="track-actions">
-              <button type="button" disabled={!state.current} onClick={() => handleCmd('restart')}>↺</button>
-              <button type="button" className="primary" disabled={!state.current} onClick={() => handleCmd('ended')}>
-                Score &amp; Next
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={!state.current}
+                aria-label="Restart"
+                onClick={() => handleCmd('restart')}
+              >
+                <IconRestart size={16} />
               </button>
-              <button type="button" disabled={!state.current} onClick={() => handleCmd('skip')}>Skip</button>
+              <button
+                type="button"
+                className="icon-btn primary"
+                disabled={!state.current}
+                aria-label="Finish and show score"
+                title="Finish & Score"
+                onClick={() => handleCmd('ended')}
+              >
+                <IconAward size={17} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={!state.current}
+                aria-label="Skip"
+                onClick={() => handleCmd('skip')}
+              >
+                <IconSkip size={16} />
+              </button>
             </div>
           </div>
         </div>

@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Capabilities, LocalTrack, YouTubeResult } from '@himig-karaoke/shared';
 import { api } from '../lib/api';
 import { formatDuration } from '../lib/format';
+import { IconCheck, IconMusic, IconPlus, IconSearch } from './Icons';
 import { SongbookKeypad } from './SongbookKeypad';
+import { SongPreviewSheet } from './SongPreviewSheet';
 
 interface SearchPanelProps {
   token: string;
@@ -24,13 +26,28 @@ export function SearchPanel({
   externalSearchQuery,
   onConsumeExternalQuery,
 }: SearchPanelProps) {
-  const [source, setSource] = useState<'youtube' | 'local' | 'keypad'>(capabilities.youtube ? 'youtube' : 'local');
+  const [source, setSource] = useState<'youtube' | 'local' | 'keypad'>(
+    capabilities.youtube ? 'youtube' : 'local',
+  );
   const [query, setQuery] = useState('');
   const [karaokeChip, setKaraokeChip] = useState(true);
   const [ytResults, setYtResults] = useState<YouTubeResult[]>([]);
   const [localResults, setLocalResults] = useState<LocalTrack[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<YouTubeResult | null>(null);
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+
+  const markAdded = (id: string) => {
+    setAddedIds((prev) => ({ ...prev, [id]: true }));
+    window.setTimeout(() => {
+      setAddedIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, 1800);
+  };
 
   const runSearch = async (term: string, targetSource: 'youtube' | 'local') => {
     setError(null);
@@ -79,14 +96,31 @@ export function SearchPanel({
   };
 
   return (
-    <div className="card">
+    <div className="search-panel">
+      {source !== 'keypad' && (
+        <form className="search-bar-wrap" onSubmit={handleSubmit}>
+          <IconSearch size={18} />
+          <input
+            type="search"
+            placeholder={
+              source === 'youtube' ? 'Search song or artist' : 'Title, artist, or #songbook'
+            }
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button type="submit" className="primary" disabled={loading}>
+            {loading ? '...' : 'Search'}
+          </button>
+        </form>
+      )}
+
       <div className="source-chips">
         <button
           type="button"
           className={`chip ${source === 'youtube' ? 'active' : ''}`}
           onClick={() => setSource('youtube')}
         >
-          YouTube {capabilities.youtube ? '' : '(offline)'}
+          YouTube{capabilities.youtube ? '' : ' (off)'}
         </button>
         <button
           type="button"
@@ -107,94 +141,129 @@ export function SearchPanel({
             type="button"
             className={`chip ${karaokeChip ? 'active' : ''}`}
             onClick={() => setKaraokeChip((prev) => !prev)}
-            title="Append 'karaoke' automatically to avoid full-vocal music videos"
           >
-            + karaoke {karaokeChip ? '✓' : ''}
+            Karaoke {karaokeChip ? 'on' : 'off'}
           </button>
         )}
       </div>
 
       {source === 'keypad' ? (
-        <SongbookKeypad token={token} onQueueLocal={onQueueLocal} />
-      ) : (
-      <>
-      <form className="search-controls" onSubmit={handleSubmit}>
-        <input
-          type="search"
-          placeholder={
-            source === 'youtube' ? 'Search song or artist...' : 'Search local title, artist, or #songbook...'
-          }
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button type="submit" className="primary" disabled={loading}>
-          {loading ? '...' : 'Go'}
-        </button>
-      </form>
-
-      {source === 'youtube' && !capabilities.youtube && (
-        <div className="hint-box">
-          YouTube search is disabled because <strong>yt-dlp</strong> is not installed on this host.
-          Switch to <strong>Local</strong> to play MP4/MKV/audio files.
+        <div className="card">
+          <SongbookKeypad token={token} onQueueLocal={onQueueLocal} />
         </div>
-      )}
+      ) : (
+        <>
+          {source === 'youtube' && !capabilities.youtube && (
+            <div className="hint-box">
+              YouTube search needs <strong>yt-dlp</strong> on the host. Use <strong>Local</strong> for MP4/MKV/audio files.
+            </div>
+          )}
 
-      {error && <div className="error-text">{error}</div>}
+          {error && <div className="error-text">{error}</div>}
 
-      <div className="result-list">
-        {source === 'youtube' &&
-          ytResults.map((track) => (
-            <div className="track-row" key={track.id}>
-              <div className="track-meta">
-                <div className="track-title">{track.title}</div>
-                <div className="track-sub">
-                  {track.channel} · {formatDuration(track.durationSec)}
-                </div>
-              </div>
-              <div className="track-actions">
-                {canPlayNext && (
-                  <button type="button" onClick={() => void onQueueYouTube(track, true)}>
-                    Next
-                  </button>
-                )}
-                <button type="button" className="primary" onClick={() => void onQueueYouTube(track, false)}>
-                  + Queue
-                </button>
+          {source === 'youtube' && ytResults.length > 0 && (
+            <div className="card" style={{ padding: '0.35rem 0.75rem' }}>
+              <div className="result-list">
+                {ytResults.map((track) => {
+                  const isAdded = Boolean(addedIds[track.id]);
+                  return (
+                    <div className="song-row" key={track.id}>
+                      <button
+                        type="button"
+                        className="song-hit"
+                        onClick={() => setPreview(track)}
+                        title="Tap to preview before reserving"
+                      >
+                        <div className="song-thumb">
+                          <img src={track.thumbnailUrl} alt="" loading="lazy" />
+                          {track.durationSec ? (
+                            <span className="song-dur">{formatDuration(track.durationSec)}</span>
+                          ) : null}
+                        </div>
+                        <div className="track-meta">
+                          <div className="track-title">{track.title}</div>
+                          <div className="track-sub">{track.channel} · Tap to preview</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className={`reserve-btn ${isAdded ? 'done' : ''}`}
+                        aria-label={isAdded ? `Added ${track.title}` : `Reserve ${track.title}`}
+                        onClick={() => {
+                          void onQueueYouTube(track, false);
+                          markAdded(track.id);
+                        }}
+                      >
+                        {isAdded ? <IconCheck size={18} /> : <IconPlus size={18} />}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          ))}
+          )}
 
-        {source === 'local' &&
-          localResults.map((track) => (
-            <div className="track-row" key={track.id}>
-              <div className="track-meta">
-                <div className="track-title">
-                  {track.songbookNumber ? `#${track.songbookNumber} ` : ''}
-                  {track.title}
-                </div>
-                <div className="track-sub">
-                  {track.artist} · {track.ext.replace('.', '').toUpperCase()}
-                </div>
-              </div>
-              <div className="track-actions">
-                {canPlayNext && (
-                  <button type="button" onClick={() => void onQueueLocal(track, true)}>
-                    Next
-                  </button>
-                )}
-                <button type="button" className="primary" onClick={() => void onQueueLocal(track, false)}>
-                  + Queue
-                </button>
+          {source === 'local' && localResults.length > 0 && (
+            <div className="card" style={{ padding: '0.35rem 0.75rem' }}>
+              <div className="result-list">
+                {localResults.map((track) => {
+                  const isAdded = Boolean(addedIds[track.id]);
+                  return (
+                    <div className="song-row" key={track.id}>
+                      <div className="song-hit" style={{ cursor: 'default' }}>
+                        <div className="song-thumb" style={{ width: 52, height: 42 }}>
+                          <IconMusic size={18} />
+                        </div>
+                        <div className="track-meta">
+                          <div className="track-title">
+                            {track.songbookNumber ? `#${track.songbookNumber} ` : ''}
+                            {track.title}
+                          </div>
+                          <div className="track-sub">
+                            {track.artist} · {track.ext.replace('.', '').toUpperCase()}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="track-actions">
+                        {canPlayNext && (
+                          <button type="button" onClick={() => void onQueueLocal(track, true)}>
+                            Next
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={`reserve-btn ${isAdded ? 'done' : ''}`}
+                          aria-label={`Reserve ${track.title}`}
+                          onClick={() => {
+                            void onQueueLocal(track, false);
+                            markAdded(track.id);
+                          }}
+                        >
+                          {isAdded ? <IconCheck size={18} /> : <IconPlus size={18} />}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          ))}
+          )}
 
-        {!loading && source === 'local' && localResults.length === 0 && (
-          <div className="hint-box">No local songs found in the host media folder yet.</div>
-        )}
-      </div>
-      </>
+          {!loading && source === 'local' && localResults.length === 0 && (
+            <div className="hint-box">No local songs indexed yet.</div>
+          )}
+        </>
       )}
+
+      <SongPreviewSheet
+        track={preview}
+        canPlayNext={canPlayNext}
+        onClose={() => setPreview(null)}
+        onReserve={(track, playNext) => {
+          void onQueueYouTube(track, playNext);
+          markAdded(track.id);
+        }}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { QueueItem } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
+import { IconDown, IconMusic, IconTrash, IconUp } from './Icons';
 
 interface QueueListProps {
   items: QueueItem[];
@@ -17,30 +18,32 @@ export function QueueList({
   onMove,
 }: QueueListProps) {
   if (items.length === 0) {
-    return (
-      <div className="card">
-        <div className="hint-box">Queue is empty. Search and add a song to get singing!</div>
-      </div>
-    );
+    return <div className="hint-box">Queue is empty. Pick a song from Search.</div>;
   }
 
   return (
-    <div className="card">
+    <div className="card" style={{ padding: '0.35rem 0.75rem' }}>
       <div className="queue-list">
         {items.map((item, idx) => {
           const isOwn = item.ownerClientId === currentClientId;
           const canEdit = isOwn || canManageAll;
           return (
-            <div className="track-row" key={item.itemId}>
+            <div className="song-row" key={item.itemId}>
+              <div className="song-thumb" style={{ width: 64, height: 40 }}>
+                {item.thumbnailUrl ? (
+                  <img src={item.thumbnailUrl} alt="" loading="lazy" />
+                ) : (
+                  <IconMusic size={16} />
+                )}
+              </div>
               <div className="track-meta">
                 <div className="track-title">
                   {idx + 1}. {item.title}
                 </div>
                 <div className="track-sub">
-                  {item.singerName} · {item.source === 'youtube' ? 'YouTube' : 'Local'} ·{' '}
-                  {formatDuration(item.durationSec)}
-                  {item.resolveStatus === 'resolving' ? ' · Pre-loading...' : ''}
-                  {item.resolveStatus === 'ready' && item.source === 'youtube' ? ' · Ready' : ''}
+                  {item.singerName}
+                  {item.durationSec ? ` · ${formatDuration(item.durationSec)}` : ''}
+                  {item.resolveStatus === 'resolving' ? ' · Pre-loading' : ''}
                   {item.resolveStatus === 'failed' ? ' · Unavailable' : ''}
                 </div>
               </div>
@@ -50,29 +53,31 @@ export function QueueList({
                     <>
                       <button
                         type="button"
+                        className="icon-btn"
                         disabled={idx === 0}
                         aria-label="Move up"
                         onClick={() => void onMove(item.itemId, -1)}
                       >
-                        ↑
+                        <IconUp size={16} />
                       </button>
                       <button
                         type="button"
+                        className="icon-btn"
                         disabled={idx === items.length - 1}
                         aria-label="Move down"
                         onClick={() => void onMove(item.itemId, 1)}
                       >
-                        ↓
+                        <IconDown size={16} />
                       </button>
                     </>
                   )}
                   <button
                     type="button"
-                    className="danger"
+                    className="icon-btn danger"
                     aria-label="Remove"
                     onClick={() => void onRemove(item.itemId)}
                   >
-                    ✕
+                    <IconTrash size={15} />
                   </button>
                 </div>
               )}
