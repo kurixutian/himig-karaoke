@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Himig Karaoke</string>
+    <string name="wifi_vpn_hint">Can\'t open? Make sure your phone is on the same Wi-Fi and not using mobile data or a VPN.</string>
+</resources>

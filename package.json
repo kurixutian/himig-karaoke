@@ -1,0 +1,28 @@
+{
+  "name": "himig-karaoke",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-Docker, local-first karaoke system for browsers, phones, and budget Android TVs",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @himig-karaoke/shared",
+    "build:server": "npm run build -w @himig-karaoke/server",
+    "build:web": "npm run build -w @himig-karaoke/web",
+    "build": "npm run build:shared && npm run build:server && npm run build:web",
+    "typecheck": "npm run build:shared && npm run typecheck -w @himig-karaoke/server && npm run typecheck -w @himig-karaoke/web",
+    "start": "npm run start -w @himig-karaoke/server",
+    "dev": "npm run build:shared && npm run dev -w @himig-karaoke/server",
+    "test": "npm run build:shared && npm run build:server && npm test -w @himig-karaoke/server"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}

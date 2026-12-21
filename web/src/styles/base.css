@@ -1,0 +1,127 @@
+:root {
+  --bg: #000000;
+  --surface: #0f0f12;
+  --surface-2: #18181f;
+  --surface-3: #22222c;
+  --border: #2a2a36;
+  --text: #f6f6f9;
+  --muted: #9e9eae;
+  --accent: #ff5c39;
+  --accent-strong: #ff7759;
+  --accent-ink: #000000;
+  --ok: #2ecc71;
+  --warn: #f5b041;
+  --danger: #ff4d6d;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.85rem;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: transparent;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+input[type='text'],
+input[type='password'],
+input[type='search'],
+select {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem;
+  width: 100%;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.toast-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  width: min(92vw, 560px);
+  background: var(--surface-2);
+  border: 2px solid var(--warn);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.toast-banner.error {
+  border-color: var(--danger);
+}
+
+.toast-banner.info {
+  border-color: var(--accent);
+}
+
+.toast-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

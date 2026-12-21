@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.HimigKaraoke" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/hk_bg</item>
+        <item name="android:colorBackground">@color/hk_bg</item>
+        <item name="android:textColor">@color/hk_text</item>
+        <item name="android:statusBarColor">@color/hk_bg</item>
+        <item name="android:navigationBarColor">@color/hk_bg</item>
+    </style>
+</resources>

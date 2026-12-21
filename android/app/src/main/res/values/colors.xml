@@ -1,0 +1,10 @@
+<resources>
+    <color name="hk_bg">#000000</color>
+    <color name="hk_surface">#0F0F12</color>
+    <color name="hk_surface_2">#18181F</color>
+    <color name="hk_border">#2A2A36</color>
+    <color name="hk_text">#F6F6F9</color>
+    <color name="hk_muted">#9E9EAE</color>
+    <color name="hk_accent">#FF5C39</color>
+    <color name="hk_warn">#F5B041</color>
+</resources>

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/hk_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Himig Karaoke"
+            android:textColor="@color/hk_text"
+            android:textSize="32sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="24dp"
+            android:text="Same Wi-Fi QR karaoke · TV98 &amp; Phones"
+            android:textColor="@color/hk_muted"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btn_host_tv"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginBottom="12dp"
+            android:backgroundTint="@color/hk_accent"
+            android:focusable="true"
+            android:text="Host / TV Display"
+            android:textAllCaps="false"
+            android:textColor="#000000"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_join_remote"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginBottom="12dp"
+            android:backgroundTint="@color/hk_surface_2"
+            android:focusable="true"
+            android:text="Join Remote (Discover / Enter URL)"
+            android:textAllCaps="false"
+            android:textColor="@color/hk_text"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btn_check_update"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="@color/hk_surface"
+            android:focusable="true"
+            android:text="Check Updates (GitHub Releases)"
+            android:textAllCaps="false"
+            android:textColor="@color/hk_muted"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/txt_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="@color/hk_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>
