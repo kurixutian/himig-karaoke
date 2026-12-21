@@ -61,4 +61,4 @@ cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-See [AGENTS.md](./AGENTS.md) and [android/README.md](./android/README.md) for architecture contracts and roadmap.
+See [android/README.md](./android/README.md) for Android APK architecture notes.
