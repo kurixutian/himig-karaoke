@@ -1,0 +1,625 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactionEvent, ReactionKind, ScoreCard } from '@himig-karaoke/shared';
+import { reactionLabel } from '../lib/format';
+import { renderQrSvg } from '../lib/qr';
+import { loadSingerName, saveSingerName } from '../lib/storage';
+import {
+  BrowserHostPeer,
+  BrowserRemotePeer,
+  buildStaticQrUrl,
+  createInitialStandaloneState,
+  generateRoomCode,
+  makeReaction,
+  makeScoreCard,
+  randomId,
+  toQueueItem,
+  type P2PMessage,
+  type StandaloneState,
+  type StandaloneTrack,
+} from '../lib/webKaraoke';
+import { buildYouTubeEmbedUrl } from '../lib/webYoutube';
+import { QueueList } from './QueueList';
+import { ScoreCardOverlay } from './ScoreCardOverlay';
+import { StandaloneSearch } from './StandaloneSearch';
+
+interface StandaloneKaraokeProps {
+  route: '/remote' | '/tv' | '/player';
+  basePrefix: string;
+  onNavigate: (path: string) => void;
+}
+
+export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneKaraokeProps) {
+  const queryCode = useMemo(() => {
+    const raw = new URLSearchParams(window.location.search).get('code');
+    return raw ? raw.trim().toUpperCase() : null;
+  }, []);
+
+  const [role, setRole] = useState<'host' | 'remote'>(() =>
+    route === '/remote' && queryCode ? 'remote' : 'host',
+  );
+  const [joinCodeInput, setJoinCodeInput] = useState(queryCode ?? '');
+  const [tab, setTab] = useState<'search' | 'queue' | 'history' | 'host'>('search');
+  const [singerName, setSingerName] = useState(() => loadSingerName() || 'Guest');
+  const [peerStatus, setPeerStatus] = useState('Starting room...');
+  const [qrSvg, setQrSvg] = useState('');
+  const [reactions, setReactions] = useState<ReactionEvent[]>([]);
+  const [scoreCard, setScoreCard] = useState<ScoreCard | null>(null);
+  const [clock, setClock] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  );
+
+  const [state, setState] = useState<StandaloneState>(() =>
+    createInitialStandaloneState(queryCode && route === '/remote' ? queryCode : generateRoomCode()),
+  );
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const hostPeerRef = useRef<BrowserHostPeer | null>(null);
+  const remotePeerRef = useRef<BrowserRemotePeer | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const showReaction = useCallback((r: ReactionEvent) => {
+    setReactions((prev) => [...prev.slice(-3), r]);
+    window.setTimeout(() => setReactions((prev) => prev.filter((x) => x.id !== r.id)), 3500);
+  }, []);
+
+  const broadcastState = useCallback((next: StandaloneState) => {
+    hostPeerRef.current?.broadcast({ type: 'state', state: next });
+  }, []);
+
+  const updateHostState = useCallback(
+    (updater: (prev: StandaloneState) => StandaloneState) => {
+      setState((prev) => {
+        const next = updater(prev);
+        broadcastState(next);
+        return next;
+      });
+    },
+    [broadcastState],
+  );
+
+  const addTrackHost = useCallback(
+    (track: StandaloneTrack, playNext = false) => {
+      updateHostState((prev) => {
+        const queue = playNext ? [track, ...prev.queue] : [...prev.queue, track];
+        if (!prev.current) {
+          const [first, ...rest] = queue;
+          return { ...prev, current: first ?? null, queue: rest, isPlaying: Boolean(first) };
+        }
+        return { ...prev, queue };
+      });
+    },
+    [updateHostState],
+  );
+
+  const advanceHost = useCallback(
+    (skipped: boolean) => {
+      updateHostState((prev) => {
+        const history = prev.current
+          ? [
+              {
+                itemId: prev.current.id,
+                trackId: prev.current.videoId ? `yt_${prev.current.videoId}` : prev.current.id,
+                source: prev.current.source,
+                title: prev.current.title,
+                singerName: prev.current.singerName,
+                completedAt: Date.now(),
+                skipped,
+                failed: false,
+              },
+              ...prev.history,
+            ].slice(0, 100)
+          : prev.history;
+
+        if (prev.current && !skipped) {
+          const card = makeScoreCard(prev.current);
+          setScoreCard(card);
+          hostPeerRef.current?.broadcast({ type: 'score', score: card });
+        }
+
+        const [next, ...rest] = prev.queue;
+        return {
+          ...prev,
+          current: next ?? null,
+          queue: rest,
+          isPlaying: Boolean(next),
+          history,
+        };
+      });
+    },
+    [updateHostState],
+  );
+
+  const handleIncomingHostMsg = useCallback(
+    (msg: P2PMessage) => {
+      switch (msg.type) {
+        case 'add_yt':
+          addTrackHost(
+            {
+              id: randomId('q'),
+              source: 'youtube',
+              title: msg.title,
+              subtitle: msg.subtitle,
+              singerName: msg.singerName,
+              videoId: msg.videoId,
+              isVideo: true,
+              durationSec: null,
+              addedAt: Date.now(),
+            },
+            Boolean(msg.playNext),
+          );
+          break;
+        case 'remove':
+          updateHostState((prev) => ({
+            ...prev,
+            queue: prev.queue.filter((i) => i.id !== msg.id),
+          }));
+          break;
+        case 'move':
+          updateHostState((prev) => {
+            const list = [...prev.queue];
+            const idx = list.findIndex((i) => i.id === msg.id);
+            const swap = idx + msg.dir;
+            if (idx < 0 || swap < 0 || swap >= list.length) return prev;
+            [list[idx], list[swap]] = [list[swap], list[idx]];
+            return { ...prev, queue: list };
+          });
+          break;
+        case 'cmd':
+          if (msg.command === 'skip') advanceHost(true);
+          else if (msg.command === 'ended') advanceHost(false);
+          else if (msg.command === 'restart' && videoRef.current) videoRef.current.currentTime = 0;
+          else if (msg.command === 'toggle') {
+            updateHostState((prev) => ({ ...prev, isPlaying: !prev.isPlaying }));
+          }
+          break;
+        case 'send_reaction': {
+          const r = makeReaction(msg.kind, msg.singerName);
+          showReaction(r);
+          hostPeerRef.current?.broadcast({ type: 'reaction', reaction: r });
+          break;
+        }
+      }
+    },
+    [addTrackHost, advanceHost, showReaction, updateHostState],
+  );
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClock(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (role !== 'host') return;
+    const peer = new BrowserHostPeer(
+      stateRef.current.roomCode,
+      handleIncomingHostMsg,
+      (count) => {
+        setState((prev) => {
+          const next = { ...prev, connectedPeers: count };
+          peer.broadcast({ type: 'state', state: next });
+          return next;
+        });
+      },
+      setPeerStatus,
+    );
+    hostPeerRef.current = peer;
+    peer.start();
+    return () => {
+      peer.stop();
+      hostPeerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
+
+  useEffect(() => {
+    if (role !== 'remote' || !state.roomCode) return;
+    const peer = new BrowserRemotePeer(
+      state.roomCode,
+      (msg) => {
+        if (msg.type === 'state') setState(msg.state);
+        else if (msg.type === 'reaction') showReaction(msg.reaction);
+        else if (msg.type === 'score') setScoreCard(msg.score);
+      },
+      (_, status) => setPeerStatus(status),
+    );
+    remotePeerRef.current = peer;
+    peer.connect();
+    return () => {
+      peer.stop();
+      remotePeerRef.current = null;
+    };
+  }, [role, state.roomCode, showReaction]);
+
+  const qrUrl = useMemo(
+    () => buildStaticQrUrl(basePrefix, state.roomCode),
+    [basePrefix, state.roomCode],
+  );
+
+  useEffect(() => {
+    renderQrSvg(qrUrl).then(setQrSvg).catch(() => undefined);
+  }, [qrUrl]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !state.current?.objectUrl) return;
+    if (state.isPlaying) el.play().catch(() => undefined);
+    else el.pause();
+  }, [state.isPlaying, state.current?.id, state.current?.objectUrl]);
+
+  const handleAddYouTube = (videoId: string, title: string, channel: string, playNext: boolean) => {
+    if (role === 'remote') {
+      remotePeerRef.current?.send({
+        type: 'add_yt',
+        videoId,
+        title,
+        subtitle: channel,
+        singerName,
+        playNext,
+      });
+      return;
+    }
+    addTrackHost(
+      {
+        id: randomId('q'),
+        source: 'youtube',
+        title,
+        subtitle: channel,
+        singerName,
+        videoId,
+        isVideo: true,
+        durationSec: null,
+        addedAt: Date.now(),
+      },
+      playNext,
+    );
+  };
+
+  const handleAddLocalFiles = (files: FileList) => {
+    Array.from(files).forEach((file) => {
+      addTrackHost({
+        id: randomId('loc'),
+        source: 'local',
+        title: file.name.replace(/\.[^.]+$/, ''),
+        subtitle: 'Local File',
+        singerName,
+        objectUrl: URL.createObjectURL(file),
+        isVideo: file.type.startsWith('video/') || /\.(mp4|mkv|webm)$/i.test(file.name),
+        durationSec: null,
+        addedAt: Date.now(),
+      });
+    });
+  };
+
+  const handleRemove = async (id: string) => {
+    if (role === 'remote') {
+      remotePeerRef.current?.send({ type: 'remove', id });
+      return;
+    }
+    updateHostState((prev) => ({ ...prev, queue: prev.queue.filter((i) => i.id !== id) }));
+  };
+
+  const handleMove = async (id: string, dir: -1 | 1) => {
+    if (role === 'remote') {
+      remotePeerRef.current?.send({ type: 'move', id, dir });
+      return;
+    }
+    handleIncomingHostMsg({ type: 'move', id, dir });
+  };
+
+  const sendReaction = (kind: ReactionKind) => {
+    if (role === 'remote') {
+      remotePeerRef.current?.send({ type: 'send_reaction', kind, singerName });
+      return;
+    }
+    const r = makeReaction(kind, singerName);
+    showReaction(r);
+    hostPeerRef.current?.broadcast({ type: 'reaction', reaction: r });
+  };
+
+  const handleCmd = (command: 'toggle' | 'skip' | 'restart' | 'ended') => {
+    if (role === 'remote') {
+      remotePeerRef.current?.send({ type: 'cmd', command });
+      return;
+    }
+    handleIncomingHostMsg({ type: 'cmd', command });
+  };
+
+  const renderStage = () => {
+    const cur = state.current;
+    if (!cur) return null;
+    if (cur.source === 'youtube' && cur.videoId) {
+      return (
+        <iframe
+          key={cur.id}
+          title={cur.title}
+          src={buildYouTubeEmbedUrl(cur.videoId)}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+          style={{ width: '100%', height: '100%', border: 'none', background: '#000' }}
+        />
+      );
+    }
+    if (cur.objectUrl) {
+      return (
+        <video
+          key={cur.id}
+          ref={videoRef}
+          src={cur.objectUrl}
+          controls
+          playsInline
+          autoPlay
+          onEnded={() => advanceHost(false)}
+          style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
+        />
+      );
+    }
+    return null;
+  };
+
+  if (route === '/tv' && role === 'host') {
+    return (
+      <div className="tv-root">
+        {state.current ? (
+          <div className="tv-video-stage">
+            {renderStage()}
+            <div className="tv-hud-top">
+              <div className="tv-hud-chip">
+                Now Singing: <strong>{state.current.singerName}</strong> — {state.current.title}
+              </div>
+              <div className="tv-hud-chip">
+                Room <strong>{state.roomCode}</strong>
+              </div>
+            </div>
+            <div className="tv-dpad-bar">
+              <button type="button" onClick={() => handleCmd('restart')}>Restart</button>
+              <button type="button" className="primary" onClick={() => handleCmd('ended')}>
+                Finish + Score
+              </button>
+              <button type="button" onClick={() => handleCmd('skip')}>Skip</button>
+              <button type="button" onClick={() => onNavigate('/remote')}>Controls</button>
+            </div>
+          </div>
+        ) : (
+          <div className="tv-splash">
+            <div>
+              <h1 className="tv-brand-title">Himig <span>Karaoke</span></h1>
+              <div className="tv-clock">{clock}</div>
+              <div className="tv-code-block">
+                <div className="tv-code-label">Scan QR or enter room code</div>
+                <div className="tv-room-code">{state.roomCode}</div>
+                <div className="tv-url-line">{qrUrl.split('?')[0]}</div>
+              </div>
+              <p className="tv-wifi-hint">{peerStatus}</p>
+              <div className="track-actions">
+                <button type="button" className="primary" onClick={() => onNavigate('/remote')}>
+                  Add Songs / Play
+                </button>
+                <button type="button" onClick={() => onNavigate('/player')}>
+                  Touch Player
+                </button>
+              </div>
+            </div>
+            <div className="tv-qr-panel">
+              <div className="tv-qr-frame" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+              <div className="tv-up-next-box">
+                <h3>Up Next ({state.queue.length})</h3>
+                {state.queue.length > 0 ? (
+                  state.queue.slice(0, 4).map((q, idx) => (
+                    <div className="tv-up-next-item" key={q.id}>
+                      {idx + 1}. {q.singerName} — {q.title}
+                    </div>
+                  ))
+                ) : (
+                  <div className="tv-up-next-item" style={{ color: 'var(--muted)' }}>
+                    Scan QR or tap Add Songs to start!
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+        {reactions.length > 0 && (
+          <div className="tv-reaction-stack">
+            {reactions.map((r) => (
+              <div key={r.id} className="tv-reaction-item">
+                {reactionLabel(r.kind)} · {r.singerName}
+              </div>
+            ))}
+          </div>
+        )}
+        <ScoreCardOverlay scoreCard={scoreCard} onDone={() => setScoreCard(null)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="remote-shell">
+      <header className="remote-header">
+        <div className="remote-brand">
+          <strong>Himig Karaoke</strong>
+          <span>
+            <span className="status-dot online" />
+            Room {state.roomCode} · {role === 'remote' ? 'P2P Remote' : `Live (${state.connectedPeers} phone${state.connectedPeers === 1 ? '' : 's'})`}
+          </span>
+        </div>
+        <div className="remote-header-actions">
+          <button type="button" onClick={() => onNavigate('/tv')}>TV</button>
+          <button type="button" onClick={() => onNavigate('/player')}>Player</button>
+        </div>
+      </header>
+
+      {role === 'host' && state.current && (
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={{ width: '100%', aspectRatio: '16 / 9', background: '#000' }}>
+            {renderStage()}
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <div className="singer-row">
+          <label htmlFor="st-singer">Singing as</label>
+          <input
+            id="st-singer"
+            type="text"
+            maxLength={32}
+            value={singerName}
+            onChange={(e) => {
+              setSingerName(e.target.value);
+              saveSingerName(e.target.value);
+            }}
+          />
+        </div>
+        <div className="reaction-bar">
+          <button type="button" onClick={() => sendReaction('clap')}>👏</button>
+          <button type="button" onClick={() => sendReaction('heart')}>❤️</button>
+          <button type="button" onClick={() => sendReaction('fire')}>🔥</button>
+          <button type="button" onClick={() => sendReaction('encore')}>🎤</button>
+        </div>
+      </div>
+
+      <nav className="tab-bar">
+        <button type="button" className={tab === 'search' ? 'active' : ''} onClick={() => setTab('search')}>
+          Search
+        </button>
+        <button type="button" className={tab === 'queue' ? 'active' : ''} onClick={() => setTab('queue')}>
+          Queue ({state.queue.length})
+        </button>
+        <button type="button" className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
+          History
+        </button>
+        <button type="button" className={tab === 'host' ? 'active' : ''} onClick={() => setTab('host')}>
+          Host
+        </button>
+      </nav>
+
+      {tab === 'search' && (
+        <StandaloneSearch
+          canPickLocalFiles={role === 'host'}
+          onAddYouTube={handleAddYouTube}
+          onAddLocalFiles={handleAddLocalFiles}
+        />
+      )}
+
+      {tab === 'queue' && (
+        <QueueList
+          items={state.queue.map(toQueueItem)}
+          currentClientId="browser"
+          canManageAll
+          onRemove={handleRemove}
+          onMove={handleMove}
+        />
+      )}
+
+      {tab === 'history' && (
+        <div className="card">
+          <strong>Session History ({state.history.length})</strong>
+          {state.history.length === 0 ? (
+            <div className="hint-box">Finish a song to see it here!</div>
+          ) : (
+            <div className="queue-list">
+              {state.history.map((h) => (
+                <div className="track-row" key={`${h.itemId}-${h.completedAt}`}>
+                  <div className="track-meta">
+                    <div className="track-title">{h.title}</div>
+                    <div className="track-sub">{h.singerName} · {h.skipped ? 'Skipped' : 'Completed'}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'host' && (
+        <div className="card">
+          <div className="admin-row">
+            <strong>Room Code: {state.roomCode}</strong>
+            <span className="pill-badge ok">{peerStatus}</span>
+          </div>
+          {qrSvg && (
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <div style={{ background: '#fff', padding: '0.6rem', borderRadius: 10, width: 180, height: 180 }} dangerouslySetInnerHTML={{ __html: qrSvg }} />
+            </div>
+          )}
+          <div className="search-controls">
+            <input
+              type="text"
+              placeholder="Join another TV's 5-char code"
+              maxLength={6}
+              value={joinCodeInput}
+              onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+            />
+            <button
+              type="button"
+              className="primary"
+              disabled={joinCodeInput.trim().length < 4}
+              onClick={() => {
+                const nextCode = joinCodeInput.trim().toUpperCase();
+                setState(createInitialStandaloneState(nextCode));
+                setRole('remote');
+              }}
+            >
+              Join TV
+            </button>
+          </div>
+          {role === 'remote' && (
+            <button
+              type="button"
+              onClick={() => {
+                setState(createInitialStandaloneState(generateRoomCode()));
+                setRole('host');
+              }}
+            >
+              Switch Back to Host Here
+            </button>
+          )}
+          <div className="hint-box">
+            Want full LAN USB/MicroSD playback &amp; live FFmpeg pitch shifting on TV98 or PC?
+            <div style={{ marginTop: '0.5rem' }}>
+              <a href="https://github.com/kurixutian/himig-karaoke/releases/latest" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+                <button type="button" style={{ width: '100%' }}>Download Android APK (GitHub Releases)</button>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="playback-bar">
+        <div className="playback-inner">
+          <div className="playback-row">
+            <div className="track-meta">
+              <div className="track-title">
+                {state.current ? state.current.title : 'Ready — Add a YouTube link or local file'}
+              </div>
+              <div className="track-sub">
+                {state.current ? state.current.singerName : `Room ${state.roomCode}`}
+              </div>
+            </div>
+            <div className="track-actions">
+              <button type="button" disabled={!state.current} onClick={() => handleCmd('restart')}>↺</button>
+              <button type="button" className="primary" disabled={!state.current} onClick={() => handleCmd('ended')}>
+                Score &amp; Next
+              </button>
+              <button type="button" disabled={!state.current} onClick={() => handleCmd('skip')}>Skip</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {reactions.length > 0 && (
+        <div className="tv-reaction-stack">
+          {reactions.map((r) => (
+            <div key={r.id} className="tv-reaction-item">
+              {reactionLabel(r.kind)} · {r.singerName}
+            </div>
+          ))}
+        </div>
+      )}
+      <ScoreCardOverlay scoreCard={scoreCard} onDone={() => setScoreCard(null)} />
+    </div>
+  );
+}

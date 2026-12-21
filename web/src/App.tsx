@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
+import { StandaloneKaraoke } from './components/StandaloneKaraoke';
 import { PlayerPage } from './pages/PlayerPage';
 import { RemotePage } from './pages/RemotePage';
 import { TvPage } from './pages/TvPage';
 
 const BASE_PREFIX = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+function shouldUseStandaloneBrowserMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.location.hostname.endsWith('.github.io')) return true;
+  return new URLSearchParams(window.location.search).get('mode') === 'browser';
+}
 
 function stripBase(pathname: string): string {
   if (BASE_PREFIX && pathname.startsWith(BASE_PREFIX)) {
@@ -38,6 +45,16 @@ export function App() {
     }
     setPath(target);
   };
+
+  if (shouldUseStandaloneBrowserMode()) {
+    return (
+      <StandaloneKaraoke
+        route={path}
+        basePrefix={BASE_PREFIX}
+        onNavigate={navigate}
+      />
+    );
+  }
 
   if (path === '/tv') return <TvPage onNavigate={navigate} />;
   if (path === '/player') return <PlayerPage onNavigate={navigate} />;
