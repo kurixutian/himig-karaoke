@@ -18,7 +18,6 @@ interface YouTubeFeedProps {
   onPreview: (track: YouTubeResult) => void;
   onReserve: (track: YouTubeResult, playNext: boolean) => void;
   onToggleFavorite: (track: YouTubeResult) => void;
-  onQuickSearch: (term: string) => void;
   onProfileUpdated: (next: UserProfileData) => void;
 }
 
@@ -31,7 +30,6 @@ export function YouTubeFeed({
   onPreview,
   onReserve,
   onToggleFavorite,
-  onQuickSearch,
   onProfileUpdated,
 }: YouTubeFeedProps) {
   const [activeMood, setActiveMood] = useState('For You');
@@ -99,18 +97,6 @@ export function YouTubeFeed({
           ))}
         </div>
       </div>
-
-      {activeMood !== 'Favorites' && insights.topSearches.length > 0 && (
-        <div className="chip-scroll-wrap">
-          <div className="chip-scroll" aria-label="Recent searches">
-            {insights.topSearches.slice(0, 6).map((s) => (
-              <button key={s.query} type="button" className="chip" onClick={() => onQuickSearch(s.query)}>
-                {s.query}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {activeMood === 'For You' && insights.onRepeat.length > 0 && (
         <>

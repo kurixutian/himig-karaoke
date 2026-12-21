@@ -45,6 +45,7 @@ export function StandaloneSearch({
   const [filteredOutCount, setFilteredOutCount] = useState(0);
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [preview, setPreview] = useState<YouTubeResult | null>(null);
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
@@ -137,6 +138,8 @@ export function StandaloneSearch({
           placeholder="Search song, artist, or URL"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
         />
         {(query.length > 0 || searchedQuery !== null) && (
           <button
@@ -152,6 +155,28 @@ export function StandaloneSearch({
           {loading ? '...' : 'Search'}
         </button>
       </form>
+
+      {searchFocused && profile.searches.length > 0 && (
+        <div className="chip-scroll-wrap">
+          <div className="chip-scroll" aria-label="Recent searches">
+            {profile.searches.slice(0, 6).map((s) => (
+              <button
+                key={s.query}
+                type="button"
+                className="chip"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setQuery(s.query);
+                  setSearchFocused(false);
+                  void executeSearch(s.query);
+                }}
+              >
+                {s.query}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="chip-scroll-wrap">
         <div className="chip-scroll">
@@ -199,10 +224,6 @@ export function StandaloneSearch({
           onPreview={setPreview}
           onReserve={reserve}
           onToggleFavorite={onToggleFavorite}
-          onQuickSearch={(term) => {
-            setQuery(term);
-            void executeSearch(term);
-          }}
           onProfileUpdated={onProfileUpdated}
         />
       ) : (
