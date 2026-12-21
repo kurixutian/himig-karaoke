@@ -21,7 +21,6 @@ import {
   type ReactionKind,
   type RoomSettings,
   type RoomState,
-  type ScoreCard,
   type VocalChannelMode,
 } from '@himig-karaoke/shared';
 
@@ -30,7 +29,6 @@ export interface RoomStateCallbacks {
   onTick: (playback: PlaybackState) => void;
   onNotice: (notice: NoticeEvent) => void;
   onReaction: (reaction: ReactionEvent) => void;
-  onScoreCard?: (score: ScoreCard) => void;
   onPreResolve?: (item: QueueItem) => void;
   getConnectedClients: () => number;
   getCapabilities: () => Capabilities;
@@ -330,8 +328,8 @@ export class RoomStateManager {
   sendReaction(kind: ReactionKind, singerName: string, clientId?: string): ReactionEvent | 'rate_limited' {
     const now = Date.now();
     if (clientId) {
-      const prev = this.lastReactionAt.get(clientId) ?? 0;
-      if (now - prev < REACTION_MIN_INTERVAL_MS) return 'rate_limited';
+      const prev = this.lastReactionAt.get(clientId);
+      if (prev !== undefined && now - prev < REACTION_MIN_INTERVAL_MS) return 'rate_limited';
       this.lastReactionAt.set(clientId, now);
     }
     const evt: ReactionEvent = {

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { IconClose, IconCoffee, IconExternal, IconHeart, IconStar } from './Icons';
 
 export const SUPPORT_MUTED_KEY = 'himig_karaoke_support_muted';
@@ -19,14 +20,8 @@ export function SupportAboutSheet({
   onClose,
   onMuteAutoPrompt,
 }: SupportAboutSheetProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(open, sheetRef, onClose);
 
   if (!open) return null;
 
@@ -38,7 +33,7 @@ export function SupportAboutSheet({
       aria-modal="true"
       aria-label="About and Support Himig Karaoke"
     >
-      <div className="preview-sheet support-sheet" onClick={(e) => e.stopPropagation()}>
+      <div ref={sheetRef} className="preview-sheet support-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="preview-head">
           <div className="preview-head-meta">
             <div className="preview-title">

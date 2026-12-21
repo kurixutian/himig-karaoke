@@ -1,18 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { MATERIAL_THEMES, type MaterialTheme } from '../hooks/useTheme';
 import { IconMic, IconMonitor, IconQr, IconUsers } from './Icons';
 
-export type MaterialTheme = 'sage' | 'sky' | 'lavender' | 'sand';
+export { MATERIAL_THEMES, applyTheme, loadTheme, type MaterialTheme } from '../hooks/useTheme';
 export type RoomChoice = 'host' | 'join' | 'scan';
 
-export const MATERIAL_THEMES: ReadonlyArray<{ id: MaterialTheme; label: string; dot: string }> = [
-  { id: 'sage', label: 'Sage', dot: '#9cd6b5' },
-  { id: 'sky', label: 'Sky', dot: '#94ccf5' },
-  { id: 'lavender', label: 'Lavender', dot: '#cbc0ff' },
-  { id: 'sand', label: 'Sand', dot: '#f2be9b' },
-];
-
 const ONBOARD_KEY = 'himig_ktv_onboarded_v2';
-const THEME_KEY = 'himig_ktv_theme_v1';
 
 export function hasCompletedOnboarding(): boolean {
   try {
@@ -25,25 +19,6 @@ export function hasCompletedOnboarding(): boolean {
 export function markOnboardingComplete(): void {
   try {
     localStorage.setItem(ONBOARD_KEY, '1');
-  } catch {
-    // ignore
-  }
-}
-
-export function loadTheme(): MaterialTheme {
-  try {
-    const val = localStorage.getItem(THEME_KEY);
-    if (val === 'sage' || val === 'sky' || val === 'lavender' || val === 'sand') return val;
-  } catch {
-    // ignore
-  }
-  return 'sage';
-}
-
-export function applyTheme(theme: MaterialTheme): void {
-  document.documentElement.setAttribute('data-theme', theme);
-  try {
-    localStorage.setItem(THEME_KEY, theme);
   } catch {
     // ignore
   }
@@ -70,6 +45,8 @@ export function OnboardingSheet({
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState(initialName === 'Guest' ? '' : initialName);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(true, sheetRef);
 
   const finish = (choice: RoomChoice, roomCode?: string) => {
     markOnboardingComplete();
@@ -78,7 +55,7 @@ export function OnboardingSheet({
 
   return (
     <div className="preview-backdrop" style={{ alignItems: 'center', zIndex: 100 }} role="dialog" aria-modal="true" aria-label="Welcome to Himig Karaoke">
-      <div className="preview-sheet" style={{ maxWidth: 420, padding: '1.35rem', textAlign: 'center', gap: '1rem' }}>
+      <div ref={sheetRef} className="preview-sheet" style={{ maxWidth: 420, padding: '1.35rem', textAlign: 'center', gap: '1rem' }}>
         {step === 0 && (
           <>
             <div style={{ display: 'flex', justifyContent: 'center' }}>

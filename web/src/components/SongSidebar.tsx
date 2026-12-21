@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { QueueItem, YouTubeResult } from '@himig-karaoke/shared';
-import type { UserProfileData } from '../lib/userProfile';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import type { UserProfileData, UserSongStat } from '../lib/userProfile';
 import { FavoritesCachedSection } from './FavoritesCachedSection';
 import { IconClose, IconMusic } from './Icons';
 import { QueueList } from './QueueList';
@@ -13,6 +14,8 @@ interface SongSidebarProps {
   profile: UserProfileData;
   onProfileUpdated: (next: UserProfileData) => void;
   onToggleFavorite: (track: YouTubeResult) => void;
+  onTogglePin?: (track: { videoId: string; title: string; channel: string; thumbnailUrl?: string; durationSec?: number | null; source?: 'youtube' | 'local' }) => void;
+  onReserveCached?: (stat: UserSongStat) => void;
   onPreview: (track: YouTubeResult) => void;
   onAddYouTube: (
     videoId: string,
@@ -24,6 +27,9 @@ interface SongSidebarProps {
   ) => void;
   onAddLocalFiles: (files: FileList) => void;
   queueItems: QueueItem[];
+  currentClientId?: string;
+  canManageAll?: boolean;
+  canMoveOwn?: boolean;
   onRemoveQueueItem: (id: string) => Promise<void>;
   onMoveQueueItem: (id: string, dir: -1 | 1) => Promise<void>;
 }
@@ -35,23 +41,21 @@ export function SongSidebar({
   profile,
   onProfileUpdated,
   onToggleFavorite,
+  onTogglePin,
+  onReserveCached,
   onPreview,
   onAddYouTube,
   onAddLocalFiles,
   queueItems,
+  currentClientId = 'host',
+  canManageAll = true,
+  canMoveOwn = false,
   onRemoveQueueItem,
   onMoveQueueItem,
 }: SongSidebarProps) {
   const [tab, setTab] = useState<'songs' | 'saved' | 'queue'>('songs');
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const asideRef = useRef<HTMLElement | null>(null);
+  useFocusTrap(open, asideRef, onClose);
 
   if (!open) return null;
 
@@ -63,7 +67,7 @@ export function SongSidebar({
       aria-modal="true"
       aria-label="Choose a song"
     >
-      <aside className="song-sidebar" onClick={(e) => e.stopPropagation()}>
+      <aside ref={asideRef} className="song-sidebar" onClick={(e) => e.stopPropagation()}>
         <div className="song-sidebar-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <IconMusic size={18} />
@@ -105,15 +109,19 @@ export function SongSidebar({
               onReserve={(r) =>
                 onAddYouTube(r.videoId, r.title, r.channel, false, r.thumbnailUrl, r.durationSec)
               }
+              onReserveCached={onReserveCached}
               onToggleFavorite={onToggleFavorite}
+              onTogglePin={onTogglePin}
+              onProfileUpdated={onProfileUpdated}
             />
           )}
 
           {tab === 'queue' && (
             <QueueList
               items={queueItems}
-              currentClientId="browser"
-              canManageAll
+              currentClientId={currentClientId}
+              canManageAll={canManageAll}
+              canMoveOwn={canMoveOwn}
               onRemove={onRemoveQueueItem}
               onMove={onMoveQueueItem}
             />

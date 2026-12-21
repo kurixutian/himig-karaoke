@@ -16,7 +16,7 @@
     "typecheck": "npm run build:shared && npm run typecheck -w @himig-karaoke/server && npm run typecheck -w @himig-karaoke/web",
     "start": "npm run start -w @himig-karaoke/server",
     "dev": "npm run build:shared && npm run dev -w @himig-karaoke/server",
-    "test": "npm run build:shared && npm run build:server && npm test -w @himig-karaoke/server"
+    "test": "npm run build:shared && npm run build:server && npm test -w @himig-karaoke/server && npm test -w @himig-karaoke/web"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

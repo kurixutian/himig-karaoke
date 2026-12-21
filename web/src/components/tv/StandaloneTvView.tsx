@@ -1,0 +1,157 @@
+import { useEffect, type MutableRefObject } from 'react';
+import type { ReactionEvent } from '@himig-karaoke/shared';
+import type { KaraokeCommand } from '../../adapters/karaokeTransport';
+import type { StandaloneState } from '../../lib/webKaraoke';
+import { IconMusic, IconQr } from '../Icons';
+import { ReactionStack } from '../ReactionStack';
+import { StandaloneStage, type PlaybackProgressInfo } from './StandaloneStage';
+import { TvClock } from './TvClock';
+
+interface StandaloneTvViewProps {
+  state: StandaloneState;
+  qrUrl: string;
+  qrDataUrl: string;
+  peerStatus: string;
+  localPitch: number;
+  reactions: ReactionEvent[];
+  videoRef: MutableRefObject<HTMLVideoElement | null>;
+  onEnded: () => void;
+  onPlayingChange: (playing: boolean) => void;
+  onPlaybackProgress: (info: PlaybackProgressInfo) => void;
+  onAvailableRates: (rates: number[]) => void;
+  onCommand: (cmd: KaraokeCommand) => void;
+  onOpenSidebar: () => void;
+  onCloseOverlays: () => void;
+  onOpenScanner: () => void;
+  onNavigate: (path: string) => void;
+}
+
+export function StandaloneTvView({
+  state,
+  qrUrl,
+  qrDataUrl,
+  peerStatus,
+  localPitch,
+  reactions,
+  videoRef,
+  onEnded,
+  onPlayingChange,
+  onPlaybackProgress,
+  onAvailableRates,
+  onCommand,
+  onOpenSidebar,
+  onCloseOverlays,
+  onOpenScanner,
+  onNavigate,
+}: StandaloneTvViewProps) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
+
+      if (e.key === 'Escape') {
+        onCloseOverlays();
+      } else if ((e.key === ' ' || e.key === 'MediaPlayPause') && state.current) {
+        e.preventDefault();
+        onCommand('toggle');
+      } else if ((e.key === 'ArrowRight' || e.key === 'MediaTrackNext') && state.current) {
+        onCommand('skip');
+      } else if ((e.key === 'ArrowLeft' || e.key === 'MediaTrackPrevious') && state.current) {
+        onCommand('restart');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [state.current, onCommand, onCloseOverlays]);
+
+  return (
+    <div className="tv-root">
+      {state.current ? (
+        <div className="tv-video-stage">
+          <StandaloneStage
+            current={state.current}
+            hasNext={state.queue.length > 0}
+            isPlaying={state.isPlaying}
+            tempo={state.tempo}
+            localPitch={localPitch}
+            seekSeq={state.seekSeq}
+            seekTargetSec={state.seekTargetSec}
+            videoRef={videoRef}
+            onEnded={onEnded}
+            onSkip={() => onCommand('skip')}
+            onTogglePlay={() => onCommand('toggle')}
+            onPlayingChange={onPlayingChange}
+            onPlaybackProgress={onPlaybackProgress}
+            onAvailableRates={onAvailableRates}
+            topExtra={
+              <>
+                <span className="himig-hud-badge" style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}>
+                  Room {state.roomCode}
+                </span>
+                <button type="button" className="himig-hud-btn" onClick={onOpenSidebar}>
+                  <IconMusic size={15} /> Songs
+                </button>
+                <button type="button" className="himig-hud-btn" onClick={() => onNavigate('/remote')}>
+                  Controls
+                </button>
+              </>
+            }
+          >
+            <ReactionStack reactions={reactions} />
+          </StandaloneStage>
+        </div>
+      ) : (
+        <div className="tv-splash">
+          <div>
+            <h1 className="tv-brand-title">Himig <span>Karaoke</span></h1>
+            <TvClock />
+            <div className="tv-code-block">
+              <div className="tv-code-label">Scan QR or enter room code</div>
+              <div className="tv-room-code">{state.roomCode}</div>
+              <div className="tv-url-line">{qrUrl.split('?')[0]}</div>
+            </div>
+            <p className="tv-wifi-hint">{peerStatus}</p>
+            <div className="track-actions">
+              <button type="button" className="primary" onClick={onOpenSidebar}>
+                <IconMusic size={16} /> Songs
+              </button>
+              <button type="button" onClick={() => onNavigate('/remote')}>
+                Controls
+              </button>
+              <button type="button" onClick={onOpenScanner}>
+                <IconQr size={16} /> Scan QR
+              </button>
+            </div>
+          </div>
+          <div className="tv-qr-panel">
+            <div className="tv-qr-frame">
+              {qrDataUrl && (
+                <img
+                  src={qrDataUrl}
+                  alt="QR code to join karaoke room"
+                  style={{ width: '100%', height: '100%', display: 'block' }}
+                />
+              )}
+            </div>
+            <div className="tv-up-next-box">
+              <h3>Up Next ({state.queue.length})</h3>
+              {state.queue.length > 0 ? (
+                state.queue.slice(0, 4).map((q, idx) => (
+                  <div className="tv-up-next-item" key={q.id}>
+                    {idx + 1}. {q.singerName} — {q.title}
+                  </div>
+                ))
+              ) : (
+                <div className="tv-up-next-item" style={{ color: 'var(--muted)' }}>
+                  Scan QR or tap Add Songs to start!
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {!state.current && <ReactionStack reactions={reactions} />}
+    </div>
+  );
+}

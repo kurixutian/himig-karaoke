@@ -1,0 +1,166 @@
+import { REACTION_MIN_INTERVAL_MS } from '@himig-karaoke/shared';
+import {
+  canPeerControlCurrent,
+  canPeerMutateTrack,
+  makeReaction,
+  randomId,
+  type P2PMessage,
+  type StandaloneState,
+  type StandaloneTrack,
+} from './webKaraoke';
+
+export interface HostActionResult {
+  nextState?: StandaloneState;
+  broadcastReaction?: ReturnType<typeof makeReaction>;
+  restartVideo?: boolean;
+  revokedUrl?: string;
+  deniedReason?: string;
+  changed?: boolean;
+}
+
+export function advanceHostState(prev: StandaloneState, skipped: boolean): {
+  nextState: StandaloneState;
+  revokedUrl?: string;
+} {
+  const history = prev.current
+    ? [
+        {
+          itemId: prev.current.id,
+          trackId: prev.current.videoId ? `yt_${prev.current.videoId}` : prev.current.id,
+          source: prev.current.source,
+          title: prev.current.title,
+          singerName: prev.current.singerName,
+          completedAt: Date.now(),
+          skipped,
+          failed: false,
+        },
+        ...prev.history,
+      ].slice(0, 100)
+    : prev.history;
+
+  const [next, ...rest] = prev.queue;
+  return {
+    nextState: {
+      ...prev,
+      current: next ?? null,
+      queue: rest,
+      isPlaying: Boolean(next),
+      positionSec: 0,
+      durationSec: next?.durationSec ?? 0,
+      seekTargetSec: 0,
+      seekSeq: (prev.seekSeq ?? 0) + 1,
+      history,
+    },
+    revokedUrl: prev.current?.objectUrl,
+  };
+}
+
+export function addTrackToHostState(
+  prev: StandaloneState,
+  track: StandaloneTrack,
+  playNext = false,
+): StandaloneState {
+  const queue = playNext ? [track, ...prev.queue] : [...prev.queue, track];
+  if (!prev.current) {
+    const [first, ...rest] = queue;
+    return { ...prev, current: first ?? null, queue: rest, isPlaying: Boolean(first) };
+  }
+  return { ...prev, queue };
+}
+
+export function applyHostIncomingMessage(
+  prev: StandaloneState,
+  msg: P2PMessage,
+  peerId: string,
+  lastReactionByPeer: Map<string, number>,
+  now = Date.now(),
+): HostActionResult {
+  switch (msg.type) {
+    case 'add_yt': {
+      const track: StandaloneTrack = {
+        id: randomId('q'),
+        source: 'youtube',
+        title: msg.title,
+        subtitle: msg.subtitle,
+        singerName: msg.singerName,
+        ownerClientId: peerId,
+        videoId: msg.videoId,
+        thumbnailUrl: msg.thumbnailUrl ?? `https://i.ytimg.com/vi/${msg.videoId}/hqdefault.jpg`,
+        isVideo: true,
+        durationSec: null,
+        addedAt: now,
+      };
+      return { nextState: addTrackToHostState(prev, track, Boolean(msg.playNext)), changed: true };
+    }
+    case 'remove': {
+      const target = prev.queue.find((i) => i.id === msg.id);
+      if (!target) return { changed: false };
+      if (!canPeerMutateTrack(target, peerId, prev.partyMode)) {
+        return { deniedReason: 'You can only remove your own songs (unless Party Mode is on).' };
+      }
+      return {
+        nextState: { ...prev, queue: prev.queue.filter((i) => i.id !== msg.id) },
+        revokedUrl: target.objectUrl,
+        changed: true,
+      };
+    }
+    case 'move': {
+      const idx = prev.queue.findIndex((i) => i.id === msg.id);
+      const swap = idx + msg.dir;
+      if (idx < 0 || swap < 0 || swap >= prev.queue.length) return { changed: false };
+      if (!canPeerMutateTrack(prev.queue[idx], peerId, prev.partyMode)) {
+        return { deniedReason: 'You can only reorder your own songs (unless Party Mode is on).' };
+      }
+      const list = [...prev.queue];
+      [list[idx], list[swap]] = [list[swap], list[idx]];
+      return { nextState: { ...prev, queue: list }, changed: true };
+    }
+    case 'cmd': {
+      if (msg.command === 'ended') {
+        if (peerId !== 'host') return { deniedReason: 'Only the host can finish the active track.' };
+        return { ...advanceHostState(prev, false), changed: true };
+      }
+      if (!canPeerControlCurrent(prev.current, peerId, prev.partyMode)) {
+        return { deniedReason: 'Only the host or current singer can control playback.' };
+      }
+      if (msg.command === 'skip') return { ...advanceHostState(prev, true), changed: true };
+      if (msg.command === 'restart') {
+        return {
+          nextState: { ...prev, positionSec: 0, seekTargetSec: 0, seekSeq: (prev.seekSeq ?? 0) + 1 },
+          restartVideo: true,
+          changed: true,
+        };
+      }
+      if (msg.command === 'seek' && typeof msg.positionSec === 'number' && Number.isFinite(msg.positionSec)) {
+        const target = Math.max(0, msg.positionSec);
+        return {
+          nextState: { ...prev, positionSec: target, seekTargetSec: target, seekSeq: (prev.seekSeq ?? 0) + 1 },
+          changed: true,
+        };
+      }
+      if (msg.command === 'play') {
+        if (!prev.current) return { changed: false };
+        return { nextState: { ...prev, isPlaying: true }, changed: true };
+      }
+      if (msg.command === 'pause') {
+        return { nextState: { ...prev, isPlaying: false }, changed: true };
+      }
+      if (msg.command === 'toggle') {
+        if (!prev.current) return { changed: false };
+        return { nextState: { ...prev, isPlaying: !prev.isPlaying }, changed: true };
+      }
+      if (msg.command === 'tempo' && typeof msg.tempo === 'number' && Number.isFinite(msg.tempo)) {
+        return { nextState: { ...prev, tempo: msg.tempo }, changed: true };
+      }
+      return { changed: false };
+    }
+    case 'send_reaction': {
+      const last = lastReactionByPeer.get(peerId);
+      if (last !== undefined && now - last < REACTION_MIN_INTERVAL_MS) return { changed: false };
+      lastReactionByPeer.set(peerId, now);
+      return { broadcastReaction: makeReaction(msg.kind, msg.singerName), changed: false };
+    }
+    default:
+      return { changed: false };
+  }
+}

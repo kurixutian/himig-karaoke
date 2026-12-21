@@ -101,7 +101,6 @@ export async function createKaraokeApp(
         }),
       onNotice: (notice) => sse.broadcast({ type: 'notice', data: notice }),
       onReaction: (reaction) => sse.broadcast({ type: 'reaction', data: reaction }),
-      onScoreCard: (scoreCard) => sse.broadcast({ type: 'score_card', data: scoreCard }),
       onPreResolve: (item) => preResolveTrack(item.trackId),
       getConnectedClients: () => Math.max(sse.clientCount, pairing.activeSessionCount),
       getCapabilities,

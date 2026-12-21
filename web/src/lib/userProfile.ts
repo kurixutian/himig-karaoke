@@ -6,7 +6,12 @@ export interface UserSongStat {
   channel: string;
   thumbnailUrl: string;
   durationSec: number | null;
-  playCount: number;
+  source: 'youtube' | 'local';
+  validPlayCount: number;
+  reserveCount: number;
+  pinnedCache: boolean;
+  cachedAt: number | null;
+  localCacheKey?: string;
   lastPlayedAt: number;
 }
 
@@ -23,7 +28,7 @@ export interface UserRecCache {
 }
 
 export interface UserProfileData {
-  version: 1;
+  version: 2;
   songs: Record<string, UserSongStat>;
   favorites: Record<string, YouTubeResult>;
   searches: UserSearchEntry[];
@@ -42,39 +47,119 @@ export interface UserInsights {
   recentPlays: UserProfileData['recentPlays'];
 }
 
-const STORAGE_KEY = 'himig_ktv_user_profile_v1';
+export interface TrackMutationInput {
+  videoId: string;
+  title: string;
+  channel: string;
+  thumbnailUrl?: string;
+  durationSec?: number | null;
+  source?: 'youtube' | 'local';
+  localCacheKey?: string;
+}
+
+export const PROFILE_STORAGE_KEY_V1 = 'himig_ktv_user_profile_v1';
+export const PROFILE_STORAGE_KEY_V2 = 'himig_ktv_user_profile_v2';
+const LEGACY_ONBOARD_KEY_V1 = 'himig_ktv_onboarded_v1';
+
 export const ON_REPEAT_THRESHOLD = 3;
+export const AUTO_CACHE_PLAY_THRESHOLD = 3;
 export const REC_CACHE_TTL_MS = 10 * 60 * 1000;
 
 function emptyProfile(): UserProfileData {
-  return { version: 1, songs: {}, favorites: {}, searches: [], recentPlays: [], recCache: null };
+  return { version: 2, songs: {}, favorites: {}, searches: [], recentPlays: [], recCache: null };
+}
+
+function normalizeSongStat(id: string, raw: Record<string, unknown>): UserSongStat {
+  const legacyCount = typeof raw.playCount === 'number' && Number.isFinite(raw.playCount) ? raw.playCount : 0;
+  const validPlayCount =
+    typeof raw.validPlayCount === 'number' && Number.isFinite(raw.validPlayCount)
+      ? raw.validPlayCount
+      : legacyCount;
+  const reserveCount =
+    typeof raw.reserveCount === 'number' && Number.isFinite(raw.reserveCount)
+      ? raw.reserveCount
+      : validPlayCount;
+  const pinnedCache = Boolean(raw.pinnedCache);
+  const cachedAt =
+    typeof raw.cachedAt === 'number' && Number.isFinite(raw.cachedAt)
+      ? raw.cachedAt
+      : validPlayCount >= AUTO_CACHE_PLAY_THRESHOLD || pinnedCache
+        ? (typeof raw.lastPlayedAt === 'number' ? raw.lastPlayedAt : Date.now())
+        : null;
+  return {
+    videoId: typeof raw.videoId === 'string' ? raw.videoId : id,
+    title: typeof raw.title === 'string' ? raw.title : 'Untitled',
+    channel: typeof raw.channel === 'string' ? raw.channel : 'YouTube',
+    thumbnailUrl:
+      typeof raw.thumbnailUrl === 'string' && raw.thumbnailUrl
+        ? raw.thumbnailUrl
+        : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    durationSec: typeof raw.durationSec === 'number' && raw.durationSec > 0 ? raw.durationSec : null,
+    source: raw.source === 'local' ? 'local' : 'youtube',
+    validPlayCount,
+    reserveCount,
+    pinnedCache,
+    cachedAt,
+    localCacheKey: typeof raw.localCacheKey === 'string' ? raw.localCacheKey : undefined,
+    lastPlayedAt: typeof raw.lastPlayedAt === 'number' ? raw.lastPlayedAt : 0,
+  };
+}
+
+function normalizeSongs(raw: unknown): Record<string, UserSongStat> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, UserSongStat> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (v && typeof v === 'object') out[k] = normalizeSongStat(k, v as Record<string, unknown>);
+  }
+  return out;
 }
 
 export function loadUserProfile(): UserProfileData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptyProfile();
-    const parsed = JSON.parse(raw) as Partial<UserProfileData>;
-    return {
-      version: 1,
-      songs: parsed.songs && typeof parsed.songs === 'object' ? parsed.songs : {},
-      favorites: parsed.favorites && typeof parsed.favorites === 'object' ? parsed.favorites : {},
-      searches: Array.isArray(parsed.searches) ? parsed.searches : [],
-      recentPlays: Array.isArray(parsed.recentPlays) ? parsed.recentPlays : [],
-      recCache: parsed.recCache ?? null,
+    localStorage.removeItem(LEGACY_ONBOARD_KEY_V1);
+    const rawV2 = localStorage.getItem(PROFILE_STORAGE_KEY_V2);
+    if (rawV2) {
+      const p = JSON.parse(rawV2) as Partial<UserProfileData>;
+      return {
+        version: 2,
+        songs: normalizeSongs(p.songs),
+        favorites: p.favorites && typeof p.favorites === 'object' ? p.favorites : {},
+        searches: Array.isArray(p.searches) ? p.searches : [],
+        recentPlays: Array.isArray(p.recentPlays) ? p.recentPlays : [],
+        recCache: p.recCache ?? null,
+      };
+    }
+
+    const rawV1 = localStorage.getItem(PROFILE_STORAGE_KEY_V1);
+    if (!rawV1) return emptyProfile();
+    const p = JSON.parse(rawV1) as Record<string, unknown>;
+    const migrated: UserProfileData = {
+      version: 2,
+      songs: normalizeSongs(p.songs),
+      favorites: p.favorites && typeof p.favorites === 'object' ? (p.favorites as Record<string, YouTubeResult>) : {},
+      searches: Array.isArray(p.searches) ? (p.searches as UserSearchEntry[]) : [],
+      recentPlays: Array.isArray(p.recentPlays) ? (p.recentPlays as UserProfileData['recentPlays']) : [],
+      recCache: (p.recCache as UserRecCache | null | undefined) ?? null,
     };
+    saveUserProfile(migrated);
+    return migrated;
   } catch {
     return emptyProfile();
   }
 }
 
+export function saveUserProfile(profile: UserProfileData): void {
+  try {
+    localStorage.setItem(PROFILE_STORAGE_KEY_V2, JSON.stringify(profile));
+  } catch {
+    // ignore private-mode/quota errors
+  }
+}
+
 export function toggleUserFavorite(track: YouTubeResult): UserProfileData {
   const profile = loadUserProfile();
-  if (profile.favorites[track.videoId]) {
-    delete profile.favorites[track.videoId];
-  } else {
-    profile.favorites[track.videoId] = track;
-  }
+  if (profile.favorites[track.videoId]) delete profile.favorites[track.videoId];
+  else profile.favorites[track.videoId] = track;
   saveUserProfile(profile);
   return profile;
 }
@@ -83,74 +168,128 @@ export function isUserFavorite(profile: UserProfileData, videoId: string): boole
   return Boolean(profile.favorites[videoId]);
 }
 
-export function saveUserProfile(profile: UserProfileData): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-  } catch {
-    // ignore private-mode/quota errors
-  }
-}
-
 export function recordUserSearch(rawQuery: string): UserProfileData {
   const query = rawQuery.trim().replace(/\s+/g, ' ').slice(0, 64);
   const profile = loadUserProfile();
   if (!query || query.length < 2 || /^https?:\/\//i.test(query)) return profile;
-
   const lower = query.toLowerCase();
   const existing = profile.searches.find((s) => s.query.toLowerCase() === lower);
-  if (existing) {
-    existing.count += 1;
-    existing.lastSearchedAt = Date.now();
-  } else {
-    profile.searches.unshift({ query, count: 1, lastSearchedAt: Date.now() });
-  }
+  if (existing) { existing.count += 1; existing.lastSearchedAt = Date.now(); }
+  else profile.searches.unshift({ query, count: 1, lastSearchedAt: Date.now() });
   profile.searches.sort((a, b) => b.lastSearchedAt - a.lastSearchedAt);
   profile.searches = profile.searches.slice(0, 30);
   saveUserProfile(profile);
   return profile;
 }
 
-export function recordUserSongPlay(track: {
-  videoId: string;
-  title: string;
-  channel: string;
-  thumbnailUrl?: string;
-  durationSec?: number | null;
-}): UserProfileData {
+export function recordUserSongReserve(track: TrackMutationInput): UserProfileData {
   const profile = loadUserProfile();
-  const thumb = track.thumbnailUrl || `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`;
+  const thumb = track.thumbnailUrl || (track.source === 'local' ? '' : `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`);
   const existing = profile.songs[track.videoId];
-  const now = Date.now();
-
   if (existing) {
-    existing.playCount += 1;
-    existing.lastPlayedAt = now;
+    existing.reserveCount += 1;
     if (track.title) existing.title = track.title;
     if (track.channel) existing.channel = track.channel;
     if (thumb) existing.thumbnailUrl = thumb;
     if (track.durationSec) existing.durationSec = track.durationSec;
+    if (track.localCacheKey) existing.localCacheKey = track.localCacheKey;
   } else {
     profile.songs[track.videoId] = {
-      videoId: track.videoId,
-      title: track.title,
-      channel: track.channel,
-      thumbnailUrl: thumb,
-      durationSec: track.durationSec ?? null,
-      playCount: 1,
-      lastPlayedAt: now,
+      videoId: track.videoId, title: track.title, channel: track.channel, thumbnailUrl: thumb,
+      durationSec: track.durationSec ?? null, source: track.source ?? 'youtube',
+      validPlayCount: 0, reserveCount: 1, pinnedCache: false, cachedAt: null,
+      localCacheKey: track.localCacheKey, lastPlayedAt: 0,
     };
   }
-
-  profile.recentPlays.unshift({
-    videoId: track.videoId,
-    title: track.title,
-    channel: track.channel,
-    thumbnailUrl: thumb,
-    playedAt: now,
-  });
-  profile.recentPlays = profile.recentPlays.slice(0, 40);
   saveUserProfile(profile);
   return profile;
+}
+
+export function recordUserValidPlay(track: TrackMutationInput): { profile: UserProfileData; newlyCached: boolean } {
+  const profile = loadUserProfile();
+  const thumb = track.thumbnailUrl || (track.source === 'local' ? '' : `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`);
+  const now = Date.now();
+  let stat = profile.songs[track.videoId];
+  let newlyCached = false;
+
+  if (stat) {
+    stat.validPlayCount += 1;
+    stat.lastPlayedAt = now;
+    if (track.title) stat.title = track.title;
+    if (track.channel) stat.channel = track.channel;
+    if (thumb) stat.thumbnailUrl = thumb;
+    if (track.durationSec) stat.durationSec = track.durationSec;
+    if (track.localCacheKey) stat.localCacheKey = track.localCacheKey;
+  } else {
+    stat = {
+      videoId: track.videoId, title: track.title, channel: track.channel, thumbnailUrl: thumb,
+      durationSec: track.durationSec ?? null, source: track.source ?? 'youtube',
+      validPlayCount: 1, reserveCount: 1, pinnedCache: false, cachedAt: null,
+      localCacheKey: track.localCacheKey, lastPlayedAt: now,
+    };
+    profile.songs[track.videoId] = stat;
+  }
+
+  if (stat.validPlayCount >= AUTO_CACHE_PLAY_THRESHOLD && stat.cachedAt === null) {
+    stat.cachedAt = now;
+    newlyCached = true;
+  }
+
+  profile.recentPlays.unshift({ videoId: track.videoId, title: track.title, channel: track.channel, thumbnailUrl: thumb, playedAt: now });
+  profile.recentPlays = profile.recentPlays.slice(0, 40);
+  saveUserProfile(profile);
+  return { profile, newlyCached };
+}
+
+export function toggleUserPinnedCache(track: TrackMutationInput): UserProfileData {
+  const profile = loadUserProfile();
+  const thumb = track.thumbnailUrl || (track.source === 'local' ? '' : `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`);
+  const now = Date.now();
+  const existing = profile.songs[track.videoId];
+  if (existing) {
+    existing.pinnedCache = !existing.pinnedCache;
+    if (existing.pinnedCache && existing.cachedAt === null) existing.cachedAt = now;
+    else if (!existing.pinnedCache && existing.validPlayCount < AUTO_CACHE_PLAY_THRESHOLD) existing.cachedAt = null;
+  } else {
+    profile.songs[track.videoId] = {
+      videoId: track.videoId, title: track.title, channel: track.channel, thumbnailUrl: thumb,
+      durationSec: track.durationSec ?? null, source: track.source ?? 'youtube',
+      validPlayCount: 0, reserveCount: 0, pinnedCache: true, cachedAt: now,
+      localCacheKey: track.localCacheKey, lastPlayedAt: 0,
+    };
+  }
+  saveUserProfile(profile);
+  return profile;
+}
+
+export function setUserLocalCacheKey(trackId: string, localCacheKey: string | undefined): UserProfileData {
+  const profile = loadUserProfile();
+  const stat = profile.songs[trackId];
+  if (!stat) return profile;
+  stat.localCacheKey = localCacheKey;
+  if (localCacheKey && stat.cachedAt === null) stat.cachedAt = Date.now();
+  saveUserProfile(profile);
+  return profile;
+}
+
+export function clearAllLocalCacheKeys(): UserProfileData {
+  const profile = loadUserProfile();
+  for (const stat of Object.values(profile.songs)) {
+    if (stat.localCacheKey !== undefined) {
+      delete stat.localCacheKey;
+      if (stat.validPlayCount < AUTO_CACHE_PLAY_THRESHOLD && !stat.pinnedCache) {
+        stat.cachedAt = null;
+      }
+    }
+  }
+  saveUserProfile(profile);
+  return profile;
+}
+
+export function getCachedTracks(profile: UserProfileData): UserSongStat[] {
+  return Object.values(profile.songs)
+    .filter((s) => s.validPlayCount >= AUTO_CACHE_PLAY_THRESHOLD || s.pinnedCache || Boolean(s.localCacheKey))
+    .sort((a, b) => Number(b.pinnedCache) - Number(a.pinnedCache) || b.validPlayCount - a.validPlayCount || (b.cachedAt ?? 0) - (a.cachedAt ?? 0));
 }
 
 export function saveRecommendationCache(seedQuery: string, items: YouTubeResult[]): UserProfileData {
@@ -162,49 +301,24 @@ export function saveRecommendationCache(seedQuery: string, items: YouTubeResult[
 
 export function clearUserProfile(): UserProfileData {
   const blank = emptyProfile();
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // ignore
-  }
+  try { localStorage.removeItem(PROFILE_STORAGE_KEY_V2); localStorage.removeItem(PROFILE_STORAGE_KEY_V1); } catch { /* ignore */ }
   return blank;
 }
 
 export function getTopRecommendationSeed(profile: UserProfileData): string {
-  const topSearch = [...profile.searches].sort(
-    (a, b) => b.count * 2 + b.lastSearchedAt / 1e12 - (a.count * 2 + a.lastSearchedAt / 1e12),
-  )[0];
+  const topSearch = [...profile.searches].sort((a, b) => b.count * 2 + b.lastSearchedAt / 1e12 - (a.count * 2 + a.lastSearchedAt / 1e12))[0];
   if (topSearch) return topSearch.query;
-
-  const topSong = Object.values(profile.songs).sort((a, b) => b.playCount - a.playCount)[0];
-  if (topSong) {
-    return topSong.title.replace(/\(.*?\)|\[.*?\]|karaoke|videoke|minus\s*one/gi, '').trim().split(' ').slice(0, 3).join(' ');
-  }
+  const topSong = Object.values(profile.songs).sort((a, b) => b.validPlayCount - a.validPlayCount)[0];
+  if (topSong) return topSong.title.replace(/\(.*?\)|\[.*?\]|karaoke|videoke|minus\s*one/gi, '').trim().split(' ').slice(0, 3).join(' ');
   return 'OPM hits';
 }
 
 export function computeUserInsights(profile: UserProfileData): UserInsights {
-  const allSongs = Object.values(profile.songs);
-  const totalPlays = allSongs.reduce((sum, s) => sum + s.playCount, 0);
-  const estimatedMinutes = Math.round(
-    allSongs.reduce((sum, s) => sum + s.playCount * ((s.durationSec ?? 225) / 60), 0),
-  );
-  const sortedByPlays = [...allSongs].sort(
-    (a, b) => b.playCount - a.playCount || b.lastPlayedAt - a.lastPlayedAt,
-  );
-  const onRepeat = sortedByPlays.filter((s) => s.playCount >= ON_REPEAT_THRESHOLD);
-  const topSearches = [...profile.searches]
-    .sort((a, b) => b.count - a.count || b.lastSearchedAt - a.lastSearchedAt)
-    .slice(0, 8);
-
-  return {
-    totalPlays,
-    uniqueTracks: allSongs.length,
-    onRepeatCount: onRepeat.length,
-    estimatedMinutes,
-    onRepeat,
-    topSongs: sortedByPlays.slice(0, 10),
-    topSearches,
-    recentPlays: profile.recentPlays.slice(0, 15),
-  };
+  const allSongs = Object.values(profile.songs).filter((s) => s.validPlayCount > 0);
+  const totalPlays = allSongs.reduce((sum, s) => sum + s.validPlayCount, 0);
+  const estimatedMinutes = Math.round(allSongs.reduce((sum, s) => sum + s.validPlayCount * ((s.durationSec ?? 225) / 60), 0));
+  const sortedByPlays = [...allSongs].sort((a, b) => b.validPlayCount - a.validPlayCount || b.lastPlayedAt - a.lastPlayedAt);
+  const onRepeat = sortedByPlays.filter((s) => s.validPlayCount >= ON_REPEAT_THRESHOLD);
+  const topSearches = [...profile.searches].sort((a, b) => b.count - a.count || b.lastSearchedAt - a.lastSearchedAt).slice(0, 8);
+  return { totalPlays, uniqueTracks: allSongs.length, onRepeatCount: onRepeat.length, estimatedMinutes, onRepeat, topSongs: sortedByPlays.slice(0, 10), topSearches, recentPlays: profile.recentPlays.slice(0, 15) };
 }

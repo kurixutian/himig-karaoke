@@ -89,6 +89,15 @@
   --ok: #9cd6b5;
 }
 
+[data-amoled='true'] {
+  --bg: #000000;
+  --surface: #0b0d0c;
+  --surface-2: #141715;
+  --surface-3: #1d211f;
+  --hairline: rgba(235, 240, 236, 0.09);
+  --border: rgba(235, 240, 236, 0.16);
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -189,8 +198,10 @@ button.danger {
 
 button.icon-btn {
   padding: 0;
-  width: 38px;
-  height: 38px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--text);
@@ -249,4 +260,14 @@ input::placeholder {
   display: flex;
   gap: 0.45rem;
   flex-wrap: wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .toast-banner {
+    transition: none;
+  }
+  button:active:not(:disabled) {
+    transform: none;
+  }
 }

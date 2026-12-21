@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { IconClose } from './Icons';
 
 interface QrScannerSheetProps {
@@ -24,7 +25,9 @@ export function extractRoomCodeFromQr(raw: string): string | null {
 export function QrScannerSheet({ open, onClose, onScanned }: QrScannerSheetProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useFocusTrap(open, sheetRef, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -122,7 +125,7 @@ export function QrScannerSheet({ open, onClose, onScanned }: QrScannerSheetProps
 
   return (
     <div className="preview-backdrop" style={{ alignItems: 'center', zIndex: 110 }} onClick={onClose} role="dialog" aria-modal="true" aria-label="Scan Room QR Code">
-      <div className="preview-sheet" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
+      <div ref={sheetRef} className="preview-sheet" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
         <div className="preview-head">
           <div className="preview-head-meta">
             <div className="preview-title">Scan Room QR Code</div>

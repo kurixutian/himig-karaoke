@@ -105,3 +105,27 @@ export const IconCoffee = (p: IconProps) => (
 export const IconStar = (p: IconProps) => (
   <Svg {...p}><polygon points="12 3.5 14.8 9.1 21 10 16.5 14.4 17.6 20.6 12 17.7 6.4 20.6 7.5 14.4 3 10 9.2 9.1 12 3.5" /></Svg>
 );
+export const IconVolume = (p: IconProps) => (
+  <Svg {...p}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14" /></Svg>
+);
+export const IconVolumeMute = (p: IconProps) => (
+  <Svg {...p}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="m22 9-6 6M16 9l6 6" /></Svg>
+);
+export const IconMaximize = (p: IconProps) => (
+  <Svg {...p}><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" /></Svg>
+);
+export const IconMinimize = (p: IconProps) => (
+  <Svg {...p}><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" /></Svg>
+);
+export const IconRewind10 = (p: IconProps) => (
+  <Svg {...p}><path d="M11 6 5 12l6 6" /><path d="M19 6l-6 6 6 6" /></Svg>
+);
+export const IconForward10 = (p: IconProps) => (
+  <Svg {...p}><path d="m5 6 6 6-6 6" /><path d="m13 6 6 6-6 6" /></Svg>
+);
+export const IconPin = (p: IconProps) => (
+  <Svg {...p}><path d="M12 17v5M9 10.8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5.8l2 3.2v1H7v-1l2-3.2Z" /></Svg>
+);
+export const IconPinFilled = (p: IconProps) => (
+  <Svg {...p}><path d="M12 17v5" /><path d="M9 10.8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5.8l2 3.2v1H7v-1l2-3.2Z" fill="currentColor" stroke="none" /></Svg>
+);

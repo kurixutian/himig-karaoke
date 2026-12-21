@@ -1,14 +1,20 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { applyTheme, loadTheme } from './components/OnboardingSheet';
+import { applyAmoled, applyTheme, loadAmoled, loadTheme } from './hooks/useTheme';
 import './styles/base.css';
-import './styles/remote.css';
+import './styles/remote-layout.css';
+import './styles/remote-playback.css';
+import './styles/remote-search.css';
+import './styles/remote-sheets.css';
+import './styles/remote-insights.css';
 import './styles/tv.css';
 import './styles/player.css';
+import './styles/player-hud.css';
 import './styles/milestone3.css';
 
 applyTheme(loadTheme());
+applyAmoled(loadAmoled());
 
 if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
   window.addEventListener('load', () => {

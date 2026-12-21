@@ -5,7 +5,6 @@ import {
   type PlaybackTick,
   type ReactionEvent,
   type RoomState,
-  type ScoreCard,
 } from '@himig-karaoke/shared';
 
 export interface RoomConnection {
@@ -13,9 +12,7 @@ export interface RoomConnection {
   connected: boolean;
   latestNotice: NoticeEvent | null;
   latestReaction: ReactionEvent | null;
-  latestScoreCard: ScoreCard | null;
   clearNotice: () => void;
-  clearScoreCard: () => void;
   setRoomState: (next: RoomState) => void;
 }
 
@@ -27,7 +24,6 @@ export function useRoomConnection(
   const [connected, setConnected] = useState(false);
   const [latestNotice, setLatestNotice] = useState<NoticeEvent | null>(null);
   const [latestReaction, setLatestReaction] = useState<ReactionEvent | null>(null);
-  const [latestScoreCard, setLatestScoreCard] = useState<ScoreCard | null>(null);
 
   useEffect(() => {
     if (!sessionToken) {
@@ -111,16 +107,6 @@ export function useRoomConnection(
       }
     });
 
-    es.addEventListener(SSE_EVENTS.SCORE_CARD, (e) => {
-      if (closed) return;
-      try {
-        const card = JSON.parse((e as MessageEvent<string>).data) as ScoreCard;
-        setLatestScoreCard(card);
-      } catch {
-        // ignore
-      }
-    });
-
     return () => {
       closed = true;
       es.close();
@@ -133,9 +119,7 @@ export function useRoomConnection(
     connected,
     latestNotice,
     latestReaction,
-    latestScoreCard,
     clearNotice: () => setLatestNotice(null),
-    clearScoreCard: () => setLatestScoreCard(null),
     setRoomState,
   };
 }

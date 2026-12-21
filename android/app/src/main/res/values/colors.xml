@@ -1,10 +1,10 @@
 <resources>
     <color name="hk_bg">#000000</color>
-    <color name="hk_surface">#0F0F12</color>
-    <color name="hk_surface_2">#18181F</color>
-    <color name="hk_border">#2A2A36</color>
-    <color name="hk_text">#F6F6F9</color>
-    <color name="hk_muted">#9E9EAE</color>
-    <color name="hk_accent">#FF5C39</color>
-    <color name="hk_warn">#F5B041</color>
+    <color name="hk_surface">#161D18</color>
+    <color name="hk_surface_2">#1F2721</color>
+    <color name="hk_border">#28322B</color>
+    <color name="hk_text">#E2E8E4</color>
+    <color name="hk_muted">#9AA79F</color>
+    <color name="hk_accent">#9CD6B5</color>
+    <color name="hk_warn">#F0C97A</color>
 </resources>

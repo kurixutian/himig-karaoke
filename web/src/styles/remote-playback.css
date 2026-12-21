@@ -1,0 +1,112 @@
+.playback-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--hairline);
+  padding: 0.58rem 0.9rem calc(0.58rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+}
+
+.playback-inner {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.playback-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.now-thumb {
+  width: 44px;
+  height: 30px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--surface-2);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.now-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pill-badge {
+  display: inline-block;
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pill-badge.warn {
+  color: var(--warn);
+}
+
+.pill-badge.ok {
+  color: var(--ok);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.pair-gate {
+  max-width: 400px;
+  margin: 12vh auto 0;
+  padding: 1.5rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  text-align: center;
+}
+
+.pair-code-input {
+  text-align: center;
+  font-size: 1.65rem;
+  letter-spacing: 0.28rem;
+  text-transform: uppercase;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint-box {
+  font-size: 0.82rem;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.78rem;
+  line-height: 1.45;
+}
+
+.error-text {
+  color: var(--danger);
+  font-size: 0.84rem;
+}
+
+.admin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.admin-row:last-child {
+  border-bottom: none;
+}

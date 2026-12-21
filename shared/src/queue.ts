@@ -34,17 +34,3 @@ export function interleaveFairRotation<T extends { ownerClientId: string }>(item
   }
   return out;
 }
-
-const SCORE_TAGLINES: ReadonlyArray<{ min: number; line: string }> = [
-  { min: 96, line: 'Standing ovation! Mic drop moment!' },
-  { min: 90, line: 'Superstar vocal energy!' },
-  { min: 84, line: 'Crowd favorite — awesome run!' },
-  { min: 0, line: 'Great vibe — ready for an encore!' },
-];
-
-export function pickScoreTagline(score: number): string {
-  for (const entry of SCORE_TAGLINES) {
-    if (score >= entry.min) return entry.line;
-  }
-  return 'Great performance!';
-}

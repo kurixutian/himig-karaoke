@@ -3,9 +3,11 @@ import type { ReactionEvent } from '@himig-karaoke/shared';
 import { PairGate } from '../components/PairGate';
 import { ToastBanner } from '../components/ToastBanner';
 import { VideoStage } from '../components/VideoStage';
+import { TvClock } from '../components/tv/TvClock';
 import { api } from '../lib/api';
 import { formatPitch, reactionLabel } from '../lib/format';
-import { renderQrSvg } from '../lib/qr';
+import { renderQrDataUrl } from '../lib/qr';
+import { recordUserValidPlay } from '../lib/userProfile';
 import {
   clearStoredSession,
   loadStoredSession,
@@ -17,8 +19,7 @@ import { useRoomConnection } from '../lib/useRoomConnection';
 export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
   const [pairError, setPairError] = useState<string | null>(null);
-  const [qrSvg, setQrSvg] = useState<string>('');
-  const [clock, setClock] = useState<string>(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [hudVisible, setHudVisible] = useState(true);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
 
@@ -72,15 +73,8 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   useEffect(() => {
     const url = roomState?.remoteQrUrl;
     if (!url) return;
-    renderQrSvg(url).then(setQrSvg).catch(() => undefined);
+    renderQrDataUrl(url).then(setQrDataUrl).catch(() => undefined);
   }, [roomState?.remoteQrUrl]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setClock(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     if (!roomState?.playback.currentItem) {
@@ -150,9 +144,32 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const handleEnded = useCallback(
     (itemId: string) => {
       if (!session) return;
+      const cur = roomState?.playback.currentItem;
+      if (
+        cur &&
+        cur.itemId === itemId &&
+        cur.source === 'youtube' &&
+        cur.trackId.startsWith('yt_') &&
+        roomState?.capabilities.youtube &&
+        roomState?.capabilities.cache &&
+        roomState?.settings.cachePolicy !== 'off'
+      ) {
+        const videoId = cur.trackId.slice(3);
+        const { newlyCached } = recordUserValidPlay({
+          videoId,
+          title: cur.title,
+          channel: cur.subtitle,
+          thumbnailUrl: cur.thumbnailUrl,
+          durationSec: cur.durationSec,
+          source: 'youtube',
+        });
+        if (newlyCached) {
+          void api.cacheTrack(session.sessionToken, videoId).catch(() => undefined);
+        }
+      }
       void api.command(session.sessionToken, { command: 'ended', itemId }).then(conn.setRoomState).catch(() => undefined);
     },
-    [session, conn],
+    [session, conn, roomState],
   );
 
   const handleError = useCallback(
@@ -267,7 +284,7 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
             <h1 className="tv-brand-title">
               Himig <span>Karaoke</span>
             </h1>
-            {(roomState?.settings.showSplashClock ?? true) && <div className="tv-clock">{clock}</div>}
+            {(roomState?.settings.showSplashClock ?? true) && <TvClock />}
 
             <div className="tv-code-block">
               <div className="tv-code-label">Scan QR or enter room code</div>
@@ -294,11 +311,15 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
           </div>
 
           <div className="tv-qr-panel">
-            <div
-              className="tv-qr-frame"
-              aria-label="QR code to open phone remote"
-              dangerouslySetInnerHTML={{ __html: qrSvg }}
-            />
+            <div className="tv-qr-frame">
+              {qrDataUrl && (
+                <img
+                  src={qrDataUrl}
+                  alt="QR code to open phone remote"
+                  style={{ width: '100%', height: '100%', display: 'block' }}
+                />
+              )}
+            </div>
             <div className="tv-up-next-box">
               <h3>Up Next ({roomState?.queue.length ?? 0})</h3>
               {roomState && roomState.queue.length > 0 ? (

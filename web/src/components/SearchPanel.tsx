@@ -175,7 +175,7 @@ export function SearchPanel({
                         title="Tap to preview before reserving"
                       >
                         <div className="song-thumb">
-                          <img src={track.thumbnailUrl} alt="" loading="lazy" />
+                          <img src={track.thumbnailUrl} alt="" loading="lazy" decoding="async" />
                           {track.durationSec ? (
                             <span className="song-dur">{formatDuration(track.durationSec)}</span>
                           ) : null}

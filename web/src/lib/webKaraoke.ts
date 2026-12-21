@@ -1,5 +1,5 @@
-import Peer, { type DataConnection } from 'peerjs';
 import {
+  REACTION_MIN_INTERVAL_MS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   sanitizeSingerName,
@@ -9,7 +9,14 @@ import {
   type ReactionKind,
 } from '@himig-karaoke/shared';
 
-export const REACTION_COOLDOWN_MS = 2000;
+export {
+  BrowserHostPeer,
+  BrowserRemotePeer,
+  P2P_ICE_SERVERS,
+  REMOTE_RECONNECT_DELAYS_MS,
+} from './p2pPeers';
+
+export const REACTION_COOLDOWN_MS = REACTION_MIN_INTERVAL_MS;
 
 export interface StandaloneTrack {
   id: string;
@@ -17,6 +24,7 @@ export interface StandaloneTrack {
   title: string;
   subtitle: string;
   singerName: string;
+  ownerClientId: string;
   videoId?: string;
   thumbnailUrl?: string;
   objectUrl?: string;
@@ -31,20 +39,35 @@ export interface StandaloneState {
   queue: StandaloneTrack[];
   isPlaying: boolean;
   tempo: number;
+  partyMode: boolean;
+  positionSec?: number;
+  durationSec?: number;
+  seekSeq?: number;
+  seekTargetSec?: number;
   history: HistoryEntry[];
   connectedPeers: number;
 }
 
+export type P2PCommand = 'play' | 'pause' | 'toggle' | 'skip' | 'restart' | 'ended' | 'tempo' | 'seek';
+
 export type P2PMessage =
   | { type: 'state'; state: StandaloneState }
+  | { type: 'progress'; positionSec: number; durationSec: number; isPlaying: boolean }
   | { type: 'reaction'; reaction: ReactionEvent }
-  | { type: 'add_yt'; videoId: string; title: string; subtitle: string; singerName: string; thumbnailUrl?: string; playNext?: boolean }
+  | { type: 'notice'; message: string }
+  | {
+      type: 'add_yt';
+      videoId: string;
+      title: string;
+      subtitle: string;
+      singerName: string;
+      thumbnailUrl?: string;
+      playNext?: boolean;
+    }
   | { type: 'remove'; id: string }
   | { type: 'move'; id: string; dir: -1 | 1 }
-  | { type: 'cmd'; command: 'toggle' | 'skip' | 'restart' | 'ended' | 'tempo'; tempo?: number }
+  | { type: 'cmd'; command: P2PCommand; tempo?: number; positionSec?: number }
   | { type: 'send_reaction'; kind: ReactionKind; singerName: string };
-
-const PEER_PREFIX = 'himig-ktv-room-';
 
 export function generateRoomCode(): string {
   const bytes = new Uint8Array(ROOM_CODE_LENGTH);
@@ -76,9 +99,48 @@ export function createInitialStandaloneState(roomCode: string): StandaloneState 
     queue: [],
     isPlaying: false,
     tempo: 1,
+    partyMode: false,
+    positionSec: 0,
+    durationSec: 0,
+    seekSeq: 0,
+    seekTargetSec: 0,
     history: [],
     connectedPeers: 0,
   };
+}
+
+export function sanitizeStateForBroadcast(state: StandaloneState): StandaloneState {
+  const stripTrack = (t: StandaloneTrack): StandaloneTrack => {
+    const { objectUrl: _unused, ...clean } = t;
+    void _unused;
+    return clean;
+  };
+  return {
+    ...state,
+    current: state.current ? stripTrack(state.current) : null,
+    queue: state.queue.map(stripTrack),
+  };
+}
+
+export function canPeerMutateTrack(
+  track: Pick<StandaloneTrack, 'ownerClientId'>,
+  peerId: string,
+  partyMode: boolean,
+): boolean {
+  return peerId === 'host' || partyMode || track.ownerClientId === peerId;
+}
+
+export function canPeerControlCurrent(
+  current: Pick<StandaloneTrack, 'ownerClientId'> | null,
+  peerId: string,
+  partyMode: boolean,
+): boolean {
+  if (peerId === 'host' || partyMode) return true;
+  return current !== null && current.ownerClientId === peerId;
+}
+
+export function canPeerTogglePartyMode(peerId: string): boolean {
+  return peerId === 'host';
 }
 
 export function toQueueItem(track: StandaloneTrack): QueueItem {
@@ -89,10 +151,12 @@ export function toQueueItem(track: StandaloneTrack): QueueItem {
     title: track.title,
     subtitle: track.subtitle,
     singerName: track.singerName,
-    ownerClientId: 'browser',
+    ownerClientId: track.ownerClientId || 'host',
     durationSec: track.durationSec,
     isVideo: track.isVideo,
-    thumbnailUrl: track.thumbnailUrl ?? (track.videoId ? `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg` : undefined),
+    thumbnailUrl:
+      track.thumbnailUrl ??
+      (track.videoId ? `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg` : undefined),
     addedAt: track.addedAt,
     resolveStatus: 'ready',
   };
@@ -105,142 +169,4 @@ export function makeReaction(kind: ReactionKind, singerName: string): ReactionEv
     singerName: sanitizeSingerName(singerName, 'Guest'),
     sentAt: Date.now(),
   };
-}
-
-export class BrowserHostPeer {
-  private peer: Peer | null = null;
-  private readonly conns = new Map<string, DataConnection>();
-
-  constructor(
-    private readonly roomCode: string,
-    private readonly onMessage: (msg: P2PMessage, peerId: string) => void,
-    private readonly onPeerCount: (count: number) => void,
-    private readonly onStatus: (status: string) => void,
-  ) {}
-
-  start(): void {
-    if (this.peer) return;
-    try {
-      const peer = new Peer(`${PEER_PREFIX}${this.roomCode}`);
-      this.peer = peer;
-
-      peer.on('open', () => this.onStatus('P2P Ready — scan QR from any phone'));
-      peer.on('disconnected', () => {
-        this.onStatus('Reconnecting P2P...');
-        try {
-          peer.reconnect();
-        } catch {
-          // ignore
-        }
-      });
-      peer.on('connection', (conn) => {
-        conn.on('open', () => {
-          this.conns.set(conn.peer, conn);
-          this.onPeerCount(this.conns.size);
-        });
-        conn.on('data', (raw) => {
-          if (raw && typeof raw === 'object') {
-            this.onMessage(raw as P2PMessage, conn.peer);
-          }
-        });
-        const drop = () => {
-          this.conns.delete(conn.peer);
-          this.onPeerCount(this.conns.size);
-        };
-        conn.on('close', drop);
-        conn.on('error', drop);
-      });
-      peer.on('error', () => {
-        this.onStatus('Solo mode (P2P signaling unavailable right now)');
-      });
-    } catch {
-      this.onStatus('Solo mode');
-    }
-  }
-
-  broadcast(msg: P2PMessage): void {
-    for (const conn of this.conns.values()) {
-      if (conn.open) {
-        try {
-          conn.send(msg);
-        } catch {
-          // ignore send errors
-        }
-      }
-    }
-  }
-
-  stop(): void {
-    for (const conn of this.conns.values()) {
-      try {
-        conn.close();
-      } catch {
-        // ignore
-      }
-    }
-    this.conns.clear();
-    try {
-      this.peer?.destroy();
-    } catch {
-      // ignore
-    }
-    this.peer = null;
-  }
-}
-
-export class BrowserRemotePeer {
-  private peer: Peer | null = null;
-  private conn: DataConnection | null = null;
-
-  constructor(
-    private readonly roomCode: string,
-    private readonly onMessage: (msg: P2PMessage) => void,
-    private readonly onConnected: (ok: boolean, status: string) => void,
-  ) {}
-
-  connect(): void {
-    if (this.peer) return;
-    try {
-      const peer = new Peer();
-      this.peer = peer;
-      peer.on('open', () => {
-        const conn = peer.connect(`${PEER_PREFIX}${this.roomCode.toUpperCase()}`, { reliable: true });
-        this.conn = conn;
-        conn.on('open', () => this.onConnected(true, `Connected to room ${this.roomCode.toUpperCase()}`));
-        conn.on('data', (raw) => {
-          if (raw && typeof raw === 'object') this.onMessage(raw as P2PMessage);
-        });
-        conn.on('close', () => this.onConnected(false, 'Disconnected from TV'));
-        conn.on('error', () => this.onConnected(false, 'Could not reach room code'));
-      });
-      peer.on('error', () => this.onConnected(false, 'Room not found or offline'));
-    } catch {
-      this.onConnected(false, 'WebRTC unavailable in this browser');
-    }
-  }
-
-  send(msg: P2PMessage): boolean {
-    if (!this.conn?.open) return false;
-    try {
-      this.conn.send(msg);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  stop(): void {
-    try {
-      this.conn?.close();
-    } catch {
-      // ignore
-    }
-    try {
-      this.peer?.destroy();
-    } catch {
-      // ignore
-    }
-    this.conn = null;
-    this.peer = null;
-  }
 }

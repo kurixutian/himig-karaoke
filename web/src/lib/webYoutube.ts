@@ -1,13 +1,22 @@
 import type { YouTubeResult } from '@himig-karaoke/shared';
 
-const PIPED_INSTANCES = [
+export const PIPED_INSTANCES = [
   'https://api.piped.private.coffee',
   'https://pipedapi.kavin.rocks',
   'https://pipedapi.tokhmi.xyz',
-];
+] as const;
+
+export const PIPED_TIMEOUT_MS = 4500;
+export const PIPED_COOLDOWN_MS = 60_000;
 
 const KARAOKE_POS_RE = /\b(karaoke|videoke|minus[\s-]?one|instrumental|sing[\s-]?along|no\s*vocals|backing\s*track|karafun|sing\s*king|atomic\s*karaoke|goldenkeys|star\s*mic)\b/i;
 const KARAOKE_NEG_RE = /\b(official\s*(music\s*)?video|official\s*audio|vevo|reaction|live\s+at|teaser|trailer|shorts|cover)\b/i;
+
+const instanceCooldownUntil = new Map<string, number>();
+
+export function resetPipedCooldowns(): void {
+  instanceCooldownUntil.clear();
+}
 
 export function isKaraokeTrack(title: string, channel: string): boolean {
   const combined = `${title} ${channel}`;
@@ -58,51 +67,136 @@ function rankKaraoke(items: YouTubeResult[], strictOnly: boolean): YouTubeResult
   return filtered.sort((a, b) => b.score - a.score).map((s) => s.item);
 }
 
-async function fetchPiped(query: string): Promise<YouTubeResult[]> {
-  for (const base of PIPED_INSTANCES) {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 4500);
-    try {
-      const res = await fetch(
-        `${base}/search?q=${encodeURIComponent(query)}&filter=videos`,
-        { signal: controller.signal },
-      );
-      if (!res.ok) continue;
-      const data = (await res.json()) as {
-        items?: Array<{
-          url?: string;
-          title?: string;
-          uploaderName?: string;
-          duration?: number;
-          thumbnail?: string;
-          type?: string;
-        }>;
+interface PipedResponseItem {
+  url?: string;
+  title?: string;
+  uploaderName?: string;
+  duration?: number;
+  thumbnail?: string;
+  type?: string;
+}
+
+function parsePipedItems(items: PipedResponseItem[] | undefined): YouTubeResult[] {
+  return (items ?? [])
+    .filter((i) => !i.type || i.type === 'stream')
+    .map((i) => {
+      const idMatch = (i.url ?? '').match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+      const videoId = idMatch?.[1] ?? '';
+      if (!videoId) return null;
+      return {
+        id: `yt_${videoId}`,
+        videoId,
+        source: 'youtube' as const,
+        title: i.title || 'YouTube Karaoke',
+        channel: i.uploaderName || 'YouTube',
+        durationSec: typeof i.duration === 'number' && i.duration > 0 ? Math.round(i.duration) : null,
+        thumbnailUrl: i.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
       };
-      const items = (data.items ?? [])
-        .filter((i) => !i.type || i.type === 'stream')
-        .map((i) => {
-          const idMatch = (i.url ?? '').match(/[?&]v=([a-zA-Z0-9_-]{11})/);
-          const videoId = idMatch?.[1] ?? '';
-          if (!videoId) return null;
-          return {
-            id: `yt_${videoId}`,
-            videoId,
-            source: 'youtube' as const,
-            title: i.title || 'YouTube Karaoke',
-            channel: i.uploaderName || 'YouTube',
-            durationSec: typeof i.duration === 'number' && i.duration > 0 ? Math.round(i.duration) : null,
-            thumbnailUrl: i.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-          };
-        })
-        .filter((x): x is YouTubeResult => x !== null);
-      if (items.length > 0) return items;
-    } catch {
-      // try next instance
-    } finally {
-      window.clearTimeout(timer);
+    })
+    .filter((x): x is YouTubeResult => x !== null);
+}
+
+export interface FetchPipedOptions {
+  instances?: readonly string[];
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  cooldownMs?: number;
+  now?: () => number;
+}
+
+export async function fetchPiped(
+  query: string,
+  options: FetchPipedOptions = {},
+): Promise<YouTubeResult[]> {
+  const instances = options.instances ?? PIPED_INSTANCES;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? PIPED_TIMEOUT_MS;
+  const cooldownMs = options.cooldownMs ?? PIPED_COOLDOWN_MS;
+  const now = options.now ?? Date.now;
+
+  const currentTime = now();
+  const healthy = instances.filter((base) => (instanceCooldownUntil.get(base) ?? 0) <= currentTime);
+  if (healthy.length === 0) return [];
+
+  const controllers = healthy.map(() => new AbortController());
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  let settled = false;
+
+  const tasks = healthy.map((base, idx) => {
+    const controller = controllers[idx];
+    const timer = setTimeout(() => {
+      controller.abort();
+      if (!settled) {
+        instanceCooldownUntil.set(base, now() + cooldownMs);
+      }
+    }, timeoutMs);
+    timers.push(timer);
+
+    return (async (): Promise<YouTubeResult[]> => {
+      try {
+        const res = await fetchImpl(
+          `${base}/search?q=${encodeURIComponent(query)}&filter=videos`,
+          { signal: controller.signal },
+        );
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            instanceCooldownUntil.set(base, now() + cooldownMs);
+          }
+          const httpErr = new Error(`Piped HTTP ${res.status}`);
+          httpErr.name = 'PipedHttpError';
+          throw httpErr;
+        }
+        const data = (await res.json()) as { items?: PipedResponseItem[] };
+        const items = parsePipedItems(data.items);
+        if (items.length === 0) {
+          const emptyErr = new Error('Empty Piped response');
+          emptyErr.name = 'PipedEmptyError';
+          throw emptyErr;
+        }
+        return items;
+      } catch (err) {
+        const errName = err instanceof Error ? err.name : '';
+        if (!settled && errName !== 'PipedHttpError' && errName !== 'PipedEmptyError') {
+          instanceCooldownUntil.set(base, now() + cooldownMs);
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+  });
+
+  try {
+    const winner = await Promise.any(tasks);
+    settled = true;
+    for (const c of controllers) {
+      if (!c.signal.aborted) c.abort();
     }
+    return winner;
+  } catch {
+    settled = true;
+    return [];
+  } finally {
+    for (const timer of timers) clearTimeout(timer);
   }
-  return [];
+}
+
+export const VOCAL_KEY_CHIPS = [
+  { id: 'male', label: 'Male Key', suffix: 'male key' },
+  { id: 'female', label: 'Female Key', suffix: 'female key' },
+  { id: 'lower', label: 'Lower Key', suffix: 'lower key' },
+  { id: 'duet', label: 'Duet', suffix: 'duet' },
+] as const;
+
+export type VocalKeyChipId = (typeof VOCAL_KEY_CHIPS)[number]['id'];
+
+export function applyVocalKeyModifier(rawQuery: string, keyChip: VocalKeyChipId | null): string {
+  const clean = rawQuery.trim();
+  if (!clean || !keyChip) return clean;
+  const spec = VOCAL_KEY_CHIPS.find((c) => c.id === keyChip);
+  if (!spec) return clean;
+  const re = new RegExp(`\\b${spec.suffix}\\b`, 'i');
+  return re.test(clean) ? clean : `${clean} ${spec.suffix}`;
 }
 
 export async function searchYouTubeBrowser(

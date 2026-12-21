@@ -22,7 +22,7 @@ interface YouTubeFeedProps {
   onProfileUpdated: (next: UserProfileData) => void;
 }
 
-const MOOD_CHIPS = ['For You', 'OPM', 'Ballad', 'Party', '90s', 'Acoustic'];
+const MOOD_CHIPS = ['For You', 'Favorites', 'OPM', 'Ballad', 'Party', '90s', 'Acoustic'];
 const REFRESH_VARIANTS = ['karaoke', 'videoke', 'acoustic karaoke', 'minus one', 'karaoke hits'];
 
 export function YouTubeFeed({
@@ -41,6 +41,7 @@ export function YouTubeFeed({
   const insights = computeUserInsights(profile);
 
   useEffect(() => {
+    if (activeMood === 'Favorites') return;
     const baseSeed = activeMood === 'For You' ? getTopRecommendationSeed(profile) : activeMood;
     const variant = REFRESH_VARIANTS[refreshTick % REFRESH_VARIANTS.length];
     const seed = refreshTick === 0 ? `${baseSeed} karaoke` : `${baseSeed} ${variant}`;
@@ -77,39 +78,41 @@ export function YouTubeFeed({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeMood, refreshTick]);
 
+  const favoriteList = Object.values(profile.favorites);
+  const displayedItems = activeMood === 'Favorites' ? favoriteList : items;
+
   return (
     <>
-      <div className="chip-scroll" role="tablist" aria-label="Discover karaoke">
-        {MOOD_CHIPS.map((mood) => (
-          <button
-            key={mood}
-            type="button"
-            role="tab"
-            aria-selected={activeMood === mood}
-            className={`chip ${activeMood === mood ? 'active' : ''}`}
-            onClick={() => setActiveMood(mood)}
-          >
-            {mood}
-          </button>
-        ))}
-      </div>
-
-      {insights.topSearches.length > 0 && (
-        <div className="chip-scroll" aria-label="Recent searches">
-          {insights.topSearches.slice(0, 6).map((s) => (
+      <div className="chip-scroll-wrap">
+        <div className="chip-scroll" role="tablist" aria-label="Discover karaoke">
+          {MOOD_CHIPS.map((mood) => (
             <button
-              key={s.query}
+              key={mood}
               type="button"
-              className="chip"
-              onClick={() => onQuickSearch(s.query)}
+              role="tab"
+              aria-selected={activeMood === mood}
+              className={`chip ${activeMood === mood ? 'active' : ''}`}
+              onClick={() => setActiveMood(mood)}
             >
-              {s.query}
+              {mood === 'Favorites' ? `Favorites (${favoriteList.length})` : mood}
             </button>
           ))}
         </div>
+      </div>
+
+      {activeMood !== 'Favorites' && insights.topSearches.length > 0 && (
+        <div className="chip-scroll-wrap">
+          <div className="chip-scroll" aria-label="Recent searches">
+            {insights.topSearches.slice(0, 6).map((s) => (
+              <button key={s.query} type="button" className="chip" onClick={() => onQuickSearch(s.query)}>
+                {s.query}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
-      {insights.onRepeat.length > 0 && (
+      {activeMood === 'For You' && insights.onRepeat.length > 0 && (
         <>
           <div className="feed-section-head">
             <h3>On Repeat</h3>
@@ -131,8 +134,8 @@ export function YouTubeFeed({
                 <div className="repeat-card" key={song.videoId}>
                   <button type="button" className="repeat-card-hit" onClick={() => onPreview(asResult)}>
                     <div className="repeat-thumb">
-                      <img src={song.thumbnailUrl} alt="" loading="lazy" />
-                      <span className="repeat-badge">{song.playCount}×</span>
+                      <img src={song.thumbnailUrl} alt="" loading="lazy" decoding="async" />
+                      <span className="repeat-badge">{song.validPlayCount}×</span>
                     </div>
                   </button>
                   <div className="repeat-meta">
@@ -142,11 +145,10 @@ export function YouTubeFeed({
                     <button
                       type="button"
                       className={`reserve-btn ${isAdded ? 'done' : ''}`}
-                      style={{ width: 30, height: 30, flexShrink: 0 }}
                       aria-label={`Reserve ${song.title}`}
                       onClick={() => onReserve(asResult, false)}
                     >
-                      {isAdded ? <IconCheck size={14} /> : <IconPlus size={14} />}
+                      {isAdded ? <IconCheck size={15} /> : <IconPlus size={15} />}
                     </button>
                   </div>
                 </div>
@@ -157,41 +159,45 @@ export function YouTubeFeed({
       )}
 
       <div className="feed-section-head">
-        <h3>{activeMood === 'For You' ? 'Recommended for you' : `${activeMood} Karaoke`}</h3>
-        <button
-          type="button"
-          className="icon-btn ghost"
-          style={{ width: 32, height: 32 }}
-          disabled={loading}
-          aria-label="Refresh recommendations"
-          title="Refresh recommendations"
-          onClick={() => setRefreshTick((n) => n + 1)}
-        >
-          <IconRefresh size={16} className={loading ? 'spin' : undefined} />
-        </button>
+        <h3>
+          {activeMood === 'For You'
+            ? 'Recommended for you'
+            : activeMood === 'Favorites'
+              ? 'Your Favorites'
+              : `${activeMood} Karaoke`}
+        </h3>
+        {activeMood !== 'Favorites' && (
+          <button
+            type="button"
+            className="icon-btn ghost"
+            disabled={loading}
+            aria-label="Refresh recommendations"
+            title="Refresh recommendations"
+            onClick={() => setRefreshTick((n) => n + 1)}
+          >
+            <IconRefresh size={16} className={loading ? 'spin' : undefined} />
+          </button>
+        )}
       </div>
 
-      {items.length > 0 ? (
-        <div className="yt-feed-grid">
-          {items.map((r) => {
-            const isAdded = Boolean(addedIds[r.videoId]);
-            const fav = isUserFavorite(profile, r.videoId);
-            return (
-              <div className="yt-card" key={r.id}>
-                <button
-                  type="button"
-                  className="yt-card-thumb"
-                  onClick={() => onPreview(r)}
-                  title="Tap to preview"
-                >
-                  <img src={r.thumbnailUrl} alt="" loading="lazy" />
-                  {r.durationSec ? <span className="song-dur">{formatDuration(r.durationSec)}</span> : null}
-                </button>
-                <div className="yt-card-body">
-                  <div className="track-meta">
-                    <div className="track-title">{r.title}</div>
-                    <div className="track-sub">{r.channel}</div>
-                  </div>
+      {displayedItems.length > 0 ? (
+        <div className="card" style={{ padding: '0.25rem 0.7rem' }}>
+          <div className="yt-compact-list">
+            {displayedItems.map((r) => {
+              const isAdded = Boolean(addedIds[r.videoId]);
+              const fav = isUserFavorite(profile, r.videoId);
+              return (
+                <div className="song-row" key={r.id}>
+                  <button type="button" className="song-hit" onClick={() => onPreview(r)} title="Tap to preview">
+                    <div className="song-thumb">
+                      <img src={r.thumbnailUrl} alt="" loading="lazy" decoding="async" />
+                      {r.durationSec ? <span className="song-dur">{formatDuration(r.durationSec)}</span> : null}
+                    </div>
+                    <div className="track-meta">
+                      <div className="track-title">{r.title}</div>
+                      <div className="track-sub">{r.channel}</div>
+                    </div>
+                  </button>
                   <button
                     type="button"
                     className={`fav-btn ${fav ? 'active' : ''}`}
@@ -209,10 +215,12 @@ export function YouTubeFeed({
                     {isAdded ? <IconCheck size={17} /> : <IconPlus size={17} />}
                   </button>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
+      ) : activeMood === 'Favorites' ? (
+        <div className="hint-box">Tap the heart icon on any song to save it to Favorites.</div>
       ) : (
         !loading && <div className="hint-box">Search a song above to build your personal karaoke feed.</div>
       )}

@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  YT_PLAYER_STATE,
+  classifyYouTubeError,
+  loadYouTubeIframeApi,
+  type ClassifiedYouTubeError,
+  type YtPlayerInstance,
+} from '../lib/youtubeApi';
+
+export interface UseYouTubePlayerOptions {
+  containerRef: RefObject<HTMLDivElement | null>;
+  videoId: string | null;
+  active: boolean;
+  retryKey?: number;
+  initialTempo: number;
+  initialVolume: number;
+  initialMuted: boolean;
+  onEnded: () => void;
+  onPlayingChange?: (playing: boolean) => void;
+  onProgress?: (currentSec: number, durationSec: number, isPlaying: boolean) => void;
+  onAvailableRates?: (rates: number[]) => void;
+}
+
+export interface YouTubePlayerController {
+  isReady: boolean;
+  isPlaying: boolean;
+  isBuffering: boolean;
+  needsUserTap: boolean;
+  currentSec: number;
+  durationSec: number;
+  availableRates: number[];
+  error: ClassifiedYouTubeError | null;
+  play: () => void;
+  pause: () => void;
+  toggle: () => void;
+  seekTo: (sec: number) => void;
+  restart: () => void;
+  setRate: (rate: number) => void;
+  setVolume: (vol01: number) => void;
+  setMuted: (muted: boolean) => void;
+}
+
+export function useYouTubePlayer({
+  containerRef,
+  videoId,
+  active,
+  retryKey = 0,
+  initialTempo,
+  initialVolume,
+  initialMuted,
+  onEnded,
+  onPlayingChange,
+  onProgress,
+  onAvailableRates,
+}: UseYouTubePlayerOptions): YouTubePlayerController {
+  const playerRef = useRef<YtPlayerInstance | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoplayCheckRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cbRef = useRef({ onEnded, onPlayingChange, onProgress, onAvailableRates });
+  cbRef.current = { onEnded, onPlayingChange, onProgress, onAvailableRates };
+
+  const initRef = useRef({ initialTempo, initialVolume, initialMuted });
+  initRef.current = { initialTempo, initialVolume, initialMuted };
+
+  const [isReady, setIsReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [needsUserTap, setNeedsUserTap] = useState(false);
+  const [currentSec, setCurrentSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
+  const [availableRates, setAvailableRates] = useState<number[]>([0.75, 1, 1.25]);
+  const [error, setError] = useState<ClassifiedYouTubeError | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current !== null) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
+  const startPolling = useCallback(() => {
+    stopPolling();
+    pollRef.current = setInterval(() => {
+      const p = playerRef.current;
+      if (!p) return;
+      try {
+        const cur = p.getCurrentTime();
+        const dur = p.getDuration();
+        const safeCur = Number.isFinite(cur) ? cur : 0;
+        const safeDur = Number.isFinite(dur) ? dur : 0;
+        setCurrentSec(safeCur);
+        if (safeDur > 0) setDurationSec(safeDur);
+        cbRef.current.onProgress?.(safeCur, safeDur, true);
+      } catch {
+        // ignore transient iframe teardown errors
+      }
+    }, 500);
+  }, [stopPolling]);
+
+  useEffect(() => {
+    if (!active || !videoId || !containerRef.current) return;
+    let cancelled = false;
+    setIsReady(false);
+    setIsPlaying(false);
+    setIsBuffering(true);
+    setNeedsUserTap(false);
+    setCurrentSec(0);
+    setDurationSec(0);
+    setError(null);
+
+    const mountNode = document.createElement('div');
+    mountNode.style.width = '100%';
+    mountNode.style.height = '100%';
+    const host = containerRef.current;
+    host.innerHTML = '';
+    host.appendChild(mountNode);
+
+    loadYouTubeIframeApi()
+      .then((YT) => {
+        if (cancelled) return;
+        const player = new YT.Player(mountNode, {
+          videoId,
+          width: '100%',
+          height: '100%',
+          playerVars: {
+            autoplay: 1,
+            controls: 0,
+            iv_load_policy: 3,
+            fs: 0,
+            playsinline: 1,
+            rel: 0,
+            disablekb: 1,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: ({ target }) => {
+              if (cancelled) return;
+              setIsReady(true);
+              try {
+                const rates = target.getAvailablePlaybackRates?.() ?? [0.75, 1, 1.25];
+                setAvailableRates(rates);
+                cbRef.current.onAvailableRates?.(rates);
+                target.setPlaybackRate(initRef.current.initialTempo);
+                target.setVolume(Math.round(Math.max(0, Math.min(1, initRef.current.initialVolume)) * 100));
+                if (initRef.current.initialMuted) target.mute();
+                else target.unMute();
+                const dur = target.getDuration();
+                if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
+                target.playVideo();
+              } catch {
+                // ignore initial call issues
+              }
+              autoplayCheckRef.current = setTimeout(() => {
+                if (cancelled) return;
+                try {
+                  const st = target.getPlayerState();
+                  if (st === YT_PLAYER_STATE.UNSTARTED || st === YT_PLAYER_STATE.CUED) {
+                    setNeedsUserTap(true);
+                    setIsBuffering(false);
+                  }
+                } catch {
+                  // ignore
+                }
+              }, 1200);
+            },
+            onStateChange: ({ data }) => {
+              if (cancelled) return;
+              if (data === YT_PLAYER_STATE.PLAYING) {
+                setNeedsUserTap(false);
+                setIsBuffering(false);
+                setIsPlaying(true);
+                cbRef.current.onPlayingChange?.(true);
+                startPolling();
+              } else if (data === YT_PLAYER_STATE.BUFFERING) {
+                setIsBuffering(true);
+              } else if (data === YT_PLAYER_STATE.PAUSED) {
+                setIsBuffering(false);
+                setIsPlaying(false);
+                stopPolling();
+                cbRef.current.onPlayingChange?.(false);
+                try {
+                  cbRef.current.onProgress?.(player.getCurrentTime() || 0, player.getDuration() || 0, false);
+                } catch {
+                  // ignore
+                }
+              } else if (data === YT_PLAYER_STATE.ENDED) {
+                setIsBuffering(false);
+                setIsPlaying(false);
+                stopPolling();
+                cbRef.current.onPlayingChange?.(false);
+                cbRef.current.onEnded();
+              }
+            },
+            onError: ({ data }) => {
+              if (cancelled) return;
+              stopPolling();
+              setIsBuffering(false);
+              setIsPlaying(false);
+              setNeedsUserTap(false);
+              setError(classifyYouTubeError(Number(data)));
+            },
+          },
+        });
+        playerRef.current = player;
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setIsBuffering(false);
+        setError(classifyYouTubeError(5));
+      });
+
+    return () => {
+      cancelled = true;
+      stopPolling();
+      if (autoplayCheckRef.current !== null) {
+        clearTimeout(autoplayCheckRef.current);
+        autoplayCheckRef.current = null;
+      }
+      try {
+        playerRef.current?.destroy();
+      } catch {
+        // ignore
+      }
+      playerRef.current = null;
+      host.innerHTML = '';
+    };
+  }, [active, videoId, retryKey, containerRef, startPolling, stopPolling]);
+
+  const play = useCallback(() => {
+    setNeedsUserTap(false);
+    try { playerRef.current?.playVideo(); } catch { /* ignore */ }
+  }, []);
+  const pause = useCallback(() => {
+    try { playerRef.current?.pauseVideo(); } catch { /* ignore */ }
+  }, []);
+  const toggle = useCallback(() => {
+    if (isPlaying) pause();
+    else play();
+  }, [isPlaying, play, pause]);
+  const seekTo = useCallback((sec: number) => {
+    const safe = Math.max(0, sec);
+    setCurrentSec(safe);
+    try { playerRef.current?.seekTo(safe, true); } catch { /* ignore */ }
+  }, []);
+  const restart = useCallback(() => seekTo(0), [seekTo]);
+  const setRate = useCallback((rate: number) => {
+    try { playerRef.current?.setPlaybackRate(rate); } catch { /* ignore */ }
+  }, []);
+  const setVolume = useCallback((vol01: number) => {
+    try { playerRef.current?.setVolume(Math.round(Math.max(0, Math.min(1, vol01)) * 100)); } catch { /* ignore */ }
+  }, []);
+  const setMuted = useCallback((muted: boolean) => {
+    try {
+      if (muted) playerRef.current?.mute();
+      else playerRef.current?.unMute();
+    } catch { /* ignore */ }
+  }, []);
+
+  return {
+    isReady, isPlaying, isBuffering, needsUserTap, currentSec, durationSec, availableRates, error,
+    play, pause, toggle, seekTo, restart, setRate, setVolume, setMuted,
+  };
+}

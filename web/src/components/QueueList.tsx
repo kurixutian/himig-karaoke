@@ -6,6 +6,7 @@ interface QueueListProps {
   items: QueueItem[];
   currentClientId: string;
   canManageAll: boolean;
+  canMoveOwn?: boolean;
   onRemove: (itemId: string) => Promise<void>;
   onMove: (itemId: string, direction: -1 | 1) => Promise<void>;
 }
@@ -14,6 +15,7 @@ export function QueueList({
   items,
   currentClientId,
   canManageAll,
+  canMoveOwn = false,
   onRemove,
   onMove,
 }: QueueListProps) {
@@ -31,7 +33,7 @@ export function QueueList({
             <div className="song-row" key={item.itemId}>
               <div className="song-thumb" style={{ width: 64, height: 40 }}>
                 {item.thumbnailUrl ? (
-                  <img src={item.thumbnailUrl} alt="" loading="lazy" />
+                  <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" />
                 ) : (
                   <IconMusic size={16} />
                 )}
@@ -49,7 +51,7 @@ export function QueueList({
               </div>
               {canEdit && (
                 <div className="track-actions">
-                  {canManageAll && (
+                  {(canManageAll || (canMoveOwn && isOwn)) && (
                     <>
                       <button
                         type="button"

@@ -2,7 +2,13 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
 import { isUserFavorite, recordUserSearch, type UserProfileData } from '../lib/userProfile';
-import { extractYouTubeVideoId, searchYouTubeBrowser } from '../lib/webYoutube';
+import {
+  VOCAL_KEY_CHIPS,
+  applyVocalKeyModifier,
+  extractYouTubeVideoId,
+  searchYouTubeBrowser,
+  type VocalKeyChipId,
+} from '../lib/webYoutube';
 import { IconCheck, IconClose, IconExternal, IconHeart, IconHeartFilled, IconPlus, IconSearch } from './Icons';
 import { SongPreviewSheet } from './SongPreviewSheet';
 import { YouTubeFeed } from './YouTubeFeed';
@@ -33,8 +39,10 @@ export function StandaloneSearch({
 }: StandaloneSearchProps) {
   const [query, setQuery] = useState('');
   const [karaokeChip, setKaraokeChip] = useState(true);
+  const [vocalKey, setVocalKey] = useState<VocalKeyChipId | null>(null);
   const [results, setResults] = useState<YouTubeResult[]>([]);
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
+  const [filteredOutCount, setFilteredOutCount] = useState(0);
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -53,31 +61,22 @@ export function StandaloneSearch({
   };
 
   const reserve = (track: YouTubeResult, playNext: boolean) => {
-    onAddYouTube(
-      track.videoId,
-      track.title,
-      track.channel,
-      playNext,
-      track.thumbnailUrl,
-      track.durationSec,
-    );
+    onAddYouTube(track.videoId, track.title, track.channel, playNext, track.thumbnailUrl, track.durationSec);
     markAdded(track.videoId);
   };
 
-  const executeSearch = async (rawInput: string) => {
+  const executeSearch = async (rawInput: string, opts?: { karaokeOnly?: boolean; keyChip?: VocalKeyChipId | null }) => {
     const raw = rawInput.trim();
     if (!raw) return;
 
+    const useKaraoke = opts?.karaokeOnly ?? karaokeChip;
+    const useKey = opts?.keyChip !== undefined ? opts.keyChip : vocalKey;
+
     setStatus(null);
+    setFilteredOutCount(0);
     const directId = extractYouTubeVideoId(raw);
     if (directId) {
-      onAddYouTube(
-        directId,
-        `YouTube (${directId})`,
-        'Direct Link',
-        false,
-        `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
-      );
+      onAddYouTube(directId, `YouTube (${directId})`, 'Direct Link', false, `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`);
       setQuery('');
       setStatus('Reserved direct YouTube link.');
       return;
@@ -88,16 +87,18 @@ export function StandaloneSearch({
     setLoading(true);
     setFallbackUrl(null);
     try {
-      const res = await searchYouTubeBrowser(raw, karaokeChip);
+      const effectiveQuery = applyVocalKeyModifier(raw, useKey);
+      const res = await searchYouTubeBrowser(effectiveQuery, useKaraoke);
       setResults(res.results);
       setFallbackUrl(res.fallbackUrl);
+      setFilteredOutCount(useKaraoke ? res.filteredOutCount : 0);
       if (res.results.length === 0) {
         setStatus(
-          karaokeChip
-            ? 'No karaoke-only matches found. Toggle "Karaoke" off or paste a YouTube karaoke link above.'
+          useKaraoke
+            ? 'No karaoke-only matches found. Tap "Show all results" or paste a YouTube link.'
             : 'Search API busy. Open YouTube, copy a link, and paste it above.',
         );
-      } else if (karaokeChip && res.filteredOutCount > 0) {
+      } else if (useKaraoke && res.filteredOutCount > 0) {
         setStatus(`${res.results.length} karaoke tracks (hid ${res.filteredOutCount} non-karaoke videos).`);
       }
     } finally {
@@ -114,6 +115,7 @@ export function StandaloneSearch({
     setQuery('');
     setSearchedQuery(null);
     setResults([]);
+    setFilteredOutCount(0);
     setStatus(null);
     setFallbackUrl(null);
   };
@@ -132,13 +134,18 @@ export function StandaloneSearch({
         <IconSearch size={18} />
         <input
           type="search"
-          placeholder="Search karaoke or paste YouTube link"
+          placeholder="Search song, artist, or URL"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        {searchedQuery && (
-          <button type="button" className="icon-btn ghost" style={{ width: 32, height: 32 }} aria-label="Clear search" onClick={handleClearSearch}>
-            <IconClose size={15} />
+        {(query.length > 0 || searchedQuery !== null) && (
+          <button
+            type="button"
+            className="icon-btn ghost"
+            aria-label="Clear search"
+            onClick={handleClearSearch}
+          >
+            <IconClose size={16} />
           </button>
         )}
         <button type="submit" className="primary" disabled={loading}>
@@ -146,26 +153,43 @@ export function StandaloneSearch({
         </button>
       </form>
 
-      <div className="source-chips">
-        <button
-          type="button"
-          className={`chip ${karaokeChip ? 'active' : ''}`}
-          onClick={() => setKaraokeChip((prev) => !prev)}
-        >
-          Karaoke {karaokeChip ? 'on' : 'off'}
-        </button>
-        {canPickLocalFiles && (
-          <label className="chip" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-            <IconPlus size={13} /> Local file
-            <input
-              type="file"
-              multiple
-              accept="video/*,audio/*"
-              style={{ display: 'none' }}
-              onChange={handleFiles}
-            />
-          </label>
-        )}
+      <div className="chip-scroll-wrap">
+        <div className="chip-scroll">
+          <button
+            type="button"
+            className={`chip ${karaokeChip ? 'active' : ''}`}
+            onClick={() => {
+              const next = !karaokeChip;
+              setKaraokeChip(next);
+              if (searchedQuery) void executeSearch(searchedQuery, { karaokeOnly: next });
+            }}
+          >
+            Karaoke {karaokeChip ? 'on' : 'off'}
+          </button>
+          {VOCAL_KEY_CHIPS.map((c) => {
+            const active = vocalKey === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className={`chip ${active ? 'active' : ''}`}
+                onClick={() => {
+                  const next = active ? null : c.id;
+                  setVocalKey(next);
+                  if (searchedQuery) void executeSearch(searchedQuery, { keyChip: next });
+                }}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+          {canPickLocalFiles && (
+            <label className="chip" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              <IconPlus size={13} /> Local file
+              <input type="file" multiple accept="video/*,audio/*" style={{ display: 'none' }} onChange={handleFiles} />
+            </label>
+          )}
+        </div>
       </div>
 
       {!searchedQuery ? (
@@ -183,7 +207,23 @@ export function StandaloneSearch({
         />
       ) : (
         <>
-          {status && <div className="hint-box">{status}</div>}
+          {status && (
+            <div className="hint-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span>{status}</span>
+              {karaokeChip && (filteredOutCount > 0 || results.length === 0) && (
+                <button
+                  type="button"
+                  className="chip active"
+                  onClick={() => {
+                    setKaraokeChip(false);
+                    void executeSearch(searchedQuery, { karaokeOnly: false });
+                  }}
+                >
+                  Show all results
+                </button>
+              )}
+            </div>
+          )}
 
           {fallbackUrl && results.length === 0 && (
             <a href={fallbackUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
@@ -201,19 +241,14 @@ export function StandaloneSearch({
                   const fav = isUserFavorite(profile, r.videoId);
                   return (
                     <div className="song-row" key={r.id}>
-                      <button
-                        type="button"
-                        className="song-hit"
-                        onClick={() => setPreview(r)}
-                        title="Tap to preview before reserving"
-                      >
+                      <button type="button" className="song-hit" onClick={() => setPreview(r)} title="Tap to preview before reserving">
                         <div className="song-thumb">
-                          <img src={r.thumbnailUrl} alt="" loading="lazy" />
+                          <img src={r.thumbnailUrl} alt="" loading="lazy" decoding="async" />
                           {r.durationSec ? <span className="song-dur">{formatDuration(r.durationSec)}</span> : null}
                         </div>
                         <div className="track-meta">
                           <div className="track-title">{r.title}</div>
-                          <div className="track-sub">{r.channel} · Tap to preview</div>
+                          <div className="track-sub">{r.channel}</div>
                         </div>
                       </button>
                       <button

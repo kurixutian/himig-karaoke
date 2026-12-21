@@ -15,8 +15,7 @@ export const VOLUME_MIN = 0;
 export const VOLUME_MAX = 1;
 
 export const SKIP_NOTICE_DURATION_MS = 5000;
-export const SCORE_CARD_DURATION_MS = 5000;
-export const REACTION_MIN_INTERVAL_MS = 750;
+export const REACTION_MIN_INTERVAL_MS = 1500;
 export const SSE_KEEPALIVE_MS = 15000;
 export const MAX_SINGER_NAME_LEN = 32;
 export const MAX_QUEUE_SIZE = 200;
@@ -32,7 +31,6 @@ export const SSE_EVENTS = {
   ROOM_STATE: 'room_state',
   PLAYBACK_TICK: 'playback_tick',
   REACTION: 'reaction',
-  SCORE_CARD: 'score_card',
   NOTICE: 'notice',
 } as const;
 

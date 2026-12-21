@@ -176,15 +176,6 @@ export interface ReactionEvent {
   sentAt: number;
 }
 
-export interface ScoreCard {
-  itemId: string;
-  singerName: string;
-  title: string;
-  score: number;
-  tagline: string;
-  shownAt: number;
-}
-
 export interface NoticeEvent {
   id: string;
   level: NoticeLevel;

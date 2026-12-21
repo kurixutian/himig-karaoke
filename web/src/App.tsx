@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
-import { StandaloneKaraoke } from './components/StandaloneKaraoke';
-import { PlayerPage } from './pages/PlayerPage';
-import { RemotePage } from './pages/RemotePage';
-import { TvPage } from './pages/TvPage';
+import { Suspense, lazy, useEffect, useState } from 'react';
+
+const StandaloneKaraoke = lazy(() =>
+  import('./components/StandaloneKaraoke').then((m) => ({ default: m.StandaloneKaraoke })),
+);
+const PlayerPage = lazy(() => import('./pages/PlayerPage').then((m) => ({ default: m.PlayerPage })));
+const RemotePage = lazy(() => import('./pages/RemotePage').then((m) => ({ default: m.RemotePage })));
+const TvPage = lazy(() => import('./pages/TvPage').then((m) => ({ default: m.TvPage })));
 
 const BASE_PREFIX = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 
@@ -48,15 +51,21 @@ export function App() {
 
   if (shouldUseStandaloneBrowserMode()) {
     return (
-      <StandaloneKaraoke
-        route={path}
-        basePrefix={BASE_PREFIX}
-        onNavigate={navigate}
-      />
+      <Suspense fallback={null}>
+        <StandaloneKaraoke route={path} basePrefix={BASE_PREFIX} onNavigate={navigate} />
+      </Suspense>
     );
   }
 
-  if (path === '/tv') return <TvPage onNavigate={navigate} />;
-  if (path === '/player') return <PlayerPage onNavigate={navigate} />;
-  return <RemotePage onNavigate={navigate} />;
+  return (
+    <Suspense fallback={null}>
+      {path === '/tv' ? (
+        <TvPage onNavigate={navigate} />
+      ) : path === '/player' ? (
+        <PlayerPage onNavigate={navigate} />
+      ) : (
+        <RemotePage onNavigate={navigate} />
+      )}
+    </Suspense>
+  );
 }

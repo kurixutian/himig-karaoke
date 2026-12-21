@@ -11,7 +11,6 @@ import type {
   QueueItem,
   ReactionEvent,
   RoomState,
-  ScoreCard,
   TrackSource,
   VocalChannelMode,
   YouTubeResult,
@@ -162,5 +161,4 @@ export type SseEventMessage =
   | { type: 'room_state'; data: RoomState }
   | { type: 'playback_tick'; data: PlaybackTick }
   | { type: 'reaction'; data: ReactionEvent }
-  | { type: 'score_card'; data: ScoreCard }
   | { type: 'notice'; data: NoticeEvent };

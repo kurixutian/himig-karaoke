@@ -24,16 +24,14 @@ class RoomStateManager(
     private val lock = Any()
     private val queue = mutableListOf<QueueItem>()
     private val history = mutableListOf<HistoryEntry>()
+    private val lastReactionByClient = HashMap<String, Long>()
     val settings = RoomSettings()
     val playback = PlaybackState()
     var activePlayer: ActivePlayerInfo? = null
         private set
     private var revision = 1L
 
-    fun snapshotJson(): String = synchronized(lock) {
-        buildSnapshotLocked().toString()
-    }
-
+    fun snapshotJson(): String = synchronized(lock) { buildSnapshotLocked().toString() }
     fun currentQueueSize(): Int = synchronized(lock) { queue.size }
 
     fun addItem(
@@ -65,17 +63,47 @@ class RoomStateManager(
             resolveStatus = if (source == "local") "ready" else "idle",
             songbookNumber = songbookNumber
         )
-        if (playNext) queue.add(0, item) else queue.add(item)
-        if (playback.currentItem == null) {
-            advanceLocked(skipped = false, failed = false)
+        if (playNext) {
+            queue.add(0, item)
         } else {
-            emitStateLocked()
+            queue.add(item)
+            if (settings.fairRotation && queue.size > 2) {
+                val rotated = interleaveFairRotation(queue)
+                queue.clear()
+                queue.addAll(rotated)
+            }
         }
+        if (playback.currentItem == null) advanceLocked(skipped = false, failed = false)
+        else emitStateLocked()
         item
     }
 
     fun findItem(itemId: String): QueueItem? = synchronized(lock) {
         queue.firstOrNull { it.itemId == itemId }
+    }
+
+    fun patchItem(itemId: String, singerName: String?, vocalChannel: String?): QueueItem? = synchronized(lock) {
+        val item = queue.firstOrNull { it.itemId == itemId } ?: return null
+        if (singerName != null) {
+            val clean = singerName.trim().take(32)
+            if (clean.isNotEmpty()) item.singerName = clean
+        }
+        if (vocalChannel in setOf("both", "left", "right")) {
+            item.vocalChannel = vocalChannel
+        }
+        emitStateLocked()
+        item
+    }
+
+    fun setFairRotation(enabled: Boolean) = synchronized(lock) {
+        val prev = settings.fairRotation
+        settings.fairRotation = enabled
+        if (!prev && enabled && queue.size > 2) {
+            val rotated = interleaveFairRotation(queue)
+            queue.clear()
+            queue.addAll(rotated)
+        }
+        emitStateLocked()
     }
 
     fun removeItem(itemId: String): Boolean = synchronized(lock) {
@@ -216,13 +244,25 @@ class RoomStateManager(
         listener.onNotice(noticeJson)
     }
 
-    fun emitReaction(kind: String, singerName: String): String {
-        val json = JSONObject()
-            .put("id", "r_${LanProtocol.generateToken(4)}")
-            .put("kind", kind)
-            .put("singerName", singerName.take(32).ifBlank { "Guest" })
-            .put("sentAt", System.currentTimeMillis())
-            .toString()
+    fun emitReaction(
+        kind: String,
+        singerName: String,
+        clientId: String? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): String? {
+        val json = synchronized(lock) {
+            if (clientId != null) {
+                val prev = lastReactionByClient[clientId]
+                if (prev != null && (nowMs - prev) < REACTION_MIN_INTERVAL_MS) return null
+                lastReactionByClient[clientId] = nowMs
+            }
+            JSONObject()
+                .put("id", "r_${LanProtocol.generateToken(4)}")
+                .put("kind", kind)
+                .put("singerName", singerName.take(32).ifBlank { "Guest" })
+                .put("sentAt", nowMs)
+                .toString()
+        }
         listener.onReaction(json)
         return json
     }
@@ -258,9 +298,7 @@ class RoomStateManager(
 
     private fun refreshMediaUrlLocked() {
         val item = playback.currentItem
-        playback.mediaUrl = if (item == null) {
-            null
-        } else {
+        playback.mediaUrl = if (item == null) null else {
             val enc = URLEncoder.encode(item.trackId, "UTF-8")
             "/api/media/$enc?pitch=${playback.pitch}&v=${playback.streamNonce}"
         }
@@ -284,4 +322,33 @@ class RoomStateManager(
         .put("capabilities", capabilitiesProvider())
         .put("connectedClients", connectedClientsProvider())
         .put("revision", revision)
+
+    companion object {
+        const val REACTION_MIN_INTERVAL_MS = 1500L
+
+        fun <T> interleaveFairRotation(items: List<T>, ownerOf: (T) -> String): List<T> {
+            if (items.size <= 2) return items.toList()
+            val buckets = LinkedHashMap<String, MutableList<T>>()
+            for (item in items) {
+                buckets.getOrPut(ownerOf(item)) { mutableListOf() }.add(item)
+            }
+            val out = ArrayList<T>(items.size)
+            var round = 0
+            while (true) {
+                var pushed = false
+                for (bucket in buckets.values) {
+                    if (round < bucket.size) {
+                        out.add(bucket[round])
+                        pushed = true
+                    }
+                }
+                if (!pushed) break
+                round += 1
+            }
+            return out
+        }
+
+        private fun interleaveFairRotation(items: List<QueueItem>): List<QueueItem> =
+            interleaveFairRotation(items) { it.ownerClientId }
+    }
 }

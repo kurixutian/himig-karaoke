@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { interleaveFairRotation, pickScoreTagline, type ScoreCard } from '@himig-karaoke/shared';
+import { interleaveFairRotation, type ReactionEvent } from '@himig-karaoke/shared';
 import { buildAudioFilterArgs } from '../mediaStream.js';
 import { RoomStateManager } from '../roomState.js';
 import { YouTubeService } from '../youtube.js';
@@ -32,7 +32,7 @@ test('buildAudioFilterArgs combines multiplex L/R pan with rubberband pitch', ()
 });
 
 test('RoomState advances cleanly without scoring and rate-limits reactions', () => {
-  const scores: ScoreCard[] = [];
+  const reactions: ReactionEvent[] = [];
   const room = new RoomStateManager({
     roomCode: 'K7M2P',
     initialSettings: {
@@ -48,8 +48,7 @@ test('RoomState advances cleanly without scoring and rate-limits reactions', () 
       onStateChange: () => undefined,
       onTick: () => undefined,
       onNotice: () => undefined,
-      onReaction: () => undefined,
-      onScoreCard: (s) => scores.push(s),
+      onReaction: (r) => reactions.push(r),
       getConnectedClients: () => 2,
       getCapabilities: () => ({
         youtube: false,
@@ -72,16 +71,16 @@ test('RoomState advances cleanly without scoring and rate-limits reactions', () 
   room.addItem({ source: 'local', trackId: 'loc_2', title: 'Second' }, 'A', 'Ana');
   room.addItem({ source: 'local', trackId: 'loc_3', title: 'Third' }, 'B', 'Ben');
 
-  // Scoring removed: natural completion advances without emitting score_card
+  // Scoring removed: natural completion advances to the next queued track (loc_1 -> loc_2)
   room.ended();
-  assert.equal(scores.length, 0);
-  assert.equal(typeof pickScoreTagline(90), 'string');
+  assert.equal(room.getSnapshot().playback.currentItem?.trackId, 'loc_2');
 
   // Per-client reaction cooldown blocks immediate spam
   const r1 = room.sendReaction('clap', 'Ana', 'A');
   const r2 = room.sendReaction('fire', 'Ana', 'A');
   assert.notEqual(r1, 'rate_limited');
   assert.equal(r2, 'rate_limited');
+  assert.equal(reactions.length, 1);
 });
 
 test('YouTubeService cache status, single delete, and clearCache work cleanly', () => {

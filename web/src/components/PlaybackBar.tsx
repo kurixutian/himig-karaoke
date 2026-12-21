@@ -36,7 +36,7 @@ export function PlaybackBar({ playback, capabilities, canControl, onCommand }: P
       <div className="playback-inner">
         <div className="playback-row">
           <div className="now-thumb">
-            {item?.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" /> : <IconMusic size={14} />}
+            {item?.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" decoding="async" /> : <IconMusic size={14} />}
           </div>
           <div className="track-meta">
             <div className="track-title" style={{ WebkitLineClamp: 1 }}>

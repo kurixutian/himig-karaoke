@@ -5,6 +5,7 @@ import { ToastBanner } from '../components/ToastBanner';
 import { VideoStage } from '../components/VideoStage';
 import { api } from '../lib/api';
 import { formatDuration, formatPitch } from '../lib/format';
+import { recordUserValidPlay } from '../lib/userProfile';
 import {
   clearStoredSession,
   loadSingerName,
@@ -56,9 +57,32 @@ export function PlayerPage({ onNavigate }: { onNavigate: (path: string) => void 
   const handleEnded = useCallback(
     (itemId: string) => {
       if (!session) return;
+      const cur = roomState?.playback.currentItem;
+      if (
+        cur &&
+        cur.itemId === itemId &&
+        cur.source === 'youtube' &&
+        cur.trackId.startsWith('yt_') &&
+        roomState?.capabilities.youtube &&
+        roomState?.capabilities.cache &&
+        roomState?.settings.cachePolicy !== 'off'
+      ) {
+        const videoId = cur.trackId.slice(3);
+        const { newlyCached } = recordUserValidPlay({
+          videoId,
+          title: cur.title,
+          channel: cur.subtitle,
+          thumbnailUrl: cur.thumbnailUrl,
+          durationSec: cur.durationSec,
+          source: 'youtube',
+        });
+        if (newlyCached) {
+          void api.cacheTrack(session.sessionToken, videoId).catch(() => undefined);
+        }
+      }
       void api.command(session.sessionToken, { command: 'ended', itemId }).then(conn.setRoomState).catch(() => undefined);
     },
-    [session, conn],
+    [session, conn, roomState],
   );
 
   const handleError = useCallback(

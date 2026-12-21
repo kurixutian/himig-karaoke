@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type {
   LocalTrack,
   NoticeEvent,
@@ -7,8 +7,11 @@ import type {
   ServerInfo,
   YouTubeResult,
 } from '@himig-karaoke/shared';
-import { AdminSheet } from '../components/AdminSheet';
 import { HistoryPanel } from '../components/HistoryPanel';
+
+const AdminSheet = lazy(() =>
+  import('../components/AdminSheet').then((m) => ({ default: m.AdminSheet })),
+);
 import {
   IconClap,
   IconFlame,
@@ -300,18 +303,20 @@ export function RemotePage({ onNavigate }: { onNavigate: (path: string) => void 
       {tab === 'history' && <HistoryPanel token={session.sessionToken} />}
 
       {tab === 'admin' && roomState && (
-        <AdminSheet
-          token={session.sessionToken}
-          isAdmin={session.isAdmin}
-          roomState={roomState}
-          serverInfo={serverInfo}
-          onUnlocked={() => {
-            const next = { ...session, isAdmin: true };
-            saveStoredSession(next);
-            setSession(next);
-          }}
-          onStateUpdate={conn.setRoomState}
-        />
+        <Suspense fallback={null}>
+          <AdminSheet
+            token={session.sessionToken}
+            isAdmin={session.isAdmin}
+            roomState={roomState}
+            serverInfo={serverInfo}
+            onUnlocked={() => {
+              const next = { ...session, isAdmin: true };
+              saveStoredSession(next);
+              setSession(next);
+            }}
+            onStateUpdate={conn.setRoomState}
+          />
+        </Suspense>
       )}
 
       {roomState && (

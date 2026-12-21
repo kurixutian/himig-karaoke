@@ -2,6 +2,7 @@ package com.kurixutian.himigkaraoke.server
 
 import android.content.Context
 import com.kurixutian.himigkaraoke.media.LocalMediaScanner
+import com.kurixutian.himigkaraoke.media.OfflineCacheManager
 import com.kurixutian.himigkaraoke.media.YouTubeResolver
 import com.kurixutian.himigkaraoke.network.LanProtocol
 import com.kurixutian.himigkaraoke.network.SseHub
@@ -17,7 +18,6 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.OutputStream
-import java.io.RandomAccessFile
 import java.net.BindException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -40,6 +40,7 @@ class LanKtvServer(
     private var serverSocket: ServerSocket? = null
     private var scope: CoroutineScope? = null
     private val semaphore = Semaphore(24)
+    val offlineCache = OfflineCacheManager(context)
 
     @Volatile var selectedIp: String = LanProtocol.findPreferredIpv4Address()
         private set
@@ -101,7 +102,7 @@ class LanKtvServer(
                 if (!semaphore.tryAcquire()) {
                     runCatching {
                         BufferedOutputStream(client.getOutputStream()).use {
-                            writeJson(it, 503, "Service Unavailable", JsonHelpers.errorJson("INTERNAL_ERROR", "Busy"))
+                            LanHttpResponder.writeJson(it, 503, "Service Unavailable", JsonHelpers.errorJson("INTERNAL_ERROR", "Busy"))
                         }
                         client.close()
                     }
@@ -134,11 +135,11 @@ class LanKtvServer(
         val input = BufferedInputStream(socket.getInputStream())
         val out = BufferedOutputStream(socket.getOutputStream())
 
-        val reqLine = readAsciiLine(input) ?: return
+        val reqLine = LanHttpResponder.readAsciiLine(input) ?: return
         val req = LanProtocol.parseHttpRequestLine(reqLine) ?: return
         val headers = HashMap<String, String>()
         while (true) {
-            val line = readAsciiLine(input) ?: break
+            val line = LanHttpResponder.readAsciiLine(input) ?: break
             if (line.isEmpty()) break
             val colon = line.indexOf(':')
             if (colon > 0) {
@@ -147,11 +148,11 @@ class LanKtvServer(
         }
 
         val contentLength = headers["content-length"]?.toIntOrNull()?.coerceIn(0, 262_144) ?: 0
-        val bodyBytes = if (contentLength > 0) readExact(input, contentLength) else ByteArray(0)
+        val bodyBytes = if (contentLength > 0) LanHttpResponder.readExact(input, contentLength) else ByteArray(0)
         val bodyText = String(bodyBytes, Charsets.UTF_8)
 
         if (!req.path.startsWith("/api/")) {
-            serveWebAsset(req.path, out)
+            LanHttpResponder.serveWebAsset(context, req.path, out)
             return
         }
 
@@ -249,7 +250,21 @@ class LanKtvServer(
                 val trackId = path.removePrefix("/api/media/")
                 val local = library.getById(trackId)
                 if (local == null) { writeJson(out, 404, "Not Found", JsonHelpers.errorJson("NOT_FOUND", "Track not found")); return }
-                streamLocalFile(method, headers["range"], File(local.absolutePath), out)
+                LanHttpResponder.streamLocalFile(method, headers["range"], File(local.absolutePath), out)
+            }
+            method == "GET" && path == "/api/cache" -> {
+                writeJson(out, 200, "OK", offlineCache.statusJson(room.settings.cachePolicy).toString())
+            }
+            method == "DELETE" && path == "/api/cache" -> {
+                if (!canAll) { writeJson(out, 403, "Forbidden", JsonHelpers.errorJson("FORBIDDEN", "Admin required")); return }
+                val removed = offlineCache.clearAll()
+                writeJson(out, 200, "OK", JSONObject().put("removed", removed).put("status", offlineCache.statusJson(room.settings.cachePolicy)).toString())
+            }
+            method == "DELETE" && path.startsWith("/api/cache/") -> {
+                if (!canAll) { writeJson(out, 403, "Forbidden", JsonHelpers.errorJson("FORBIDDEN", "Admin required")); return }
+                val videoId = path.removePrefix("/api/cache/")
+                val removed = offlineCache.deleteByVideoId(videoId)
+                writeJson(out, 200, "OK", JSONObject().put("removed", removed).put("status", offlineCache.statusJson(room.settings.cachePolicy)).toString())
             }
             method == "POST" && path == "/api/queue" -> {
                 val j = JSONObject(bodyText.ifBlank { "{}" })
@@ -268,6 +283,18 @@ class LanKtvServer(
                 )
                 if (item == null) { writeJson(out, 409, "Conflict", JsonHelpers.errorJson("QUEUE_FULL", "Queue full")); return }
                 writeJson(out, 201, "Created", JSONObject().put("item", item.toJson()).put("roomState", JSONObject(room.snapshotJson())).toString())
+            }
+            method == "PATCH" && path.startsWith("/api/queue/") -> {
+                val id = path.removePrefix("/api/queue/")
+                val target = room.findItem(id) ?: run { writeJson(out, 404, "Not Found", JsonHelpers.errorJson("NOT_FOUND", "Missing item")); return }
+                if (target.ownerClientId != session.clientId && !canAll) { writeJson(out, 403, "Forbidden", JsonHelpers.errorJson("FORBIDDEN", "Own songs only")); return }
+                val j = JSONObject(bodyText.ifBlank { "{}" })
+                room.patchItem(
+                    id,
+                    if (j.has("singerName") && !j.isNull("singerName")) j.optString("singerName") else null,
+                    if (j.has("vocalChannel") && !j.isNull("vocalChannel")) j.optString("vocalChannel") else null
+                )
+                writeJson(out, 200, "OK", room.snapshotJson())
             }
             method == "DELETE" && path.startsWith("/api/queue/") -> {
                 val id = path.removePrefix("/api/queue/")
@@ -299,7 +326,12 @@ class LanKtvServer(
             method == "POST" && path == "/api/player/command" -> handlePlayerCommand(bodyText, session, canAll, out)
             method == "POST" && path == "/api/reaction" -> {
                 val j = JSONObject(bodyText.ifBlank { "{}" })
-                writeJson(out, 200, "OK", room.emitReaction(j.optString("kind", "clap"), j.optString("singerName", session.singerName)))
+                val evt = room.emitReaction(j.optString("kind", "clap"), j.optString("singerName", session.singerName), session.clientId)
+                if (evt == null) {
+                    writeJson(out, 429, "Too Many Requests", JsonHelpers.errorJson("RATE_LIMITED", "Please wait before reacting again"))
+                } else {
+                    writeJson(out, 200, "OK", evt)
+                }
             }
             method == "POST" && path == "/api/admin/unlock" -> {
                 val pin = JSONObject(bodyText.ifBlank { "{}" }).optString("pin")
@@ -310,8 +342,21 @@ class LanKtvServer(
                 if (!session.isAdmin) { writeJson(out, 403, "Forbidden", JsonHelpers.errorJson("FORBIDDEN", "Admin required")); return }
                 val j = JSONObject(bodyText.ifBlank { "{}" })
                 if (j.has("partyMode")) room.settings.partyMode = j.optBoolean("partyMode")
+                if (j.has("maxSongsPerGuest")) room.settings.maxSongsPerGuest = j.optInt("maxSongsPerGuest", 0).coerceAtLeast(0)
+                if (j.has("showSplashClock")) room.settings.showSplashClock = j.optBoolean("showSplashClock")
+                if (j.has("hideSplashUrl")) room.settings.hideSplashUrl = j.optBoolean("hideSplashUrl")
+                if (j.has("cachePolicy")) {
+                    val policy = j.optString("cachePolicy")
+                    if (policy in setOf("off", "on_demand", "auto")) room.settings.cachePolicy = policy
+                }
+                if (j.has("adminPin")) {
+                    val pin = if (j.isNull("adminPin")) null else j.optString("adminPin")
+                    pairing.setAdminPin(pin)
+                    room.settings.adminPinEnabled = pairing.hasAdminPin
+                }
                 if (j.has("selectedIp")) selectedIp = LanProtocol.findPreferredIpv4Address(j.optString("selectedIp"))
-                room.emitCurrentState()
+                if (j.has("fairRotation")) room.setFairRotation(j.optBoolean("fairRotation"))
+                else room.emitCurrentState()
                 writeJson(out, 200, "OK", room.snapshotJson())
             }
             method == "GET" && path == "/api/admin/clients" -> {
@@ -356,57 +401,6 @@ class LanKtvServer(
         writeJson(out, 200, "OK", room.snapshotJson())
     }
 
-    private fun serveWebAsset(rawPath: String, out: OutputStream) {
-        val clean = rawPath.trimStart('/').takeIf { it.isNotEmpty() && !it.contains("..") } ?: "index.html"
-        val assetPath = "web/$clean"
-        val bytes = runCatching { context.assets.open(assetPath).use { it.readBytes() } }
-            .getOrElse {
-                runCatching { context.assets.open("web/index.html").use { it.readBytes() } }
-                    .getOrElse { "<h1>Himig Karaoke</h1>".toByteArray(Charsets.UTF_8) }
-            }
-        val mime = if (clean.contains('.') && !clean.endsWith(".html")) LanProtocol.guessMimeType(clean) else "text/html; charset=utf-8"
-        val header = "HTTP/1.1 200 OK\r\nContent-Type: $mime\r\nContent-Length: ${bytes.size}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
-        out.write(header.toByteArray(Charsets.UTF_8))
-        out.write(bytes)
-        out.flush()
-    }
-
-    private fun streamLocalFile(method: String, rangeHeader: String?, file: File, out: OutputStream) {
-        if (!file.exists() || !file.isFile) {
-            writeJson(out, 404, "Not Found", JsonHelpers.errorJson("NOT_FOUND", "File missing"))
-            return
-        }
-        val total = file.length()
-        val mime = LanProtocol.guessMimeType(file.name)
-        val range = LanProtocol.parseByteRange(rangeHeader, total)
-        val start = range?.start ?: 0L
-        val end = range?.endInclusive ?: (total - 1L)
-        val len = (end - start + 1L).coerceAtLeast(0L)
-        val status = if (range != null) "206 Partial Content" else "200 OK"
-        val header = buildString {
-            append("HTTP/1.1 $status\r\n")
-            append("Content-Type: $mime\r\n")
-            append("Accept-Ranges: bytes\r\n")
-            if (range != null) append("Content-Range: bytes $start-$end/$total\r\n")
-            append("Content-Length: $len\r\n")
-            append("Connection: close\r\n\r\n")
-        }
-        out.write(header.toByteArray(Charsets.UTF_8))
-        if (method == "HEAD") { out.flush(); return }
-        RandomAccessFile(file, "r").use { raf ->
-            raf.seek(start)
-            val buf = ByteArray(32 * 1024)
-            var left = len
-            while (left > 0L) {
-                val n = raf.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-                if (n <= 0) break
-                out.write(buf, 0, n)
-                left -= n
-            }
-        }
-        out.flush()
-    }
-
     private fun buildCapabilitiesJson(): JSONObject = JSONObject()
         .put("youtube", youtube.isAvailable)
         .put("ffmpeg", false)
@@ -443,33 +437,6 @@ class LanKtvServer(
         return query["token"]?.takeIf { it.isNotBlank() }
     }
 
-    private fun readAsciiLine(input: BufferedInputStream): String? {
-        val sb = StringBuilder()
-        while (true) {
-            val c = input.read()
-            if (c < 0) return if (sb.isEmpty()) null else sb.toString()
-            if (c == '\n'.code) return sb.toString().trimEnd('\r')
-            sb.append(c.toChar())
-            if (sb.length > 8192) return sb.toString()
-        }
-    }
-
-    private fun readExact(input: BufferedInputStream, len: Int): ByteArray {
-        val out = ByteArray(len)
-        var off = 0
-        while (off < len) {
-            val r = input.read(out, off, len - off)
-            if (r <= 0) break
-            off += r
-        }
-        return if (off == len) out else out.copyOf(off)
-    }
-
-    private fun writeJson(out: OutputStream, status: Int, reason: String, json: String) {
-        val bytes = json.toByteArray(Charsets.UTF_8)
-        val header = "HTTP/1.1 $status $reason\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: ${bytes.size}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
-        out.write(header.toByteArray(Charsets.UTF_8))
-        out.write(bytes)
-        out.flush()
-    }
+    private fun writeJson(out: OutputStream, status: Int, reason: String, json: String) =
+        LanHttpResponder.writeJson(out, status, reason, json)
 }

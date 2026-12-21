@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useYouTubePlayer } from '../../hooks/useYouTubePlayer';
+import type { StandaloneTrack } from '../../lib/webKaraoke';
+import { classifyYouTubeError } from '../../lib/youtubeApi';
+import { CustomPlayerHud } from '../player/CustomPlayerHud';
+import { EmbedErrorOverlay } from '../player/EmbedErrorOverlay';
+
+export interface PlaybackProgressInfo {
+  trackId: string;
+  currentSec: number;
+  durationSec: number;
+  isPlaying: boolean;
+}
+
+interface StandaloneStageProps {
+  current: StandaloneTrack;
+  hasNext: boolean;
+  isPlaying: boolean;
+  tempo: number;
+  localPitch: number;
+  seekSeq?: number;
+  seekTargetSec?: number;
+  videoRef: MutableRefObject<HTMLVideoElement | null>;
+  topExtra?: ReactNode;
+  children?: ReactNode;
+  onEnded: () => void;
+  onSkip: () => void;
+  onTogglePlay: () => void;
+  onPlayingChange?: (playing: boolean) => void;
+  onPlaybackProgress?: (info: PlaybackProgressInfo) => void;
+  onAvailableRates?: (rates: number[]) => void;
+}
+
+export function StandaloneStage({
+  current,
+  hasNext,
+  isPlaying,
+  tempo,
+  localPitch,
+  seekSeq,
+  seekTargetSec,
+  videoRef,
+  topExtra,
+  children,
+  onEnded,
+  onSkip,
+  onTogglePlay,
+  onPlayingChange,
+  onPlaybackProgress,
+  onAvailableRates,
+}: StandaloneStageProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const ytContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastSeekSeqRef = useRef(seekSeq ?? 0);
+
+  const [retryKey, setRetryKey] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const [localPlaying, setLocalPlaying] = useState(false);
+  const [localBuffering, setLocalBuffering] = useState(false);
+  const [localNeedsTap, setLocalNeedsTap] = useState(false);
+  const [localCurrentSec, setLocalCurrentSec] = useState(0);
+  const [localDurationSec, setLocalDurationSec] = useState(0);
+  const [localError, setLocalError] = useState<ReturnType<typeof classifyYouTubeError> | null>(null);
+
+  const isYouTube = current.source === 'youtube' && Boolean(current.videoId);
+
+  const yt = useYouTubePlayer({
+    containerRef: ytContainerRef,
+    videoId: isYouTube ? `${current.videoId ?? ''}` : null,
+    active: isYouTube,
+    retryKey,
+    initialTempo: tempo,
+    initialVolume: volume,
+    initialMuted: muted,
+    onEnded,
+    onPlayingChange,
+    onAvailableRates,
+    onProgress: (cur, dur, playing) => {
+      onPlaybackProgress?.({
+        trackId: current.videoId ? `yt_${current.videoId}` : current.id,
+        currentSec: cur,
+        durationSec: dur,
+        isPlaying: playing,
+      });
+    },
+  });
+
+  // Reset local video state when track changes.
+  useEffect(() => {
+    setLocalError(null);
+    setLocalNeedsTap(false);
+    setLocalCurrentSec(0);
+    setLocalDurationSec(0);
+  }, [current.id]);
+
+  // Sync play/pause commands to active engine without fighting autoplay gesture gates.
+  useEffect(() => {
+    if (isYouTube) {
+      if (!yt.isReady || yt.needsUserTap) return;
+      if (isPlaying && !yt.isPlaying && !yt.isBuffering) yt.play();
+      else if (!isPlaying && yt.isPlaying) yt.pause();
+      return;
+    }
+    const el = videoRef.current;
+    if (!el || !current.objectUrl) return;
+    if (isPlaying) {
+      if (el.paused) el.play().catch(() => setLocalNeedsTap(true));
+    } else if (!el.paused) {
+      el.pause();
+    }
+  }, [isPlaying, isYouTube, yt.isReady, yt.isPlaying, yt.isBuffering, yt.needsUserTap, yt.play, yt.pause, current.id, current.objectUrl, videoRef]);
+
+  // Sync tempo & local pitch-via-rate.
+  useEffect(() => {
+    if (isYouTube) {
+      if (yt.isReady) yt.setRate(tempo);
+      return;
+    }
+    const el = videoRef.current;
+    if (el && current.objectUrl) {
+      const pitchRatio = Math.pow(2, localPitch / 12);
+      el.playbackRate = Math.max(0.5, Math.min(2, tempo * (localPitch === 0 ? 1 : pitchRatio)));
+      if ('preservesPitch' in el) {
+        (el as HTMLVideoElement & { preservesPitch: boolean }).preservesPitch = localPitch === 0;
+      }
+    }
+  }, [tempo, localPitch, isYouTube, yt.isReady, yt.setRate, current.id, current.objectUrl, videoRef]);
+
+  // Sync remote seek / restart requests (monotonic seekSeq ensures repeat seeks to 0 fire).
+  useEffect(() => {
+    if (seekSeq === undefined || seekSeq === lastSeekSeqRef.current) return;
+    lastSeekSeqRef.current = seekSeq;
+    const target = Math.max(0, seekTargetSec ?? 0);
+    if (isYouTube) yt.seekTo(target);
+    else if (videoRef.current) {
+      videoRef.current.currentTime = target;
+      setLocalCurrentSec(target);
+    }
+  }, [seekSeq, seekTargetSec, isYouTube, yt.seekTo, videoRef]);
+
+  // Track fullscreen state across browsers.
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const handleToggleFullscreen = useCallback(() => {
+    const el = stageRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => undefined);
+    } else if (el.requestFullscreen) {
+      el.requestFullscreen().catch(() => undefined);
+    } else {
+      el.webkitRequestFullscreen?.();
+    }
+  }, []);
+
+  const handleSeek = useCallback((sec: number) => {
+    if (isYouTube) yt.seekTo(sec);
+    else if (videoRef.current) {
+      videoRef.current.currentTime = sec;
+      setLocalCurrentSec(sec);
+    }
+  }, [isYouTube, yt.seekTo, videoRef]);
+
+  const handleVolumeChange = useCallback((vol: number) => {
+    setVolume(vol);
+    if (vol > 0 && muted) setMuted(false);
+    if (isYouTube) {
+      yt.setVolume(vol);
+      if (vol > 0) yt.setMuted(false);
+    } else if (videoRef.current) {
+      videoRef.current.volume = vol;
+      if (vol > 0) videoRef.current.muted = false;
+    }
+  }, [isYouTube, muted, yt.setVolume, yt.setMuted, videoRef]);
+
+  const handleToggleMute = useCallback(() => {
+    const next = !muted;
+    setMuted(next);
+    if (isYouTube) yt.setMuted(next);
+    else if (videoRef.current) videoRef.current.muted = next;
+  }, [isYouTube, muted, yt.setMuted, videoRef]);
+
+  const activeError = isYouTube ? yt.error : localError;
+
+  return (
+    <div ref={stageRef} className="himig-stage">
+      <div className="himig-stage-media">
+        {isYouTube ? (
+          <div key={`${current.id}_${retryKey}`} ref={ytContainerRef} style={{ width: '100%', height: '100%' }} />
+        ) : current.objectUrl ? (
+          <video
+            key={current.id}
+            ref={videoRef}
+            src={current.objectUrl}
+            playsInline
+            autoPlay
+            onPlay={() => { setLocalPlaying(true); setLocalNeedsTap(false); onPlayingChange?.(true); }}
+            onPause={() => { setLocalPlaying(false); onPlayingChange?.(false); }}
+            onWaiting={() => setLocalBuffering(true)}
+            onPlaying={() => setLocalBuffering(false)}
+            onLoadedMetadata={(e) => setLocalDurationSec(e.currentTarget.duration || 0)}
+            onTimeUpdate={(e) => {
+              const cur = e.currentTarget.currentTime || 0;
+              const dur = e.currentTarget.duration || 0;
+              setLocalCurrentSec(cur);
+              if (dur > 0) setLocalDurationSec(dur);
+              onPlaybackProgress?.({ trackId: current.id, currentSec: cur, durationSec: dur, isPlaying: !e.currentTarget.paused });
+            }}
+            onEnded={onEnded}
+            onError={() => setLocalError(classifyYouTubeError(5))}
+          />
+        ) : null}
+      </div>
+
+      {!activeError && (
+        <CustomPlayerHud
+          title={current.title}
+          singerName={current.singerName}
+          isPlaying={isYouTube ? yt.isPlaying : localPlaying}
+          isBuffering={isYouTube ? yt.isBuffering : localBuffering}
+          needsUserTap={isYouTube ? yt.needsUserTap : localNeedsTap}
+          currentSec={isYouTube ? yt.currentSec : localCurrentSec}
+          durationSec={isYouTube ? yt.durationSec : localDurationSec}
+          tempo={tempo}
+          pitch={isYouTube ? 0 : localPitch}
+          volume={volume}
+          muted={muted}
+          isFullscreen={isFullscreen}
+          topExtra={topExtra}
+          onTogglePlay={() => {
+            if (isYouTube && yt.needsUserTap) yt.play();
+            else if (!isYouTube && localNeedsTap) videoRef.current?.play().catch(() => undefined);
+            else onTogglePlay();
+          }}
+          onSeek={handleSeek}
+          onRestart={() => handleSeek(0)}
+          onSkip={onSkip}
+          onVolumeChange={handleVolumeChange}
+          onToggleMute={handleToggleMute}
+          onToggleFullscreen={handleToggleFullscreen}
+        />
+      )}
+
+      {activeError && (
+        <EmbedErrorOverlay
+          error={activeError}
+          videoId={current.videoId}
+          hasNext={hasNext}
+          onSkip={onSkip}
+          onRetry={isYouTube ? () => setRetryKey((k) => k + 1) : undefined}
+        />
+      )}
+
+      {children}
+    </div>
+  );
+}

@@ -1,13 +1,18 @@
+import { useState } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
-import { computeUserInsights, type UserProfileData } from '../lib/userProfile';
+import { computeUserInsights, type UserProfileData, type UserSongStat } from '../lib/userProfile';
 import { FavoritesCachedSection } from './FavoritesCachedSection';
 import { IconPlus } from './Icons';
+import { ConfirmDialog } from './shared/ConfirmDialog';
 
 interface UserInsightsPanelProps {
   profile: UserProfileData;
   onPreview: (track: YouTubeResult) => void;
   onReserve: (track: YouTubeResult) => void;
+  onReserveCached?: (stat: UserSongStat) => void;
   onToggleFavorite: (track: YouTubeResult) => void;
+  onTogglePin?: (track: { videoId: string; title: string; channel: string; thumbnailUrl?: string; durationSec?: number | null; source?: 'youtube' | 'local' }) => void;
+  onProfileUpdated?: (next: UserProfileData) => void;
   onQuickSearch: (term: string) => void;
   onClear: () => void;
 }
@@ -16,11 +21,15 @@ export function UserInsightsPanel({
   profile,
   onPreview,
   onReserve,
+  onReserveCached,
   onToggleFavorite,
+  onTogglePin,
+  onProfileUpdated,
   onQuickSearch,
   onClear,
 }: UserInsightsPanelProps) {
   const insights = computeUserInsights(profile);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   return (
     <div className="search-panel">
@@ -47,7 +56,10 @@ export function UserInsightsPanel({
         profile={profile}
         onPreview={onPreview}
         onReserve={onReserve}
+        onReserveCached={onReserveCached}
         onToggleFavorite={onToggleFavorite}
+        onTogglePin={onTogglePin}
+        onProfileUpdated={onProfileUpdated}
       />
 
       {insights.onRepeat.length > 0 && (
@@ -71,8 +83,8 @@ export function UserInsightsPanel({
                 <div className="song-row" key={song.videoId}>
                   <button type="button" className="song-hit" onClick={() => onPreview(asResult)}>
                     <div className="song-thumb" style={{ width: 82, height: 46 }}>
-                      <img src={song.thumbnailUrl} alt="" loading="lazy" />
-                      <span className="song-dur">{song.playCount}×</span>
+                      <img src={song.thumbnailUrl} alt="" loading="lazy" decoding="async" />
+                      <span className="song-dur">{song.validPlayCount}×</span>
                     </div>
                     <div className="track-meta">
                       <div className="track-title">{song.title}</div>
@@ -113,7 +125,7 @@ export function UserInsightsPanel({
       <div className="card" style={{ padding: '0.65rem 0.85rem' }}>
         <div className="feed-section-head">
           <h3>Recent</h3>
-          <button type="button" className="ghost" style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }} onClick={onClear}>
+          <button type="button" className="ghost" style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }} onClick={() => setConfirmClear(true)}>
             Clear my data
           </button>
         </div>
@@ -135,7 +147,7 @@ export function UserInsightsPanel({
                 <div className="song-row" key={`${p.videoId}-${p.playedAt}-${idx}`}>
                   <button type="button" className="song-hit" onClick={() => onPreview(asResult)}>
                     <div className="song-thumb" style={{ width: 68, height: 38 }}>
-                      <img src={p.thumbnailUrl} alt="" loading="lazy" />
+                      <img src={p.thumbnailUrl} alt="" loading="lazy" decoding="async" />
                     </div>
                     <div className="track-meta">
                       <div className="track-title" style={{ WebkitLineClamp: 1 }}>{p.title}</div>
@@ -157,6 +169,18 @@ export function UserInsightsPanel({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear your local data?"
+        message="This removes your personal history, top searches, On Repeat list, and favorites saved on this device."
+        confirmLabel="Clear data"
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          setConfirmClear(false);
+          onClear();
+        }}
+      />
     </div>
   );
 }

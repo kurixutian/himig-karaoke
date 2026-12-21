@@ -1,0 +1,135 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  PROFILE_STORAGE_KEY_V1,
+  PROFILE_STORAGE_KEY_V2,
+  computeUserInsights,
+  getCachedTracks,
+  loadUserProfile,
+  recordUserSongReserve,
+  recordUserValidPlay,
+  saveRecommendationCache,
+  toggleUserPinnedCache,
+} from '../userProfile';
+
+function installMemoryLocalStorage() {
+  const map = new Map<string, string>();
+  const mock = {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => { map.set(k, v); },
+    removeItem: (k: string) => { map.delete(k); },
+    clear: () => { map.clear(); },
+  };
+  vi.stubGlobal('localStorage', mock);
+  return mock;
+}
+
+const sampleTrack = {
+  videoId: 'abcdefghijk',
+  title: 'Dahil Ikaw Karaoke',
+  channel: 'Atomic Karaoke',
+  thumbnailUrl: 'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg',
+  durationSec: 240,
+};
+
+describe('userProfile v2 migration & 3x-play cache', () => {
+  beforeEach(() => {
+    installMemoryLocalStorage();
+  });
+
+  it('migrates v1 profile to v2 preserving favorites, songs, searches, and cleans legacy onboarding key', () => {
+    localStorage.setItem('himig_ktv_onboarded_v1', '1');
+    localStorage.setItem(
+      PROFILE_STORAGE_KEY_V1,
+      JSON.stringify({
+        version: 1,
+        songs: {
+          old_1: {
+            videoId: 'old_1',
+            title: 'Legacy Song',
+            channel: 'Old Channel',
+            thumbnailUrl: 'https://example.com/thumb.jpg',
+            durationSec: 200,
+            playCount: 4,
+            lastPlayedAt: 12345,
+          },
+        },
+        favorites: {
+          old_1: {
+            id: 'yt_old_1',
+            videoId: 'old_1',
+            source: 'youtube',
+            title: 'Legacy Song',
+            channel: 'Old Channel',
+            durationSec: 200,
+            thumbnailUrl: 'https://example.com/thumb.jpg',
+          },
+        },
+        searches: [{ query: 'OPM', count: 2, lastSearchedAt: 12345 }],
+        recentPlays: [],
+        recCache: {
+          seedQuery: 'OPM karaoke',
+          fetchedAt: 12345,
+          items: [
+            {
+              id: 'yt_rec_leak',
+              videoId: 'rec_leak',
+              source: 'youtube',
+              title: 'Feed Rec Item',
+              channel: 'Feed',
+              durationSec: 180,
+              thumbnailUrl: 'https://example.com/rec.jpg',
+            },
+          ],
+        },
+      }),
+    );
+
+    const migrated = loadUserProfile();
+    expect(migrated.version).toBe(2);
+    expect(localStorage.getItem('himig_ktv_onboarded_v1')).toBeNull();
+    expect(localStorage.getItem(PROFILE_STORAGE_KEY_V2)).not.toBeNull();
+    expect(migrated.songs.old_1.validPlayCount).toBe(4);
+    expect(migrated.songs.old_1.reserveCount).toBe(4);
+    expect(migrated.songs.old_1.cachedAt).toBe(12345);
+    expect(migrated.favorites.old_1.title).toBe('Legacy Song');
+    expect(migrated.searches[0].query).toBe('OPM');
+
+    // Feed recCache must NEVER appear inside Cached tracks
+    expect(getCachedTracks(migrated).map((s) => s.videoId)).toEqual(['old_1']);
+  });
+
+  it('does not count reserves toward insights or cache, and auto-caches on 3rd valid play', () => {
+    const afterReserve = recordUserSongReserve(sampleTrack);
+    expect(computeUserInsights(afterReserve).totalPlays).toBe(0);
+    expect(computeUserInsights(afterReserve).uniqueTracks).toBe(0);
+    expect(getCachedTracks(afterReserve)).toHaveLength(0);
+
+    // Recommendation cache still never leaks into Cached
+    saveRecommendationCache('opm karaoke', [
+      { id: 'yt_zzz', videoId: 'zzz12345678', source: 'youtube', title: 'Rec', channel: 'Ch', durationSec: 180, thumbnailUrl: '' },
+    ]);
+
+    const p1 = recordUserValidPlay(sampleTrack);
+    expect(p1.newlyCached).toBe(false);
+    expect(getCachedTracks(p1.profile)).toHaveLength(0);
+
+    const p2 = recordUserValidPlay(sampleTrack);
+    expect(p2.newlyCached).toBe(false);
+    expect(getCachedTracks(p2.profile)).toHaveLength(0);
+
+    const p3 = recordUserValidPlay(sampleTrack);
+    expect(p3.newlyCached).toBe(true);
+    expect(getCachedTracks(p3.profile).map((s) => s.videoId)).toEqual(['abcdefghijk']);
+    expect(computeUserInsights(p3.profile).totalPlays).toBe(3);
+  });
+
+  it('supports manual pin/unpin before reaching 3 valid plays', () => {
+    const pinned = toggleUserPinnedCache(sampleTrack);
+    expect(getCachedTracks(pinned).map((s) => s.videoId)).toEqual(['abcdefghijk']);
+    expect(pinned.songs.abcdefghijk.pinnedCache).toBe(true);
+
+    const unpinned = toggleUserPinnedCache(sampleTrack);
+    expect(getCachedTracks(unpinned)).toHaveLength(0);
+    expect(unpinned.songs.abcdefghijk.pinnedCache).toBe(false);
+  });
+});

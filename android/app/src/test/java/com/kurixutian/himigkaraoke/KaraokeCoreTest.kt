@@ -126,4 +126,52 @@ class KaraokeCoreTest {
         assertFalse(UpdateChecker.isNewer("0.1.0", "0.1.0"))
         assertFalse(UpdateChecker.isNewer("0.0.9", "0.1.0"))
     }
+
+    @Test
+    fun interleaveFairRotationPreservesPerSingerOrder() {
+        val input = listOf(
+            "A" to "a1",
+            "A" to "a2",
+            "A" to "a3",
+            "B" to "b1",
+            "C" to "c1",
+            "C" to "c2"
+        )
+        val out = RoomStateManager.interleaveFairRotation(input) { it.first }.map { it.second }
+        assertEquals(listOf("a1", "b1", "c1", "a2", "c2", "a3"), out)
+    }
+
+    @Test
+    fun reactionCooldownBlocksSpamPerClientWhileAllowingOthers() {
+        val emitted = mutableListOf<String>()
+        val room = RoomStateManager(
+            roomCode = "K7M2P",
+            hostUrlProvider = { "http://192.168.1.5:8555" },
+            qrUrlProvider = { "http://192.168.1.5:8555/remote?code=K7M2P&t=abc" },
+            capabilitiesProvider = { JSONObject() },
+            connectedClientsProvider = { 2 },
+            listener = object : RoomStateListener {
+                override fun onRoomStateChanged(roomJson: String) = Unit
+                override fun onPlaybackTick(tickJson: String) = Unit
+                override fun onNotice(noticeJson: String) = Unit
+                override fun onReaction(reactionJson: String) { emitted.add(reactionJson) }
+                override fun onPlaybackCommandFromState(playback: PlaybackState) = Unit
+            }
+        )
+
+        assertNotNull(room.emitReaction("clap", "Ana", "c1", nowMs = 1000L))
+        assertNull(room.emitReaction("fire", "Ana", "c1", nowMs = 1800L))
+        assertNotNull(room.emitReaction("heart", "Ben", "c2", nowMs = 1800L))
+        assertNotNull(room.emitReaction("encore", "Ana", "c1", nowMs = 2500L))
+        assertEquals(3, emitted.size)
+    }
+
+    @Test
+    fun unsatisfiableByteRangesReturnNullFor416Response() {
+        assertNull(LanProtocol.parseByteRange("bytes=100-200", 50L))
+        assertNull(LanProtocol.parseByteRange("bytes=50-50", 50L))
+        assertNull(LanProtocol.parseByteRange("bytes=10-5", 50L))
+        assertNull(LanProtocol.parseByteRange("bytes=-0", 50L))
+        assertNull(LanProtocol.parseByteRange("items=0-5", 50L))
+    }
 }
