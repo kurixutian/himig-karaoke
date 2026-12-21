@@ -50,6 +50,7 @@ import {
 import { QrScannerSheet } from './QrScannerSheet';
 import { QueueList } from './QueueList';
 import { SongPreviewSheet } from './SongPreviewSheet';
+import { SongSidebar } from './SongSidebar';
 import { StandaloneSearch } from './StandaloneSearch';
 import { UserInsightsPanel } from './UserInsightsPanel';
 
@@ -85,6 +86,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const [showOnboarding, setShowOnboarding] = useState(() => !queryCode);
   const onboardInitialStep: 0 | 2 = hasCompletedOnboarding() ? 2 : 0;
   const [showScanner, setShowScanner] = useState(false);
+  const [showSidebar, setShowSidebar] = useState(false);
   const [showTune, setShowTune] = useState(false);
   const [localPitch, setLocalPitch] = useState(0);
   const [reactionCooldown, setReactionCooldown] = useState(false);
@@ -553,6 +555,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               </div>
             </div>
             <div className="tv-dpad-bar">
+              <button type="button" onClick={() => setShowSidebar(true)}>
+                <IconMusic size={15} /> Songs
+              </button>
               <button type="button" onClick={() => handleCmd('restart')}>Restart</button>
               <button type="button" className="primary" onClick={() => handleCmd('skip')}>
                 Next Song
@@ -581,8 +586,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               </div>
               <p className="tv-wifi-hint">{peerStatus}</p>
               <div className="track-actions">
-                <button type="button" className="primary" onClick={() => onNavigate('/remote')}>
-                  Add Songs
+                <button type="button" className="primary" onClick={() => setShowSidebar(true)}>
+                  <IconMusic size={16} /> Songs
+                </button>
+                <button type="button" onClick={() => onNavigate('/remote')}>
+                  Controls
                 </button>
                 <button type="button" onClick={() => setShowScanner(true)}>
                   <IconQr size={16} /> Scan QR
@@ -641,9 +649,25 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           onClose={() => setShowScanner(false)}
           onScanned={joinRoomByCode}
         />
+        <SongSidebar
+          open={showSidebar}
+          onClose={() => setShowSidebar(false)}
+          canPickLocalFiles
+          profile={profile}
+          onProfileUpdated={setProfile}
+          onToggleFavorite={handleToggleFavorite}
+          onPreview={setInsightPreview}
+          onAddYouTube={handleAddYouTube}
+          onAddLocalFiles={handleAddLocalFiles}
+          queueItems={state.queue.map(toQueueItem)}
+          onRemoveQueueItem={handleRemove}
+          onMoveQueueItem={handleMove}
+        />
         <SongPreviewSheet
           track={insightPreview}
           canPlayNext
+          isFavorite={insightPreview ? isUserFavorite(profile, insightPreview.videoId) : false}
+          onToggleFavorite={handleToggleFavorite}
           onClose={() => setInsightPreview(null)}
           onReserve={(r, playNext) =>
             handleAddYouTube(r.videoId, r.title, r.channel, playNext, r.thumbnailUrl, r.durationSec)
@@ -669,6 +693,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           </div>
         </div>
         <div className="remote-header-actions">
+          <button type="button" onClick={() => setShowSidebar(true)} aria-label="Open song sidebar">
+            <IconMusic size={14} /> Songs
+          </button>
           <button type="button" onClick={() => setShowScanner(true)} aria-label="Scan QR code">
             <IconQr size={14} /> Scan
           </button>
@@ -968,6 +995,20 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         open={showScanner}
         onClose={() => setShowScanner(false)}
         onScanned={joinRoomByCode}
+      />
+      <SongSidebar
+        open={showSidebar}
+        onClose={() => setShowSidebar(false)}
+        canPickLocalFiles={role === 'host'}
+        profile={profile}
+        onProfileUpdated={setProfile}
+        onToggleFavorite={handleToggleFavorite}
+        onPreview={setInsightPreview}
+        onAddYouTube={handleAddYouTube}
+        onAddLocalFiles={handleAddLocalFiles}
+        queueItems={state.queue.map(toQueueItem)}
+        onRemoveQueueItem={handleRemove}
+        onMoveQueueItem={handleMove}
       />
       <SongPreviewSheet
         track={insightPreview}
