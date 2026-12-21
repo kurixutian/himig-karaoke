@@ -30,6 +30,14 @@ import {
   IconSkip,
   IconTv,
 } from './Icons';
+import {
+  MATERIAL_THEMES,
+  OnboardingSheet,
+  applyTheme,
+  hasCompletedOnboarding,
+  loadTheme,
+  type MaterialTheme,
+} from './OnboardingSheet';
 import { QueueList } from './QueueList';
 import { ScoreCardOverlay } from './ScoreCardOverlay';
 import { StandaloneSearch } from './StandaloneSearch';
@@ -53,6 +61,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const [tab, setTab] = useState<'search' | 'queue' | 'history' | 'host'>('search');
   const [singerName, setSingerName] = useState(() => loadSingerName() || 'Guest');
   const [peerStatus, setPeerStatus] = useState('Starting room...');
+  const [peerConnected, setPeerConnected] = useState(role === 'host');
+  const [actionToast, setActionToast] = useState<string | null>(null);
+  const [embedBlocked, setEmbedBlocked] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(() => !hasCompletedOnboarding());
+  const [theme, setTheme] = useState<MaterialTheme>(() => loadTheme());
   const [qrSvg, setQrSvg] = useState('');
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [scoreCard, setScoreCard] = useState<ScoreCard | null>(null);
@@ -69,6 +82,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const hostPeerRef = useRef<BrowserHostPeer | null>(null);
   const remotePeerRef = useRef<BrowserRemotePeer | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const flashToast = useCallback((msg: string) => {
+    setActionToast(msg);
+    window.setTimeout(() => setActionToast((cur) => (cur === msg ? null : cur)), 3200);
+  }, []);
 
   const showReaction = useCallback((r: ReactionEvent) => {
     setReactions((prev) => [...prev.slice(-3), r]);
@@ -216,7 +234,10 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           return next;
         });
       },
-      setPeerStatus,
+      (status) => {
+        setPeerStatus(status);
+        setPeerConnected(true);
+      },
     );
     hostPeerRef.current = peer;
     peer.start();
@@ -236,7 +257,10 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         else if (msg.type === 'reaction') showReaction(msg.reaction);
         else if (msg.type === 'score') setScoreCard(msg.score);
       },
-      (_, status) => setPeerStatus(status),
+      (ok, status) => {
+        setPeerConnected(ok);
+        setPeerStatus(status);
+      },
     );
     remotePeerRef.current = peer;
     peer.connect();
@@ -262,6 +286,24 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     else el.pause();
   }, [state.isPlaying, state.current?.id, state.current?.objectUrl]);
 
+  // Detect YouTube iframe owner-block errors (100/101/150) via postMessage API.
+  useEffect(() => {
+    setEmbedBlocked(false);
+    const onMsg = (e: MessageEvent) => {
+      if (typeof e.origin !== 'string' || !e.origin.includes('youtube.com')) return;
+      try {
+        const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (data?.event === 'onError' && [100, 101, 150].includes(Number(data.info))) {
+          setEmbedBlocked(true);
+        }
+      } catch {
+        // ignore unrelated postMessage frames
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [state.current?.id]);
+
   const handleAddYouTube = (
     videoId: string,
     title: string,
@@ -271,7 +313,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   ) => {
     const thumb = thumbnailUrl ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
     if (role === 'remote') {
-      remotePeerRef.current?.send({
+      const sent = remotePeerRef.current?.send({
         type: 'add_yt',
         videoId,
         title,
@@ -280,6 +322,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         thumbnailUrl: thumb,
         playNext,
       });
+      if (!sent) {
+        flashToast('Not connected to TV room yet. Wait for green dot or switch to Host.');
+      } else {
+        flashToast(`Sent "${title}" to queue.`);
+      }
       return;
     }
     addTrackHost(
@@ -403,6 +450,15 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               <button type="button" onClick={() => handleCmd('skip')}>Skip</button>
               <button type="button" onClick={() => onNavigate('/remote')}>Controls</button>
             </div>
+            {embedBlocked && (
+              <div className="tv-standby-bar">
+                <h2>Video Unavailable</h2>
+                <p>The owner blocked embedding this video. Try another karaoke version.</p>
+                <button type="button" className="primary" onClick={() => handleCmd('skip')}>
+                  Skip to Next
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="tv-splash">
@@ -452,7 +508,28 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
             ))}
           </div>
         )}
-        <ScoreCardOverlay scoreCard={scoreCard} onDone={() => setScoreCard(null)} />
+        {actionToast && (
+        <div className="toast-banner info" role="status" aria-live="polite">
+          <div>{actionToast}</div>
+        </div>
+      )}
+      {showOnboarding && (
+        <OnboardingSheet
+          initialName={singerName}
+          theme={theme}
+          onThemeChange={(t) => {
+            setTheme(t);
+            applyTheme(t);
+          }}
+          onFinish={(name, openTv) => {
+            setSingerName(name);
+            saveSingerName(name);
+            setShowOnboarding(false);
+            if (openTv) onNavigate('/tv');
+          }}
+        />
+      )}
+      <ScoreCardOverlay scoreCard={scoreCard} onDone={() => setScoreCard(null)} />
       </div>
     );
   }
@@ -465,8 +542,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           <div className="remote-brand-text">
             <strong>Himig Karaoke</strong>
             <span>
-              <span className="status-dot online" />
-              {state.roomCode} · {role === 'remote' ? 'Remote' : `${state.connectedPeers} linked`}
+              <span className={`status-dot ${peerConnected ? 'online' : ''}`} />
+              {state.roomCode} · {role === 'remote' ? (peerConnected ? 'Remote' : 'Connecting') : `${state.connectedPeers} linked`}
             </span>
           </div>
         </div>
@@ -485,6 +562,14 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           <div style={{ width: '100%', aspectRatio: '16 / 9', background: '#000' }}>
             {renderStage()}
           </div>
+          {embedBlocked && (
+            <div className="embed-warn" style={{ margin: '0.5rem' }}>
+              <span>Owner blocked embedding this video. Try another karaoke version.</span>
+              <button type="button" className="primary" onClick={() => handleCmd('skip')}>
+                Skip
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -607,6 +692,28 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               Switch Back to Host Here
             </button>
           )}
+          <div className="admin-row">
+            <strong>Color Theme (Material You)</strong>
+          </div>
+          <div className="theme-swatches">
+            {MATERIAL_THEMES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`swatch-btn ${theme === t.id ? 'active' : ''}`}
+                onClick={() => {
+                  setTheme(t.id);
+                  applyTheme(t.id);
+                }}
+              >
+                <span className="swatch-dot" style={{ background: t.dot }} />
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setShowOnboarding(true)}>
+            View First-Time Guide
+          </button>
           <div className="hint-box">
             Want full LAN USB/MicroSD playback &amp; live FFmpeg pitch shifting on TV98 or PC?
             <div style={{ marginTop: '0.5rem' }}>
@@ -680,6 +787,27 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
             </div>
           ))}
         </div>
+      )}
+      {actionToast && (
+        <div className="toast-banner info" role="status" aria-live="polite">
+          <div>{actionToast}</div>
+        </div>
+      )}
+      {showOnboarding && (
+        <OnboardingSheet
+          initialName={singerName}
+          theme={theme}
+          onThemeChange={(t) => {
+            setTheme(t);
+            applyTheme(t);
+          }}
+          onFinish={(name, openTv) => {
+            setSingerName(name);
+            saveSingerName(name);
+            setShowOnboarding(false);
+            if (openTv) onNavigate('/tv');
+          }}
+        />
       )}
       <ScoreCardOverlay scoreCard={scoreCard} onDone={() => setScoreCard(null)} />
     </div>

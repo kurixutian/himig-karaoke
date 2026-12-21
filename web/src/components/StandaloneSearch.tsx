@@ -68,7 +68,13 @@ export function StandaloneSearch({
       setResults(res.results);
       setFallbackUrl(res.fallbackUrl);
       if (res.results.length === 0) {
-        setStatus('Search API busy. Open YouTube, copy a link, and paste it above.');
+        setStatus(
+          karaokeChip
+            ? 'No karaoke-only matches found. Toggle "Karaoke" off or paste a YouTube karaoke link above.'
+            : 'Search API busy. Open YouTube, copy a link, and paste it above.',
+        );
+      } else if (karaokeChip && res.filteredOutCount > 0) {
+        setStatus(`Showing ${res.results.length} karaoke tracks (hid ${res.filteredOutCount} non-karaoke videos).`);
       }
     } finally {
       setLoading(false);

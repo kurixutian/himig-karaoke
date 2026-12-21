@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { IconMic, IconPhone, IconTv } from './Icons';
+
+export type MaterialTheme = 'sage' | 'sky' | 'lavender' | 'sand';
+
+export const MATERIAL_THEMES: ReadonlyArray<{ id: MaterialTheme; label: string; dot: string }> = [
+  { id: 'sage', label: 'Sage', dot: '#9cd6b5' },
+  { id: 'sky', label: 'Sky', dot: '#94ccf5' },
+  { id: 'lavender', label: 'Lavender', dot: '#cbc0ff' },
+  { id: 'sand', label: 'Sand', dot: '#f2be9b' },
+];
+
+const ONBOARD_KEY = 'himig_ktv_onboarded_v1';
+const THEME_KEY = 'himig_ktv_theme_v1';
+
+export function hasCompletedOnboarding(): boolean {
+  try {
+    return localStorage.getItem(ONBOARD_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markOnboardingComplete(): void {
+  try {
+    localStorage.setItem(ONBOARD_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
+export function loadTheme(): MaterialTheme {
+  try {
+    const val = localStorage.getItem(THEME_KEY);
+    if (val === 'sage' || val === 'sky' || val === 'lavender' || val === 'sand') return val;
+  } catch {
+    // ignore
+  }
+  return 'sage';
+}
+
+export function applyTheme(theme: MaterialTheme): void {
+  document.documentElement.setAttribute('data-theme', theme);
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // ignore
+  }
+}
+
+interface OnboardingSheetProps {
+  initialName: string;
+  theme: MaterialTheme;
+  onThemeChange: (t: MaterialTheme) => void;
+  onFinish: (singerName: string, openTv: boolean) => void;
+}
+
+export function OnboardingSheet({
+  initialName,
+  theme,
+  onThemeChange,
+  onFinish,
+}: OnboardingSheetProps) {
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState(initialName === 'Guest' ? '' : initialName);
+
+  const finish = (openTv: boolean) => {
+    markOnboardingComplete();
+    onFinish(name.trim() || 'Guest', openTv);
+  };
+
+  return (
+    <div className="preview-backdrop" style={{ alignItems: 'center', zIndex: 100 }} role="dialog" aria-modal="true" aria-label="Welcome to Himig Karaoke">
+      <div className="preview-sheet" style={{ maxWidth: 420, padding: '1.35rem', textAlign: 'center', gap: '1rem' }}>
+        {step === 0 && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <span className="brand-mark" style={{ width: 52, height: 52, borderRadius: 18 }}>
+                <IconMic size={26} />
+              </span>
+            </div>
+            <div>
+              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.45rem', letterSpacing: '-0.02em' }}>Welcome to Himig Karaoke</h2>
+              <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.45 }}>
+                Sing right in the browser with no install. Pick your color vibe below.
+              </p>
+            </div>
+            <div className="theme-swatches" style={{ justifyContent: 'center' }}>
+              {MATERIAL_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`swatch-btn ${theme === t.id ? 'active' : ''}`}
+                  onClick={() => onThemeChange(t.id)}
+                >
+                  <span className="swatch-dot" style={{ background: t.dot }} />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <div>
+              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>What should we call you?</h2>
+              <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.88rem' }}>
+                Your name shows on reserved songs and score cards.
+              </p>
+            </div>
+            <input
+              type="text"
+              placeholder="Enter singer name"
+              maxLength={32}
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div>
+              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>Ready to sing</h2>
+              <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.86rem', lineHeight: 1.45 }}>
+                Tap any thumbnail to preview before reserving, or tap <strong>+</strong> to reserve immediately. Karaoke-only filtering is on by default so you skip official music videos.
+              </p>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+              <button type="button" className="tonal" style={{ padding: '0.85rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish(true)}>
+                <IconTv size={20} />
+                <span>TV / iPad Display</span>
+              </button>
+              <button type="button" className="primary" style={{ padding: '0.85rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish(false)}>
+                <IconPhone size={20} />
+                <span>Phone / Start Now</span>
+              </button>
+            </div>
+          </>
+        )}
+
+        <div className="onboard-dots">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={`onboard-dot ${step === i ? 'active' : ''}`} />
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+          <button type="button" className="ghost" onClick={() => finish(false)}>
+            Skip
+          </button>
+          {step < 2 ? (
+            <button type="button" className="primary" onClick={() => setStep(step + 1)}>
+              Next
+            </button>
+          ) : (
+            <button type="button" className="ghost" onClick={() => setStep(1)}>
+              Back
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

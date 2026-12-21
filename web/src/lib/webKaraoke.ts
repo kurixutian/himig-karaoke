@@ -138,6 +138,14 @@ export class BrowserHostPeer {
       this.peer = peer;
 
       peer.on('open', () => this.onStatus('P2P Ready — scan QR from any phone'));
+      peer.on('disconnected', () => {
+        this.onStatus('Reconnecting P2P...');
+        try {
+          peer.reconnect();
+        } catch {
+          // ignore
+        }
+      });
       peer.on('connection', (conn) => {
         conn.on('open', () => {
           this.conns.set(conn.peer, conn);
