@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
-import { isUserFavorite, recordUserSearch, type UserProfileData } from '../lib/userProfile';
+import { isUserFavorite, recordUserSearch, removeUserSearch, type UserProfileData } from '../lib/userProfile';
 import {
   VOCAL_KEY_CHIPS,
   applyVocalKeyModifier,
@@ -129,54 +129,72 @@ export function StandaloneSearch({
     }
   };
 
+  const matchingSearches = searchFocused
+    ? profile.searches
+        .filter((s) => !query.trim() || s.query.toLowerCase().includes(query.trim().toLowerCase()))
+        .slice(0, 6)
+    : [];
+
   return (
     <div className="search-panel">
-      <form className="search-bar-wrap" onSubmit={handleSubmit}>
-        <IconSearch size={18} />
-        <input
-          type="search"
-          placeholder="Search song, artist, or URL"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
-        />
-        {(query.length > 0 || searchedQuery !== null) && (
-          <button
-            type="button"
-            className="icon-btn ghost"
-            aria-label="Clear search"
-            onClick={handleClearSearch}
-          >
-            <IconClose size={16} />
+      <div className="search-autocomplete-wrap">
+        <form className="search-bar-wrap" onSubmit={handleSubmit}>
+          <IconSearch size={18} />
+          <input
+            type="search"
+            placeholder="Search song, artist, or URL"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+          />
+          {(query.length > 0 || searchedQuery !== null) && (
+            <button
+              type="button"
+              className="icon-btn ghost"
+              aria-label="Clear search"
+              onClick={handleClearSearch}
+            >
+              <IconClose size={16} />
+            </button>
+          )}
+          <button type="submit" className="primary" disabled={loading}>
+            {loading ? '...' : 'Search'}
           </button>
-        )}
-        <button type="submit" className="primary" disabled={loading}>
-          {loading ? '...' : 'Search'}
-        </button>
-      </form>
+        </form>
 
-      {searchFocused && profile.searches.length > 0 && (
-        <div className="chip-scroll-wrap">
-          <div className="chip-scroll" aria-label="Recent searches">
-            {profile.searches.slice(0, 6).map((s) => (
-              <button
-                key={s.query}
-                type="button"
-                className="chip"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setQuery(s.query);
-                  setSearchFocused(false);
-                  void executeSearch(s.query);
-                }}
-              >
-                {s.query}
-              </button>
+        {matchingSearches.length > 0 && (
+          <div className="search-dropdown" role="listbox" aria-label="Recent searches">
+            {matchingSearches.map((s) => (
+              <div className="search-dropdown-row" key={s.query}>
+                <button
+                  type="button"
+                  className="search-dropdown-hit"
+                  role="option"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setQuery(s.query);
+                    setSearchFocused(false);
+                    void executeSearch(s.query);
+                  }}
+                >
+                  <IconSearch size={15} />
+                  <span>{s.query}</span>
+                </button>
+                <button
+                  type="button"
+                  className="search-dropdown-del"
+                  aria-label={`Remove ${s.query} from search history`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onProfileUpdated(removeUserSearch(s.query))}
+                >
+                  <IconClose size={14} />
+                </button>
+              </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="chip-scroll-wrap">
         <div className="chip-scroll">

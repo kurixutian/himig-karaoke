@@ -4,7 +4,7 @@ import { formatDuration } from '../lib/format';
 import {
   REC_CACHE_TTL_MS,
   computeUserInsights,
-  getTopRecommendationSeed,
+  getRecommendationSeeds,
   isUserFavorite,
   saveRecommendationCache,
   type UserProfileData,
@@ -40,15 +40,13 @@ export function YouTubeFeed({
 
   useEffect(() => {
     if (activeMood === 'Favorites') return;
-    const baseSeed = activeMood === 'For You' ? getTopRecommendationSeed(profile) : activeMood;
-    const variant = REFRESH_VARIANTS[refreshTick % REFRESH_VARIANTS.length];
-    const seed = refreshTick === 0 ? `${baseSeed} karaoke` : `${baseSeed} ${variant}`;
+    const isForYou = activeMood === 'For You';
     const cached = profile.recCache;
     if (
       refreshTick === 0 &&
-      activeMood === 'For You' &&
+      isForYou &&
       cached &&
-      cached.seedQuery === seed &&
+      cached.seedQuery.startsWith('mix:') &&
       cached.items.length > 0 &&
       Date.now() - cached.fetchedAt < REC_CACHE_TTL_MS
     ) {
@@ -56,14 +54,35 @@ export function YouTubeFeed({
       return;
     }
 
+    const seeds = isForYou
+      ? getRecommendationSeeds(profile, 2)
+      : [`${activeMood} ${REFRESH_VARIANTS[refreshTick % REFRESH_VARIANTS.length]}`];
+
     let cancelled = false;
     setLoading(true);
-    searchYouTubeBrowser(seed, true)
-      .then((res) => {
+    Promise.all(seeds.map((s) => searchYouTubeBrowser(s, true)))
+      .then((responses) => {
         if (cancelled) return;
-        setItems(res.results);
-        if (res.results.length > 0) {
-          onProfileUpdated(saveRecommendationCache(seed, res.results));
+        const seen = new Set<string>();
+        const merged: YouTubeResult[] = [];
+        // Interleave results across seeds so no single query dominates the feed.
+        const lists = responses.map((r) => r.results.slice(0, isForYou ? 7 : 14));
+        const maxLen = Math.max(0, ...lists.map((l) => l.length));
+        for (let i = 0; i < maxLen; i++) {
+          for (const list of lists) {
+            const track = list[i];
+            if (!track || seen.has(track.videoId)) continue;
+            seen.add(track.videoId);
+            merged.push(track);
+          }
+        }
+        // Shuffle slightly on refresh for variety while keeping results fresh.
+        const finalItems = isForYou
+          ? [...merged].sort(() => Math.random() - 0.5).slice(0, 14)
+          : merged.slice(0, 14);
+        setItems(finalItems);
+        if (isForYou && finalItems.length > 0) {
+          onProfileUpdated(saveRecommendationCache(`mix:${seeds.join('|')}`, finalItems));
         }
       })
       .finally(() => {

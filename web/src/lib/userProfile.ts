@@ -182,6 +182,14 @@ export function recordUserSearch(rawQuery: string): UserProfileData {
   return profile;
 }
 
+export function removeUserSearch(rawQuery: string): UserProfileData {
+  const lower = rawQuery.trim().toLowerCase();
+  const profile = loadUserProfile();
+  profile.searches = profile.searches.filter((s) => s.query.toLowerCase() !== lower);
+  saveUserProfile(profile);
+  return profile;
+}
+
 export function recordUserSongReserve(track: TrackMutationInput): UserProfileData {
   const profile = loadUserProfile();
   const thumb = track.thumbnailUrl || (track.source === 'local' ? '' : `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`);
@@ -305,12 +313,65 @@ export function clearUserProfile(): UserProfileData {
   return blank;
 }
 
+const DISCOVERY_SEEDS = [
+  'OPM karaoke hits',
+  'Pinoy ballad karaoke',
+  '90s karaoke classics',
+  'acoustic karaoke',
+  'pop karaoke hits',
+  'duet karaoke songs',
+  'love songs karaoke',
+  'throwback karaoke',
+  'R&B karaoke',
+  'rock ballad karaoke',
+] as const;
+
+function pickRandom<T>(items: readonly T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+export function getRecommendationSeeds(profile: UserProfileData, count = 2): string[] {
+  const picked: string[] = [];
+  const used = new Set<string>();
+
+  const pushUnique = (seed: string) => {
+    const clean = seed.trim();
+    const key = clean.toLowerCase();
+    if (!clean || used.has(key)) return;
+    used.add(key);
+    picked.push(clean);
+  };
+
+  // Build a pool of taste hints (weighted away from a single literal query taking over the feed).
+  const tastePool: string[] = [];
+  for (const s of profile.searches.slice(0, 6)) {
+    const words = s.query.replace(/\b(karaoke|videoke|minus\s*one|instrumental)\b/gi, '').trim();
+    if (words) tastePool.push(`${words} karaoke`);
+  }
+  const playedSongs = Object.values(profile.songs)
+    .filter((s) => s.source === 'youtube' && s.validPlayCount > 0)
+    .sort((a, b) => b.validPlayCount - a.validPlayCount || b.lastPlayedAt - a.lastPlayedAt)
+    .slice(0, 6);
+  for (const song of playedSongs) {
+    const cleanTitle = song.title.replace(/\(.*?\)|\[.*?\]|karaoke|videoke|minus\s*one/gi, '').trim().split(/\s+/).slice(0, 3).join(' ');
+    if (cleanTitle) tastePool.push(`${cleanTitle} karaoke`);
+  }
+
+  // Mix: at most one random taste-inspired seed, then fill remaining slots with varied discovery seeds.
+  if (tastePool.length > 0 && count > 1) {
+    pushUnique(pickRandom(tastePool));
+  }
+
+  const shuffledDiscovery = [...DISCOVERY_SEEDS].sort(() => Math.random() - 0.5);
+  for (const seed of shuffledDiscovery) {
+    if (picked.length >= count) break;
+    pushUnique(seed);
+  }
+  return picked.slice(0, count);
+}
+
 export function getTopRecommendationSeed(profile: UserProfileData): string {
-  const topSearch = [...profile.searches].sort((a, b) => b.count * 2 + b.lastSearchedAt / 1e12 - (a.count * 2 + a.lastSearchedAt / 1e12))[0];
-  if (topSearch) return topSearch.query;
-  const topSong = Object.values(profile.songs).sort((a, b) => b.validPlayCount - a.validPlayCount)[0];
-  if (topSong) return topSong.title.replace(/\(.*?\)|\[.*?\]|karaoke|videoke|minus\s*one/gi, '').trim().split(' ').slice(0, 3).join(' ');
-  return 'OPM hits';
+  return getRecommendationSeeds(profile, 1)[0] ?? 'OPM karaoke hits';
 }
 
 export function computeUserInsights(profile: UserProfileData): UserInsights {
