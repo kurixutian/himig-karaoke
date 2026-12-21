@@ -15,6 +15,7 @@ import { YouTubeFeed } from './YouTubeFeed';
 
 interface StandaloneSearchProps {
   canPickLocalFiles: boolean;
+  roomNowPlayingTitle?: string | null;
   profile: UserProfileData;
   onProfileUpdated: (next: UserProfileData) => void;
   onToggleFavorite: (track: YouTubeResult) => void;
@@ -31,6 +32,7 @@ interface StandaloneSearchProps {
 
 export function StandaloneSearch({
   canPickLocalFiles,
+  roomNowPlayingTitle,
   profile,
   onProfileUpdated,
   onToggleFavorite,
@@ -239,6 +241,7 @@ export function StandaloneSearch({
         <YouTubeFeed
           profile={profile}
           addedIds={addedIds}
+          roomNowPlayingTitle={roomNowPlayingTitle}
           onPreview={setPreview}
           onReserve={reserve}
           onToggleFavorite={onToggleFavorite}

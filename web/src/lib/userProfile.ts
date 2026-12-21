@@ -330,7 +330,23 @@ function pickRandom<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-export function getRecommendationSeeds(profile: UserProfileData, count = 2): string[] {
+function cleanSongSeed(title: string): string {
+  return title
+    .replace(/\(.*?\)|\[.*?\]/g, '')
+    .replace(/\b(karaoke|videoke|minus\s*one|instrumental|lyrics|hd|4k|official)\b/gi, '')
+    .replace(/[-–—|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, 3)
+    .join(' ');
+}
+
+export function getRecommendationSeeds(
+  profile: UserProfileData,
+  count = 2,
+  roomNowPlayingTitle?: string | null,
+): string[] {
   const picked: string[] = [];
   const used = new Set<string>();
 
@@ -342,7 +358,13 @@ export function getRecommendationSeeds(profile: UserProfileData, count = 2): str
     picked.push(clean);
   };
 
-  // Build a pool of taste hints (weighted away from a single literal query taking over the feed).
+  // 1) Transient room "now playing" vibe (never persisted to localStorage).
+  const roomClean = roomNowPlayingTitle ? cleanSongSeed(roomNowPlayingTitle) : '';
+  if (roomClean && count >= 2) {
+    pushUnique(`${roomClean} karaoke`);
+  }
+
+  // 2) Pool of personal taste hints (weighted away from a single literal query taking over).
   const tastePool: string[] = [];
   for (const s of profile.searches.slice(0, 6)) {
     const words = s.query.replace(/\b(karaoke|videoke|minus\s*one|instrumental)\b/gi, '').trim();
@@ -353,15 +375,16 @@ export function getRecommendationSeeds(profile: UserProfileData, count = 2): str
     .sort((a, b) => b.validPlayCount - a.validPlayCount || b.lastPlayedAt - a.lastPlayedAt)
     .slice(0, 6);
   for (const song of playedSongs) {
-    const cleanTitle = song.title.replace(/\(.*?\)|\[.*?\]|karaoke|videoke|minus\s*one/gi, '').trim().split(/\s+/).slice(0, 3).join(' ');
+    const cleanTitle = cleanSongSeed(song.title);
     if (cleanTitle) tastePool.push(`${cleanTitle} karaoke`);
   }
 
-  // Mix: at most one random taste-inspired seed, then fill remaining slots with varied discovery seeds.
-  if (tastePool.length > 0 && count > 1) {
+  // Add at most one random personal taste seed (leaving room for at least one discovery seed).
+  if (tastePool.length > 0 && picked.length < count - 1) {
     pushUnique(pickRandom(tastePool));
   }
 
+  // 3) Fill remaining slots with shuffled discovery seeds for fresh variety.
   const shuffledDiscovery = [...DISCOVERY_SEEDS].sort(() => Math.random() - 0.5);
   for (const seed of shuffledDiscovery) {
     if (picked.length >= count) break;

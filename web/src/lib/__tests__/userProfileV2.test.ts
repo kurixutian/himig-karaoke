@@ -4,6 +4,7 @@ import {
   PROFILE_STORAGE_KEY_V2,
   computeUserInsights,
   getCachedTracks,
+  getRecommendationSeeds,
   loadUserProfile,
   recordUserSongReserve,
   recordUserValidPlay,
@@ -131,5 +132,15 @@ describe('userProfile v2 migration & 3x-play cache', () => {
     const unpinned = toggleUserPinnedCache(sampleTrack);
     expect(getCachedTracks(unpinned)).toHaveLength(0);
     expect(unpinned.songs.abcdefghijk.pinnedCache).toBe(false);
+  });
+
+  it('blends transient room now-playing vibe without persisting it to personal history', () => {
+    const profile = loadUserProfile();
+    const seeds = getRecommendationSeeds(profile, 3, 'Air Supply Making Love (Karaoke HD)');
+    expect(seeds).toHaveLength(3);
+    expect(seeds[0].toLowerCase()).toContain('air supply making');
+    expect(new Set(seeds.map((s) => s.toLowerCase())).size).toBe(3);
+    expect(Object.keys(loadUserProfile().songs)).toHaveLength(0);
+    expect(loadUserProfile().searches).toHaveLength(0);
   });
 });

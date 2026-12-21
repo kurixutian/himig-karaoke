@@ -15,6 +15,7 @@ import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './
 interface YouTubeFeedProps {
   profile: UserProfileData;
   addedIds: Record<string, boolean>;
+  roomNowPlayingTitle?: string | null;
   onPreview: (track: YouTubeResult) => void;
   onReserve: (track: YouTubeResult, playNext: boolean) => void;
   onToggleFavorite: (track: YouTubeResult) => void;
@@ -27,6 +28,7 @@ const REFRESH_VARIANTS = ['karaoke', 'videoke', 'acoustic karaoke', 'minus one',
 export function YouTubeFeed({
   profile,
   addedIds,
+  roomNowPlayingTitle,
   onPreview,
   onReserve,
   onToggleFavorite,
@@ -55,7 +57,7 @@ export function YouTubeFeed({
     }
 
     const seeds = isForYou
-      ? getRecommendationSeeds(profile, 2)
+      ? getRecommendationSeeds(profile, roomNowPlayingTitle ? 3 : 2, roomNowPlayingTitle)
       : [`${activeMood} ${REFRESH_VARIANTS[refreshTick % REFRESH_VARIANTS.length]}`];
 
     let cancelled = false;
@@ -66,7 +68,8 @@ export function YouTubeFeed({
         const seen = new Set<string>();
         const merged: YouTubeResult[] = [];
         // Interleave results across seeds so no single query dominates the feed.
-        const lists = responses.map((r) => r.results.slice(0, isForYou ? 7 : 14));
+        const perSeedCap = isForYou ? (seeds.length >= 3 ? 5 : 7) : 14;
+        const lists = responses.map((r) => r.results.slice(0, perSeedCap));
         const maxLen = Math.max(0, ...lists.map((l) => l.length));
         for (let i = 0; i < maxLen; i++) {
           for (const list of lists) {

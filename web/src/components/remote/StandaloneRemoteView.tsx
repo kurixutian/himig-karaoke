@@ -183,6 +183,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
           {p.tab === 'search' && (
             <StandaloneSearch
               canPickLocalFiles={p.role === 'host'}
+              roomNowPlayingTitle={p.state.current?.title ?? null}
               profile={p.profile}
               onProfileUpdated={p.onProfileUpdated}
               onToggleFavorite={p.onToggleFavorite}
