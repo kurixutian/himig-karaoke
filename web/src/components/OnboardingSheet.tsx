@@ -51,6 +51,8 @@ export function applyTheme(theme: MaterialTheme): void {
 
 interface OnboardingSheetProps {
   initialName: string;
+  initialStep?: 0 | 1 | 2;
+  requireChoice?: boolean;
   theme: MaterialTheme;
   onThemeChange: (t: MaterialTheme) => void;
   onFinish: (singerName: string, choice: RoomChoice) => void;
@@ -58,11 +60,13 @@ interface OnboardingSheetProps {
 
 export function OnboardingSheet({
   initialName,
+  initialStep = 0,
+  requireChoice = false,
   theme,
   onThemeChange,
   onFinish,
 }: OnboardingSheetProps) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [name, setName] = useState(initialName === 'Guest' ? '' : initialName);
 
   const finish = (choice: RoomChoice) => {
@@ -152,16 +156,20 @@ export function OnboardingSheet({
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-          <button type="button" className="ghost" onClick={() => finish('host')}>
-            Skip
-          </button>
+          {!requireChoice ? (
+            <button type="button" className="ghost" onClick={() => finish('host')}>
+              Skip
+            </button>
+          ) : (
+            <span />
+          )}
           {step < 2 ? (
-            <button type="button" className="primary" onClick={() => setStep(step + 1)}>
+            <button type="button" className="primary" onClick={() => setStep(step === 0 ? 1 : 2)}>
               Next
             </button>
           ) : (
             <button type="button" className="ghost" onClick={() => setStep(1)}>
-              Back
+              Name &amp; Theme
             </button>
           )}
         </div>

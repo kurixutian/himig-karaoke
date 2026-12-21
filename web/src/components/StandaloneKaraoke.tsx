@@ -72,17 +72,18 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     return raw ? raw.trim().toUpperCase() : null;
   }, []);
 
-  const [role, setRole] = useState<'host' | 'remote'>(() =>
-    queryCode ? 'remote' : 'host',
+  const [role, setRole] = useState<'none' | 'host' | 'remote'>(() =>
+    queryCode ? 'remote' : 'none',
   );
   const [joinCodeInput, setJoinCodeInput] = useState(queryCode ?? '');
   const [tab, setTab] = useState<'search' | 'queue' | 'history' | 'host'>('search');
   const [singerName, setSingerName] = useState(() => loadSingerName() || 'Guest');
-  const [peerStatus, setPeerStatus] = useState('Starting room...');
-  const [peerConnected, setPeerConnected] = useState(true);
+  const [peerStatus, setPeerStatus] = useState('Not in a room');
+  const [peerConnected, setPeerConnected] = useState(false);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [embedBlocked, setEmbedBlocked] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(() => !queryCode && !hasCompletedOnboarding());
+  const [showOnboarding, setShowOnboarding] = useState(() => !queryCode);
+  const onboardInitialStep: 0 | 2 = hasCompletedOnboarding() ? 2 : 0;
   const [showScanner, setShowScanner] = useState(false);
   const [showTune, setShowTune] = useState(false);
   const [localPitch, setLocalPitch] = useState(0);
@@ -359,6 +360,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     durationSec?: number | null,
   ) => {
     const thumb = thumbnailUrl ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    if (role === 'none') {
+      setShowOnboarding(true);
+      flashToast('Choose Host a room or Join a room first.');
+      return;
+    }
     // Per-user local listening history & On Repeat counter (saved in this device's browser).
     setProfile(recordUserSongPlay({ videoId, title, channel, thumbnailUrl: thumb, durationSec }));
     if (role === 'remote') {
@@ -463,8 +469,22 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     } else if (choice === 'scan') {
       setShowScanner(true);
     } else {
+      setRole('none');
+      setShowOnboarding(false);
       setTab('host');
     }
+  };
+
+  const handleLeaveRoom = () => {
+    hostPeerRef.current?.stop();
+    hostPeerRef.current = null;
+    remotePeerRef.current?.stop();
+    remotePeerRef.current = null;
+    setRole('none');
+    setPeerConnected(false);
+    setPeerStatus('Not in a room');
+    setState(createInitialStandaloneState(generateRoomCode()));
+    setShowOnboarding(true);
   };
 
   const handleTempo = (tempo: number) => {
@@ -604,6 +624,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         {showOnboarding && (
           <OnboardingSheet
             initialName={singerName}
+            initialStep={onboardInitialStep}
+            requireChoice={false}
             theme={theme}
             onThemeChange={(t) => {
               setTheme(t);
@@ -638,7 +660,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
             <strong>Himig Karaoke</strong>
             <span>
               <span className={`status-dot ${peerConnected ? 'online' : ''}`} />
-              {state.roomCode} · {role === 'remote' ? (peerConnected ? 'Remote' : 'Connecting') : `${state.connectedPeers} linked`}
+              {role === 'none'
+                ? 'Not in a room'
+                : `${state.roomCode} · ${role === 'remote' ? (peerConnected ? 'Remote' : 'Connecting') : `${state.connectedPeers} linked`}`}
             </span>
           </div>
         </div>
@@ -769,6 +793,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           <button type="button" className="tonal" onClick={() => setShowScanner(true)}>
             <IconQr size={16} /> Scan QR Code
           </button>
+          {role === 'none' && (
+            <button type="button" className="primary" onClick={() => setShowOnboarding(true)}>
+              Host or Join a Room
+            </button>
+          )}
           {role === 'remote' && (
             <button
               type="button"
@@ -779,6 +808,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               }}
             >
               <IconUsers size={15} /> Switch to Host
+            </button>
+          )}
+          {role !== 'none' && (
+            <button type="button" className="danger" onClick={handleLeaveRoom}>
+              Leave Room
             </button>
           )}
           <div className="admin-row">
@@ -918,6 +952,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       {showOnboarding && (
         <OnboardingSheet
           initialName={singerName}
+          initialStep={onboardInitialStep}
+          requireChoice={role === 'none'}
           theme={theme}
           onThemeChange={(t) => {
             setTheme(t);
