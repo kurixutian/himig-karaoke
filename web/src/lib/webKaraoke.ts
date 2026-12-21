@@ -41,7 +41,7 @@ export type P2PMessage =
   | { type: 'add_yt'; videoId: string; title: string; subtitle: string; singerName: string; thumbnailUrl?: string; playNext?: boolean }
   | { type: 'remove'; id: string }
   | { type: 'move'; id: string; dir: -1 | 1 }
-  | { type: 'cmd'; command: 'toggle' | 'skip' | 'restart' | 'ended'; tempo?: number }
+  | { type: 'cmd'; command: 'toggle' | 'skip' | 'restart' | 'ended' | 'tempo'; tempo?: number }
   | { type: 'send_reaction'; kind: ReactionKind; singerName: string };
 
 const PEER_PREFIX = 'himig-ktv-room-';

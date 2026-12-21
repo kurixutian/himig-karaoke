@@ -1,11 +1,13 @@
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { computeUserInsights, type UserProfileData } from '../lib/userProfile';
+import { FavoritesCachedSection } from './FavoritesCachedSection';
 import { IconPlus } from './Icons';
 
 interface UserInsightsPanelProps {
   profile: UserProfileData;
   onPreview: (track: YouTubeResult) => void;
   onReserve: (track: YouTubeResult) => void;
+  onToggleFavorite: (track: YouTubeResult) => void;
   onQuickSearch: (term: string) => void;
   onClear: () => void;
 }
@@ -14,6 +16,7 @@ export function UserInsightsPanel({
   profile,
   onPreview,
   onReserve,
+  onToggleFavorite,
   onQuickSearch,
   onClear,
 }: UserInsightsPanelProps) {
@@ -39,6 +42,13 @@ export function UserInsightsPanel({
           <div className="bento-label">On Repeat (3×+)</div>
         </div>
       </div>
+
+      <FavoritesCachedSection
+        profile={profile}
+        onPreview={onPreview}
+        onReserve={onReserve}
+        onToggleFavorite={onToggleFavorite}
+      />
 
       {insights.onRepeat.length > 0 && (
         <div className="card" style={{ padding: '0.65rem 0.85rem' }}>

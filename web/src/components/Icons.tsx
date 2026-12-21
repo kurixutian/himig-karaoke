@@ -69,6 +69,15 @@ export const IconClap = (p: IconProps) => (
 export const IconHeart = (p: IconProps) => (
   <Svg {...p}><path d="M12 20s-7-4.4-9-8.5C1.5 8 3.5 4.5 7 4.5c2 0 3.7 1.1 5 2.7 1.3-1.6 3-2.7 5-2.7 3.5 0 5.5 3.5 4 7-2 4.1-9 8.5-9 8.5z" /></Svg>
 );
+export const IconHeartFilled = (p: IconProps) => (
+  <Svg {...p}><path d="M12 20s-7-4.4-9-8.5C1.5 8 3.5 4.5 7 4.5c2 0 3.7 1.1 5 2.7 1.3-1.6 3-2.7 5-2.7 3.5 0 5.5 3.5 4 7-2 4.1-9 8.5-9 8.5z" fill="currentColor" stroke="none" /></Svg>
+);
+export const IconRefresh = (p: IconProps) => (
+  <Svg {...p}><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16M3 12a9 9 0 0 1 15.4-6.4L21 8" /><path d="M3 21v-5h5M21 3v5h-5" /></Svg>
+);
+export const IconSliders = (p: IconProps) => (
+  <Svg {...p}><path d="M4 7h10M18 7h2M4 17h4M12 17h8M4 12h16" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></Svg>
+);
 export const IconFlame = (p: IconProps) => (
   <Svg {...p}><path d="M12 3s4.5 4.2 4.5 8.5a4.5 4.5 0 1 1-9 0c0-1.9.9-3.6 2-5 .3 1.4 1.2 2 1.2 2s.3-3.2 1.3-5.5z" /></Svg>
 );

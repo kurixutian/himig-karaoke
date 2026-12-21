@@ -25,6 +25,7 @@ export interface UserRecCache {
 export interface UserProfileData {
   version: 1;
   songs: Record<string, UserSongStat>;
+  favorites: Record<string, YouTubeResult>;
   searches: UserSearchEntry[];
   recentPlays: Array<{ videoId: string; title: string; channel: string; thumbnailUrl: string; playedAt: number }>;
   recCache: UserRecCache | null;
@@ -46,7 +47,7 @@ export const ON_REPEAT_THRESHOLD = 3;
 export const REC_CACHE_TTL_MS = 10 * 60 * 1000;
 
 function emptyProfile(): UserProfileData {
-  return { version: 1, songs: {}, searches: [], recentPlays: [], recCache: null };
+  return { version: 1, songs: {}, favorites: {}, searches: [], recentPlays: [], recCache: null };
 }
 
 export function loadUserProfile(): UserProfileData {
@@ -57,6 +58,7 @@ export function loadUserProfile(): UserProfileData {
     return {
       version: 1,
       songs: parsed.songs && typeof parsed.songs === 'object' ? parsed.songs : {},
+      favorites: parsed.favorites && typeof parsed.favorites === 'object' ? parsed.favorites : {},
       searches: Array.isArray(parsed.searches) ? parsed.searches : [],
       recentPlays: Array.isArray(parsed.recentPlays) ? parsed.recentPlays : [],
       recCache: parsed.recCache ?? null,
@@ -64,6 +66,21 @@ export function loadUserProfile(): UserProfileData {
   } catch {
     return emptyProfile();
   }
+}
+
+export function toggleUserFavorite(track: YouTubeResult): UserProfileData {
+  const profile = loadUserProfile();
+  if (profile.favorites[track.videoId]) {
+    delete profile.favorites[track.videoId];
+  } else {
+    profile.favorites[track.videoId] = track;
+  }
+  saveUserProfile(profile);
+  return profile;
+}
+
+export function isUserFavorite(profile: UserProfileData, videoId: string): boolean {
+  return Boolean(profile.favorites[videoId]);
 }
 
 export function saveUserProfile(profile: UserProfileData): void {

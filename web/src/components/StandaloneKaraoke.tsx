@@ -4,8 +4,10 @@ import { renderQrSvg } from '../lib/qr';
 import { loadSingerName, saveSingerName } from '../lib/storage';
 import {
   clearUserProfile,
+  isUserFavorite,
   loadUserProfile,
   recordUserSongPlay,
+  toggleUserFavorite,
   type UserProfileData,
 } from '../lib/userProfile';
 import {
@@ -33,6 +35,7 @@ import {
   IconQr,
   IconRestart,
   IconSkip,
+  IconSliders,
   IconUsers,
 } from './Icons';
 import {
@@ -81,6 +84,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const [embedBlocked, setEmbedBlocked] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(() => !queryCode && !hasCompletedOnboarding());
   const [showScanner, setShowScanner] = useState(false);
+  const [showTune, setShowTune] = useState(false);
+  const [localPitch, setLocalPitch] = useState(0);
   const [reactionCooldown, setReactionCooldown] = useState(false);
   const [theme, setTheme] = useState<MaterialTheme>(() => loadTheme());
   const [profile, setProfile] = useState<UserProfileData>(() => loadUserProfile());
@@ -101,6 +106,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const hostPeerRef = useRef<BrowserHostPeer | null>(null);
   const remotePeerRef = useRef<BrowserRemotePeer | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const handleToggleFavorite = useCallback((track: YouTubeResult) => {
+    setProfile(toggleUserFavorite(track));
+  }, []);
 
   const flashToast = useCallback((msg: string) => {
     setActionToast(msg);
@@ -216,6 +226,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           else if (msg.command === 'toggle') {
             updateHostState((prev) => ({ ...prev, isPlaying: !prev.isPlaying }));
           }
+          else if (msg.command === 'tempo' && typeof msg.tempo === 'number' && Number.isFinite(msg.tempo)) {
+            updateHostState((prev) => ({ ...prev, tempo: msg.tempo! }));
+          }
           break;
         case 'send_reaction': {
           // Server/host-side anti-spam cooldown per peer.
@@ -296,12 +309,28 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     renderQrSvg(qrUrl).then(setQrSvg).catch(() => undefined);
   }, [qrUrl]);
 
+  // Apply tempo live on local <video> (plus pitch-via-rate) and YouTube iframe via postMessage.
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || !state.current?.objectUrl) return;
-    if (state.isPlaying) el.play().catch(() => undefined);
-    else el.pause();
-  }, [state.isPlaying, state.current?.id, state.current?.objectUrl]);
+    if (el && state.current?.objectUrl) {
+      const pitchRatio = Math.pow(2, localPitch / 12);
+      el.playbackRate = Math.max(0.5, Math.min(2, state.tempo * (localPitch === 0 ? 1 : pitchRatio)));
+      if ('preservesPitch' in el) {
+        (el as HTMLVideoElement & { preservesPitch: boolean }).preservesPitch = localPitch === 0;
+      }
+    }
+    const frame = iframeRef.current;
+    if (frame && state.current?.source === 'youtube') {
+      try {
+        frame.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [state.tempo] }),
+          '*',
+        );
+      } catch {
+        // ignore cross-origin before ready
+      }
+    }
+  }, [state.tempo, state.current?.id, state.current?.objectUrl, state.current?.source, localPitch]);
 
   // Detect YouTube iframe owner-block errors (100/101/150) via postMessage API.
   useEffect(() => {
@@ -438,6 +467,14 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     }
   };
 
+  const handleTempo = (tempo: number) => {
+    if (role === 'remote') {
+      remotePeerRef.current?.send({ type: 'cmd', command: 'tempo', tempo });
+      return;
+    }
+    updateHostState((prev) => ({ ...prev, tempo }));
+  };
+
   const handleCmd = (command: 'toggle' | 'skip' | 'restart' | 'ended') => {
     if (role === 'remote') {
       remotePeerRef.current?.send({ type: 'cmd', command });
@@ -453,6 +490,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       return (
         <iframe
           key={cur.id}
+          ref={iframeRef}
           title={cur.title}
           src={buildYouTubeEmbedUrl(cur.videoId)}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
@@ -673,6 +711,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           canPickLocalFiles={role === 'host'}
           profile={profile}
           onProfileUpdated={setProfile}
+          onToggleFavorite={handleToggleFavorite}
           onAddYouTube={handleAddYouTube}
           onAddLocalFiles={handleAddLocalFiles}
         />
@@ -693,6 +732,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           profile={profile}
           onPreview={setInsightPreview}
           onReserve={(r) => handleAddYouTube(r.videoId, r.title, r.channel, false, r.thumbnailUrl, r.durationSec)}
+          onToggleFavorite={handleToggleFavorite}
           onQuickSearch={() => setTab('search')}
           onClear={() => setProfile(clearUserProfile())}
         />
@@ -797,6 +837,15 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
             <div className="track-actions">
               <button
                 type="button"
+                className={`icon-btn ${showTune ? 'tonal' : ''}`}
+                aria-label="Tempo and pitch"
+                title="Tempo & Pitch"
+                onClick={() => setShowTune((v) => !v)}
+              >
+                <IconSliders size={16} />
+              </button>
+              <button
+                type="button"
                 className="icon-btn"
                 disabled={!state.current}
                 aria-label="Restart"
@@ -815,6 +864,39 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               </button>
             </div>
           </div>
+          {showTune && (
+            <div className="tune-drawer">
+              <div className="tune-row">
+                <span>Tempo</span>
+                <div className="track-actions">
+                  {[0.75, 1, 1.25].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`chip ${state.tempo === t ? 'active' : ''}`}
+                      onClick={() => handleTempo(t)}
+                    >
+                      {t}×
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="tune-row">
+                <span>Key / Pitch</span>
+                {state.current?.source === 'local' ? (
+                  <div className="track-actions">
+                    <button type="button" className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setLocalPitch((p) => Math.max(-6, p - 1))}>−</button>
+                    <span className="pill-badge tabular">{localPitch > 0 ? `+${localPitch}` : localPitch}</span>
+                    <button type="button" className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setLocalPitch((p) => Math.min(6, p + 1))}>+</button>
+                  </div>
+                ) : (
+                  <span style={{ color: 'var(--muted)', fontSize: '0.73rem' }}>
+                    Local file / Node / APK only
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -852,6 +934,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       <SongPreviewSheet
         track={insightPreview}
         canPlayNext
+        isFavorite={insightPreview ? isUserFavorite(profile, insightPreview.videoId) : false}
+        onToggleFavorite={handleToggleFavorite}
         onClose={() => setInsightPreview(null)}
         onReserve={(r, playNext) =>
           handleAddYouTube(r.videoId, r.title, r.channel, playNext, r.thumbnailUrl, r.durationSec)

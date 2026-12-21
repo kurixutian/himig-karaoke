@@ -5,40 +5,48 @@ import {
   REC_CACHE_TTL_MS,
   computeUserInsights,
   getTopRecommendationSeed,
+  isUserFavorite,
   saveRecommendationCache,
   type UserProfileData,
 } from '../lib/userProfile';
 import { searchYouTubeBrowser } from '../lib/webYoutube';
-import { IconCheck, IconPlus } from './Icons';
+import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './Icons';
 
 interface YouTubeFeedProps {
   profile: UserProfileData;
   addedIds: Record<string, boolean>;
   onPreview: (track: YouTubeResult) => void;
   onReserve: (track: YouTubeResult, playNext: boolean) => void;
+  onToggleFavorite: (track: YouTubeResult) => void;
   onQuickSearch: (term: string) => void;
   onProfileUpdated: (next: UserProfileData) => void;
 }
 
 const MOOD_CHIPS = ['For You', 'OPM', 'Ballad', 'Party', '90s', 'Acoustic'];
+const REFRESH_VARIANTS = ['karaoke', 'videoke', 'acoustic karaoke', 'minus one', 'karaoke hits'];
 
 export function YouTubeFeed({
   profile,
   addedIds,
   onPreview,
   onReserve,
+  onToggleFavorite,
   onQuickSearch,
   onProfileUpdated,
 }: YouTubeFeedProps) {
   const [activeMood, setActiveMood] = useState('For You');
+  const [refreshTick, setRefreshTick] = useState(0);
   const [items, setItems] = useState<YouTubeResult[]>(() => profile.recCache?.items ?? []);
   const [loading, setLoading] = useState(false);
   const insights = computeUserInsights(profile);
 
   useEffect(() => {
-    const seed = activeMood === 'For You' ? getTopRecommendationSeed(profile) : `${activeMood} karaoke`;
+    const baseSeed = activeMood === 'For You' ? getTopRecommendationSeed(profile) : activeMood;
+    const variant = REFRESH_VARIANTS[refreshTick % REFRESH_VARIANTS.length];
+    const seed = refreshTick === 0 ? `${baseSeed} karaoke` : `${baseSeed} ${variant}`;
     const cached = profile.recCache;
     if (
+      refreshTick === 0 &&
       activeMood === 'For You' &&
       cached &&
       cached.seedQuery === seed &&
@@ -55,7 +63,7 @@ export function YouTubeFeed({
       .then((res) => {
         if (cancelled) return;
         setItems(res.results);
-        if (activeMood === 'For You' && res.results.length > 0) {
+        if (res.results.length > 0) {
           onProfileUpdated(saveRecommendationCache(seed, res.results));
         }
       })
@@ -67,7 +75,7 @@ export function YouTubeFeed({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeMood]);
+  }, [activeMood, refreshTick]);
 
   return (
     <>
@@ -150,13 +158,24 @@ export function YouTubeFeed({
 
       <div className="feed-section-head">
         <h3>{activeMood === 'For You' ? 'Recommended for you' : `${activeMood} Karaoke`}</h3>
-        <span>{loading ? 'Loading...' : `${items.length} tracks`}</span>
+        <button
+          type="button"
+          className="icon-btn ghost"
+          style={{ width: 32, height: 32 }}
+          disabled={loading}
+          aria-label="Refresh recommendations"
+          title="Refresh recommendations"
+          onClick={() => setRefreshTick((n) => n + 1)}
+        >
+          <IconRefresh size={16} className={loading ? 'spin' : undefined} />
+        </button>
       </div>
 
       {items.length > 0 ? (
         <div className="yt-feed-grid">
           {items.map((r) => {
             const isAdded = Boolean(addedIds[r.videoId]);
+            const fav = isUserFavorite(profile, r.videoId);
             return (
               <div className="yt-card" key={r.id}>
                 <button
@@ -173,6 +192,14 @@ export function YouTubeFeed({
                     <div className="track-title">{r.title}</div>
                     <div className="track-sub">{r.channel}</div>
                   </div>
+                  <button
+                    type="button"
+                    className={`fav-btn ${fav ? 'active' : ''}`}
+                    aria-label={fav ? `Remove ${r.title} from favorites` : `Save ${r.title} to favorites`}
+                    onClick={() => onToggleFavorite(r)}
+                  >
+                    {fav ? <IconHeartFilled size={16} /> : <IconHeart size={16} />}
+                  </button>
                   <button
                     type="button"
                     className={`reserve-btn ${isAdded ? 'done' : ''}`}

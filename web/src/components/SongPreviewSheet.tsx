@@ -2,11 +2,13 @@ import { useEffect } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
 import { buildYouTubeEmbedUrl } from '../lib/webYoutube';
-import { IconClose, IconPlus } from './Icons';
+import { IconClose, IconHeart, IconHeartFilled, IconPlus } from './Icons';
 
 interface SongPreviewSheetProps {
   track: YouTubeResult | null;
   canPlayNext: boolean;
+  isFavorite?: boolean;
+  onToggleFavorite?: (track: YouTubeResult) => void;
   onClose: () => void;
   onReserve: (track: YouTubeResult, playNext: boolean) => void;
 }
@@ -14,6 +16,8 @@ interface SongPreviewSheetProps {
 export function SongPreviewSheet({
   track,
   canPlayNext,
+  isFavorite = false,
+  onToggleFavorite,
   onClose,
   onReserve,
 }: SongPreviewSheetProps) {
@@ -55,6 +59,16 @@ export function SongPreviewSheet({
         </div>
 
         <div className="preview-actions">
+          {onToggleFavorite && (
+            <button
+              type="button"
+              className={`icon-btn ${isFavorite ? 'tonal' : ''}`}
+              aria-label={isFavorite ? 'Remove favorite' : 'Add to favorites'}
+              onClick={() => onToggleFavorite(track)}
+            >
+              {isFavorite ? <IconHeartFilled size={17} /> : <IconHeart size={17} />}
+            </button>
+          )}
           {canPlayNext && (
             <button
               type="button"

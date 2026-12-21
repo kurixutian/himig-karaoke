@@ -1,9 +1,9 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
-import { recordUserSearch, type UserProfileData } from '../lib/userProfile';
+import { isUserFavorite, recordUserSearch, type UserProfileData } from '../lib/userProfile';
 import { extractYouTubeVideoId, searchYouTubeBrowser } from '../lib/webYoutube';
-import { IconCheck, IconClose, IconExternal, IconPlus, IconSearch } from './Icons';
+import { IconCheck, IconClose, IconExternal, IconHeart, IconHeartFilled, IconPlus, IconSearch } from './Icons';
 import { SongPreviewSheet } from './SongPreviewSheet';
 import { YouTubeFeed } from './YouTubeFeed';
 
@@ -11,6 +11,7 @@ interface StandaloneSearchProps {
   canPickLocalFiles: boolean;
   profile: UserProfileData;
   onProfileUpdated: (next: UserProfileData) => void;
+  onToggleFavorite: (track: YouTubeResult) => void;
   onAddYouTube: (
     videoId: string,
     title: string,
@@ -26,6 +27,7 @@ export function StandaloneSearch({
   canPickLocalFiles,
   profile,
   onProfileUpdated,
+  onToggleFavorite,
   onAddYouTube,
   onAddLocalFiles,
 }: StandaloneSearchProps) {
@@ -172,6 +174,7 @@ export function StandaloneSearch({
           addedIds={addedIds}
           onPreview={setPreview}
           onReserve={reserve}
+          onToggleFavorite={onToggleFavorite}
           onQuickSearch={(term) => {
             setQuery(term);
             void executeSearch(term);
@@ -195,6 +198,7 @@ export function StandaloneSearch({
               <div className="result-list">
                 {results.map((r) => {
                   const isAdded = Boolean(addedIds[r.videoId]);
+                  const fav = isUserFavorite(profile, r.videoId);
                   return (
                     <div className="song-row" key={r.id}>
                       <button
@@ -211,6 +215,14 @@ export function StandaloneSearch({
                           <div className="track-title">{r.title}</div>
                           <div className="track-sub">{r.channel} · Tap to preview</div>
                         </div>
+                      </button>
+                      <button
+                        type="button"
+                        className={`fav-btn ${fav ? 'active' : ''}`}
+                        aria-label={fav ? `Remove ${r.title} from favorites` : `Save ${r.title} to favorites`}
+                        onClick={() => onToggleFavorite(r)}
+                      >
+                        {fav ? <IconHeartFilled size={16} /> : <IconHeart size={16} />}
                       </button>
                       <button
                         type="button"
@@ -232,6 +244,8 @@ export function StandaloneSearch({
       <SongPreviewSheet
         track={preview}
         canPlayNext
+        isFavorite={preview ? isUserFavorite(profile, preview.videoId) : false}
+        onToggleFavorite={onToggleFavorite}
         onClose={() => setPreview(null)}
         onReserve={reserve}
       />

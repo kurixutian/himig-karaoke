@@ -776,3 +776,54 @@
   font-size: 0.76rem;
   opacity: 0.82;
 }
+
+.fav-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.fav-btn.active {
+  color: var(--primary);
+}
+.seg-switch {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.seg-switch button {
+  background: transparent;
+  color: var(--muted);
+  padding: 0.34rem 0.85rem;
+  font-size: 0.8rem;
+}
+.seg-switch button.active {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+@keyframes spin360 {
+  to { transform: rotate(360deg); }
+}
+.spin {
+  animation: spin360 700ms linear infinite;
+}
+.tune-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--hairline);
+}
+.tune-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
