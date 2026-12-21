@@ -2,14 +2,14 @@ import Peer, { type DataConnection } from 'peerjs';
 import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
-  pickScoreTagline,
   sanitizeSingerName,
   type HistoryEntry,
   type QueueItem,
   type ReactionEvent,
   type ReactionKind,
-  type ScoreCard,
 } from '@himig-karaoke/shared';
+
+export const REACTION_COOLDOWN_MS = 2000;
 
 export interface StandaloneTrack {
   id: string;
@@ -38,7 +38,6 @@ export interface StandaloneState {
 export type P2PMessage =
   | { type: 'state'; state: StandaloneState }
   | { type: 'reaction'; reaction: ReactionEvent }
-  | { type: 'score'; score: ScoreCard }
   | { type: 'add_yt'; videoId: string; title: string; subtitle: string; singerName: string; thumbnailUrl?: string; playNext?: boolean }
   | { type: 'remove'; id: string }
   | { type: 'move'; id: string; dir: -1 | 1 }
@@ -99,18 +98,6 @@ export function toQueueItem(track: StandaloneTrack): QueueItem {
   };
 }
 
-export function makeScoreCard(track: StandaloneTrack): ScoreCard {
-  const score = 78 + Math.floor(Math.random() * 23);
-  return {
-    itemId: track.id,
-    singerName: track.singerName,
-    title: track.title,
-    score,
-    tagline: pickScoreTagline(score),
-    shownAt: Date.now(),
-  };
-}
-
 export function makeReaction(kind: ReactionKind, singerName: string): ReactionEvent {
   return {
     id: randomId('r'),
@@ -126,7 +113,7 @@ export class BrowserHostPeer {
 
   constructor(
     private readonly roomCode: string,
-    private readonly onMessage: (msg: P2PMessage) => void,
+    private readonly onMessage: (msg: P2PMessage, peerId: string) => void,
     private readonly onPeerCount: (count: number) => void,
     private readonly onStatus: (status: string) => void,
   ) {}
@@ -153,7 +140,7 @@ export class BrowserHostPeer {
         });
         conn.on('data', (raw) => {
           if (raw && typeof raw === 'object') {
-            this.onMessage(raw as P2PMessage);
+            this.onMessage(raw as P2PMessage, conn.peer);
           }
         });
         const drop = () => {

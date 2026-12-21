@@ -138,7 +138,7 @@ button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-button:hover:not(:disabled) {
+button:not(.primary):not(.tonal):not(.danger):not(.ghost):hover:not(:disabled) {
   background: var(--surface-3);
 }
 
@@ -153,13 +153,23 @@ button.primary {
   font-weight: 650;
 }
 
-button.primary:hover:not(:disabled) {
-  opacity: 0.92;
+button.primary:hover:not(:disabled),
+button.primary:focus-visible:not(:disabled),
+button.primary:active:not(:disabled) {
+  background: var(--primary);
+  color: var(--on-primary);
+  filter: brightness(1.06);
 }
 
 button.tonal {
   background: var(--primary-container);
   color: var(--on-primary-container);
+}
+
+button.tonal:hover:not(:disabled) {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  filter: brightness(1.08);
 }
 
 button.ghost {

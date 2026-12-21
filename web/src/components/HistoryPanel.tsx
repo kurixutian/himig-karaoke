@@ -77,9 +77,6 @@ export function HistoryPanel({ token }: HistoryPanelProps) {
                     {e.singerName} · {e.failed ? 'Unavailable' : e.skipped ? 'Skipped' : 'Completed'}
                   </div>
                 </div>
-                {typeof e.score === 'number' && (
-                  <span className="pill-badge ok">{e.score} pts</span>
-                )}
               </div>
             ))}
           </div>

@@ -31,7 +31,7 @@ test('buildAudioFilterArgs combines multiplex L/R pan with rubberband pitch', ()
   assert.match(both[1], /^rubberband=pitch=/);
 });
 
-test('RoomState emits celebratory score_card only on completion and rate-limits reactions', () => {
+test('RoomState advances cleanly without scoring and rate-limits reactions', () => {
   const scores: ScoreCard[] = [];
   const room = new RoomStateManager({
     roomCode: 'K7M2P',
@@ -72,15 +72,10 @@ test('RoomState emits celebratory score_card only on completion and rate-limits 
   room.addItem({ source: 'local', trackId: 'loc_2', title: 'Second' }, 'A', 'Ana');
   room.addItem({ source: 'local', trackId: 'loc_3', title: 'Third' }, 'B', 'Ben');
 
-  // Natural completion -> score card emitted (78..100)
+  // Scoring removed: natural completion advances without emitting score_card
   room.ended();
-  assert.equal(scores.length, 1);
-  assert.equal(scores[0].score >= 78 && scores[0].score <= 100, true);
-  assert.equal(typeof pickScoreTagline(scores[0].score), 'string');
-
-  // Skip -> no score card
-  room.skip();
-  assert.equal(scores.length, 1);
+  assert.equal(scores.length, 0);
+  assert.equal(typeof pickScoreTagline(90), 'string');
 
   // Per-client reaction cooldown blocks immediate spam
   const r1 = room.sendReaction('clap', 'Ana', 'A');

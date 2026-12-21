@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { IconMic, IconPhone, IconTv } from './Icons';
+import { IconMic, IconMonitor, IconQr, IconUsers } from './Icons';
 
 export type MaterialTheme = 'sage' | 'sky' | 'lavender' | 'sand';
+export type RoomChoice = 'host' | 'join' | 'scan';
 
 export const MATERIAL_THEMES: ReadonlyArray<{ id: MaterialTheme; label: string; dot: string }> = [
   { id: 'sage', label: 'Sage', dot: '#9cd6b5' },
@@ -10,7 +11,7 @@ export const MATERIAL_THEMES: ReadonlyArray<{ id: MaterialTheme; label: string; 
   { id: 'sand', label: 'Sand', dot: '#f2be9b' },
 ];
 
-const ONBOARD_KEY = 'himig_ktv_onboarded_v1';
+const ONBOARD_KEY = 'himig_ktv_onboarded_v2';
 const THEME_KEY = 'himig_ktv_theme_v1';
 
 export function hasCompletedOnboarding(): boolean {
@@ -52,7 +53,7 @@ interface OnboardingSheetProps {
   initialName: string;
   theme: MaterialTheme;
   onThemeChange: (t: MaterialTheme) => void;
-  onFinish: (singerName: string, openTv: boolean) => void;
+  onFinish: (singerName: string, choice: RoomChoice) => void;
 }
 
 export function OnboardingSheet({
@@ -64,9 +65,9 @@ export function OnboardingSheet({
   const [step, setStep] = useState(0);
   const [name, setName] = useState(initialName === 'Guest' ? '' : initialName);
 
-  const finish = (openTv: boolean) => {
+  const finish = (choice: RoomChoice) => {
     markOnboardingComplete();
-    onFinish(name.trim() || 'Guest', openTv);
+    onFinish(name.trim() || 'Guest', choice);
   };
 
   return (
@@ -82,7 +83,7 @@ export function OnboardingSheet({
             <div>
               <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.45rem', letterSpacing: '-0.02em' }}>Welcome to Himig Karaoke</h2>
               <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.45 }}>
-                Sing right in the browser with no install. Pick your color vibe below.
+                Pick a Material You palette for your session.
               </p>
             </div>
             <div className="theme-swatches" style={{ justifyContent: 'center' }}>
@@ -106,7 +107,7 @@ export function OnboardingSheet({
             <div>
               <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>What should we call you?</h2>
               <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.88rem' }}>
-                Your name shows on reserved songs and score cards.
+                Shown beside the songs you reserve and reactions you send.
               </p>
             </div>
             <input
@@ -123,21 +124,24 @@ export function OnboardingSheet({
         {step === 2 && (
           <>
             <div>
-              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>Ready to sing</h2>
+              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>Host or Join a room</h2>
               <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.86rem', lineHeight: 1.45 }}>
-                Tap any thumbnail to preview before reserving, or tap <strong>+</strong> to reserve immediately. Karaoke-only filtering is on by default so you skip official music videos.
+                Works on any screen size. Pick whether this session plays the room queue or joins another host.
               </p>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
-              <button type="button" className="tonal" style={{ padding: '0.85rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish(true)}>
-                <IconTv size={20} />
-                <span>TV / iPad Display</span>
+              <button type="button" className="primary" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish('host')}>
+                <IconMonitor size={20} />
+                <span>Host a room</span>
               </button>
-              <button type="button" className="primary" style={{ padding: '0.85rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish(false)}>
-                <IconPhone size={20} />
-                <span>Phone / Start Now</span>
+              <button type="button" className="tonal" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish('join')}>
+                <IconUsers size={20} />
+                <span>Join a room</span>
               </button>
             </div>
+            <button type="button" style={{ width: '100%' }} onClick={() => finish('scan')}>
+              <IconQr size={16} /> Scan QR code to join
+            </button>
           </>
         )}
 
@@ -148,7 +152,7 @@ export function OnboardingSheet({
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-          <button type="button" className="ghost" onClick={() => finish(false)}>
+          <button type="button" className="ghost" onClick={() => finish('host')}>
             Skip
           </button>
           {step < 2 ? (

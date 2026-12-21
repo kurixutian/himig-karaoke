@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactionEvent } from '@himig-karaoke/shared';
 import { PairGate } from '../components/PairGate';
-import { ScoreCardOverlay } from '../components/ScoreCardOverlay';
 import { ToastBanner } from '../components/ToastBanner';
 import { VideoStage } from '../components/VideoStage';
 import { api } from '../lib/api';
@@ -338,7 +337,6 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
         </div>
       )}
 
-      <ScoreCardOverlay scoreCard={conn.latestScoreCard} onDone={conn.clearScoreCard} />
       <ToastBanner notice={conn.latestNotice} onDismiss={conn.clearNotice} />
     </div>
   );

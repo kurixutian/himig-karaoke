@@ -81,3 +81,12 @@ export const IconAward = (p: IconProps) => (
 export const IconExternal = (p: IconProps) => (
   <Svg {...p}><path d="M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></Svg>
 );
+export const IconQr = (p: IconProps) => (
+  <Svg {...p}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM20 14v3M14 20h6M20 20h1" /></Svg>
+);
+export const IconUsers = (p: IconProps) => (
+  <Svg {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 19a6.5 6.5 0 0 1 13 0M16 11a3 3 0 1 0 0-6M18 19a5 5 0 0 0-2.5-4.3" /></Svg>
+);
+export const IconMonitor = (p: IconProps) => (
+  <Svg {...p}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 20h8M12 17v3" /></Svg>
+);

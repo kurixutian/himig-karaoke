@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import { PairGate } from '../components/PairGate';
 import { QueueList } from '../components/QueueList';
-import { ScoreCardOverlay } from '../components/ScoreCardOverlay';
 import { ToastBanner } from '../components/ToastBanner';
 import { VideoStage } from '../components/VideoStage';
 import { api } from '../lib/api';
@@ -199,7 +198,6 @@ export function PlayerPage({ onNavigate }: { onNavigate: (path: string) => void 
         )}
       </div>
 
-      <ScoreCardOverlay scoreCard={conn.latestScoreCard} onDone={conn.clearScoreCard} />
       <ToastBanner notice={conn.latestNotice} onDismiss={conn.clearNotice} />
     </div>
   );

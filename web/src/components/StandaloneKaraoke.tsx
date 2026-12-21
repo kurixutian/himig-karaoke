@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactionEvent, ReactionKind, ScoreCard } from '@himig-karaoke/shared';
-import { reactionLabel } from '../lib/format';
+import type { ReactionEvent, ReactionKind, YouTubeResult } from '@himig-karaoke/shared';
 import { renderQrSvg } from '../lib/qr';
 import { loadSingerName, saveSingerName } from '../lib/storage';
 import {
+  clearUserProfile,
+  loadUserProfile,
+  recordUserSongPlay,
+  type UserProfileData,
+} from '../lib/userProfile';
+import {
   BrowserHostPeer,
   BrowserRemotePeer,
+  REACTION_COOLDOWN_MS,
   buildStaticQrUrl,
   createInitialStandaloneState,
   generateRoomCode,
   makeReaction,
-  makeScoreCard,
   randomId,
   toQueueItem,
   type P2PMessage,
@@ -19,16 +24,16 @@ import {
 } from '../lib/webKaraoke';
 import { buildYouTubeEmbedUrl } from '../lib/webYoutube';
 import {
-  IconAward,
   IconClap,
   IconFlame,
   IconHeart,
   IconMic,
+  IconMonitor,
   IconMusic,
-  IconPhone,
+  IconQr,
   IconRestart,
   IconSkip,
-  IconTv,
+  IconUsers,
 } from './Icons';
 import {
   MATERIAL_THEMES,
@@ -37,10 +42,20 @@ import {
   hasCompletedOnboarding,
   loadTheme,
   type MaterialTheme,
+  type RoomChoice,
 } from './OnboardingSheet';
+import { QrScannerSheet } from './QrScannerSheet';
 import { QueueList } from './QueueList';
-import { ScoreCardOverlay } from './ScoreCardOverlay';
+import { SongPreviewSheet } from './SongPreviewSheet';
 import { StandaloneSearch } from './StandaloneSearch';
+import { UserInsightsPanel } from './UserInsightsPanel';
+
+function ReactionGlyph({ kind, size = 16 }: { kind: ReactionKind; size?: number }) {
+  if (kind === 'clap') return <IconClap size={size} />;
+  if (kind === 'heart') return <IconHeart size={size} />;
+  if (kind === 'fire') return <IconFlame size={size} />;
+  return <IconMic size={size} />;
+}
 
 interface StandaloneKaraokeProps {
   route: '/remote' | '/tv' | '/player';
@@ -55,29 +70,33 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   }, []);
 
   const [role, setRole] = useState<'host' | 'remote'>(() =>
-    route === '/remote' && queryCode ? 'remote' : 'host',
+    queryCode ? 'remote' : 'host',
   );
   const [joinCodeInput, setJoinCodeInput] = useState(queryCode ?? '');
   const [tab, setTab] = useState<'search' | 'queue' | 'history' | 'host'>('search');
   const [singerName, setSingerName] = useState(() => loadSingerName() || 'Guest');
   const [peerStatus, setPeerStatus] = useState('Starting room...');
-  const [peerConnected, setPeerConnected] = useState(role === 'host');
+  const [peerConnected, setPeerConnected] = useState(true);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [embedBlocked, setEmbedBlocked] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(() => !hasCompletedOnboarding());
+  const [showOnboarding, setShowOnboarding] = useState(() => !queryCode && !hasCompletedOnboarding());
+  const [showScanner, setShowScanner] = useState(false);
+  const [reactionCooldown, setReactionCooldown] = useState(false);
   const [theme, setTheme] = useState<MaterialTheme>(() => loadTheme());
+  const [profile, setProfile] = useState<UserProfileData>(() => loadUserProfile());
+  const [insightPreview, setInsightPreview] = useState<YouTubeResult | null>(null);
   const [qrSvg, setQrSvg] = useState('');
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
-  const [scoreCard, setScoreCard] = useState<ScoreCard | null>(null);
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   );
 
   const [state, setState] = useState<StandaloneState>(() =>
-    createInitialStandaloneState(queryCode && route === '/remote' ? queryCode : generateRoomCode()),
+    createInitialStandaloneState(queryCode ? queryCode : generateRoomCode()),
   );
   const stateRef = useRef(state);
   stateRef.current = state;
+  const lastPeerReactionRef = useRef<Map<string, number>>(new Map());
 
   const hostPeerRef = useRef<BrowserHostPeer | null>(null);
   const remotePeerRef = useRef<BrowserRemotePeer | null>(null);
@@ -89,8 +108,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   }, []);
 
   const showReaction = useCallback((r: ReactionEvent) => {
-    setReactions((prev) => [...prev.slice(-3), r]);
-    window.setTimeout(() => setReactions((prev) => prev.filter((x) => x.id !== r.id)), 3500);
+    setReactions((prev) => [...prev.slice(-6), r]);
+    window.setTimeout(() => setReactions((prev) => prev.filter((x) => x.id !== r.id)), 2900);
   }, []);
 
   const broadcastState = useCallback((next: StandaloneState) => {
@@ -141,12 +160,6 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
             ].slice(0, 100)
           : prev.history;
 
-        if (prev.current && !skipped) {
-          const card = makeScoreCard(prev.current);
-          setScoreCard(card);
-          hostPeerRef.current?.broadcast({ type: 'score', score: card });
-        }
-
         const [next, ...rest] = prev.queue;
         return {
           ...prev,
@@ -161,7 +174,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   );
 
   const handleIncomingHostMsg = useCallback(
-    (msg: P2PMessage) => {
+    (msg: P2PMessage, peerId = 'host') => {
       switch (msg.type) {
         case 'add_yt':
           addTrackHost(
@@ -205,6 +218,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           }
           break;
         case 'send_reaction': {
+          // Server/host-side anti-spam cooldown per peer.
+          const now = Date.now();
+          const last = lastPeerReactionRef.current.get(peerId) ?? 0;
+          if (now - last < 1500) break;
+          lastPeerReactionRef.current.set(peerId, now);
           const r = makeReaction(msg.kind, msg.singerName);
           showReaction(r);
           hostPeerRef.current?.broadcast({ type: 'reaction', reaction: r });
@@ -255,7 +273,6 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       (msg) => {
         if (msg.type === 'state') setState(msg.state);
         else if (msg.type === 'reaction') showReaction(msg.reaction);
-        else if (msg.type === 'score') setScoreCard(msg.score);
       },
       (ok, status) => {
         setPeerConnected(ok);
@@ -310,8 +327,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     channel: string,
     playNext: boolean,
     thumbnailUrl?: string,
+    durationSec?: number | null,
   ) => {
     const thumb = thumbnailUrl ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    // Per-user local listening history & On Repeat counter (saved in this device's browser).
+    setProfile(recordUserSongPlay({ videoId, title, channel, thumbnailUrl: thumb, durationSec }));
     if (role === 'remote') {
       const sent = remotePeerRef.current?.send({
         type: 'add_yt',
@@ -379,13 +399,43 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   };
 
   const sendReaction = (kind: ReactionKind) => {
+    if (reactionCooldown) return;
+    setReactionCooldown(true);
+    window.setTimeout(() => setReactionCooldown(false), REACTION_COOLDOWN_MS);
     if (role === 'remote') {
-      remotePeerRef.current?.send({ type: 'send_reaction', kind, singerName });
+      const sent = remotePeerRef.current?.send({ type: 'send_reaction', kind, singerName });
+      if (!sent) flashToast('Not connected to host room yet.');
       return;
     }
     const r = makeReaction(kind, singerName);
     showReaction(r);
     hostPeerRef.current?.broadcast({ type: 'reaction', reaction: r });
+  };
+
+  const joinRoomByCode = useCallback((code: string) => {
+    const clean = code.trim().toUpperCase();
+    if (clean.length < 4) return;
+    setJoinCodeInput(clean);
+    setState(createInitialStandaloneState(clean));
+    setPeerConnected(false);
+    setRole('remote');
+    setTab('search');
+    flashToast(`Joining room ${clean}...`);
+  }, [flashToast]);
+
+  const handleOnboardingFinish = (name: string, choice: RoomChoice) => {
+    setSingerName(name);
+    saveSingerName(name);
+    setShowOnboarding(false);
+    if (choice === 'host') {
+      setState(createInitialStandaloneState(generateRoomCode()));
+      setRole('host');
+      setPeerConnected(true);
+    } else if (choice === 'scan') {
+      setShowScanner(true);
+    } else {
+      setTab('host');
+    }
   };
 
   const handleCmd = (command: 'toggle' | 'skip' | 'restart' | 'ended') => {
@@ -444,10 +494,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
             </div>
             <div className="tv-dpad-bar">
               <button type="button" onClick={() => handleCmd('restart')}>Restart</button>
-              <button type="button" className="primary" onClick={() => handleCmd('ended')}>
-                Finish + Score
+              <button type="button" className="primary" onClick={() => handleCmd('skip')}>
+                Next Song
               </button>
-              <button type="button" onClick={() => handleCmd('skip')}>Skip</button>
               <button type="button" onClick={() => onNavigate('/remote')}>Controls</button>
             </div>
             {embedBlocked && (
@@ -473,10 +522,10 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               <p className="tv-wifi-hint">{peerStatus}</p>
               <div className="track-actions">
                 <button type="button" className="primary" onClick={() => onNavigate('/remote')}>
-                  Add Songs / Play
+                  Add Songs
                 </button>
-                <button type="button" onClick={() => onNavigate('/player')}>
-                  Touch Player
+                <button type="button" onClick={() => setShowScanner(true)}>
+                  <IconQr size={16} /> Scan QR
                 </button>
               </div>
             </div>
@@ -500,36 +549,44 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           </div>
         )}
         {reactions.length > 0 && (
-          <div className="tv-reaction-stack">
+          <div className="tv-reaction-stack" aria-live="polite">
             {reactions.map((r) => (
-              <div key={r.id} className="tv-reaction-item">
-                {reactionLabel(r.kind)} · {r.singerName}
+              <div key={r.id} className="meet-reaction-bubble">
+                <ReactionGlyph kind={r.kind} size={16} />
+                <span>{r.singerName}</span>
               </div>
             ))}
           </div>
         )}
         {actionToast && (
-        <div className="toast-banner info" role="status" aria-live="polite">
-          <div>{actionToast}</div>
-        </div>
-      )}
-      {showOnboarding && (
-        <OnboardingSheet
-          initialName={singerName}
-          theme={theme}
-          onThemeChange={(t) => {
-            setTheme(t);
-            applyTheme(t);
-          }}
-          onFinish={(name, openTv) => {
-            setSingerName(name);
-            saveSingerName(name);
-            setShowOnboarding(false);
-            if (openTv) onNavigate('/tv');
-          }}
+          <div className="toast-banner info" role="status" aria-live="polite">
+            <div>{actionToast}</div>
+          </div>
+        )}
+        {showOnboarding && (
+          <OnboardingSheet
+            initialName={singerName}
+            theme={theme}
+            onThemeChange={(t) => {
+              setTheme(t);
+              applyTheme(t);
+            }}
+            onFinish={handleOnboardingFinish}
+          />
+        )}
+        <QrScannerSheet
+          open={showScanner}
+          onClose={() => setShowScanner(false)}
+          onScanned={joinRoomByCode}
         />
-      )}
-      <ScoreCardOverlay scoreCard={scoreCard} onDone={() => setScoreCard(null)} />
+        <SongPreviewSheet
+          track={insightPreview}
+          canPlayNext
+          onClose={() => setInsightPreview(null)}
+          onReserve={(r, playNext) =>
+            handleAddYouTube(r.videoId, r.title, r.channel, playNext, r.thumbnailUrl, r.durationSec)
+          }
+        />
       </div>
     );
   }
@@ -548,11 +605,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           </div>
         </div>
         <div className="remote-header-actions">
-          <button type="button" onClick={() => onNavigate('/tv')}>
-            <IconTv size={14} /> TV
+          <button type="button" onClick={() => setShowScanner(true)} aria-label="Scan QR code">
+            <IconQr size={14} /> Scan
           </button>
-          <button type="button" onClick={() => onNavigate('/player')}>
-            <IconPhone size={14} /> Player
+          <button type="button" onClick={() => onNavigate('/tv')}>
+            <IconMonitor size={14} /> Stage
           </button>
         </div>
       </header>
@@ -589,22 +646,22 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           />
         </label>
         <div className="reaction-bar">
-          <button type="button" aria-label="Applause" onClick={() => sendReaction('clap')}><IconClap size={16} /></button>
-          <button type="button" aria-label="Love" onClick={() => sendReaction('heart')}><IconHeart size={16} /></button>
-          <button type="button" aria-label="Fire" onClick={() => sendReaction('fire')}><IconFlame size={16} /></button>
-          <button type="button" aria-label="Encore" onClick={() => sendReaction('encore')}><IconMic size={16} /></button>
+          <button type="button" className={reactionCooldown ? 'reaction-cooldown' : ''} disabled={reactionCooldown} aria-label="Applause" onClick={() => sendReaction('clap')}><IconClap size={16} /></button>
+          <button type="button" className={reactionCooldown ? 'reaction-cooldown' : ''} disabled={reactionCooldown} aria-label="Love" onClick={() => sendReaction('heart')}><IconHeart size={16} /></button>
+          <button type="button" className={reactionCooldown ? 'reaction-cooldown' : ''} disabled={reactionCooldown} aria-label="Fire" onClick={() => sendReaction('fire')}><IconFlame size={16} /></button>
+          <button type="button" className={reactionCooldown ? 'reaction-cooldown' : ''} disabled={reactionCooldown} aria-label="Encore" onClick={() => sendReaction('encore')}><IconMic size={16} /></button>
         </div>
       </div>
 
       <nav className="tab-bar">
         <button type="button" className={tab === 'search' ? 'active' : ''} onClick={() => setTab('search')}>
-          Search
+          Home
         </button>
         <button type="button" className={tab === 'queue' ? 'active' : ''} onClick={() => setTab('queue')}>
           Queue ({state.queue.length})
         </button>
         <button type="button" className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
-          History
+          Insights
         </button>
         <button type="button" className={tab === 'host' ? 'active' : ''} onClick={() => setTab('host')}>
           Host
@@ -614,6 +671,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       {tab === 'search' && (
         <StandaloneSearch
           canPickLocalFiles={role === 'host'}
+          profile={profile}
+          onProfileUpdated={setProfile}
           onAddYouTube={handleAddYouTube}
           onAddLocalFiles={handleAddLocalFiles}
         />
@@ -630,23 +689,13 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       )}
 
       {tab === 'history' && (
-        <div className="card">
-          <strong>Session History ({state.history.length})</strong>
-          {state.history.length === 0 ? (
-            <div className="hint-box">Finish a song to see it here!</div>
-          ) : (
-            <div className="queue-list">
-              {state.history.map((h) => (
-                <div className="track-row" key={`${h.itemId}-${h.completedAt}`}>
-                  <div className="track-meta">
-                    <div className="track-title">{h.title}</div>
-                    <div className="track-sub">{h.singerName} · {h.skipped ? 'Skipped' : 'Completed'}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <UserInsightsPanel
+          profile={profile}
+          onPreview={setInsightPreview}
+          onReserve={(r) => handleAddYouTube(r.videoId, r.title, r.channel, false, r.thumbnailUrl, r.durationSec)}
+          onQuickSearch={() => setTab('search')}
+          onClear={() => setProfile(clearUserProfile())}
+        />
       )}
 
       {tab === 'host' && (
@@ -663,7 +712,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           <div className="search-controls">
             <input
               type="text"
-              placeholder="Join another TV's 5-char code"
+              placeholder="Enter 5-char room code"
               maxLength={6}
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
@@ -672,24 +721,24 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               type="button"
               className="primary"
               disabled={joinCodeInput.trim().length < 4}
-              onClick={() => {
-                const nextCode = joinCodeInput.trim().toUpperCase();
-                setState(createInitialStandaloneState(nextCode));
-                setRole('remote');
-              }}
+              onClick={() => joinRoomByCode(joinCodeInput)}
             >
-              Join TV
+              Join
             </button>
           </div>
+          <button type="button" className="tonal" onClick={() => setShowScanner(true)}>
+            <IconQr size={16} /> Scan QR Code
+          </button>
           {role === 'remote' && (
             <button
               type="button"
               onClick={() => {
                 setState(createInitialStandaloneState(generateRoomCode()));
                 setRole('host');
+                setPeerConnected(true);
               }}
             >
-              Switch Back to Host Here
+              <IconUsers size={15} /> Switch to Host
             </button>
           )}
           <div className="admin-row">
@@ -757,22 +806,12 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
               </button>
               <button
                 type="button"
-                className="icon-btn primary"
+                className="primary"
                 disabled={!state.current}
-                aria-label="Finish and show score"
-                title="Finish & Score"
-                onClick={() => handleCmd('ended')}
-              >
-                <IconAward size={17} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                disabled={!state.current}
-                aria-label="Skip"
+                style={{ height: 38, padding: '0 0.95rem', fontSize: '0.84rem' }}
                 onClick={() => handleCmd('skip')}
               >
-                <IconSkip size={16} />
+                <IconSkip size={15} /> Next
               </button>
             </div>
           </div>
@@ -780,10 +819,11 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       </div>
 
       {reactions.length > 0 && (
-        <div className="tv-reaction-stack">
+        <div className="tv-reaction-stack" aria-live="polite">
           {reactions.map((r) => (
-            <div key={r.id} className="tv-reaction-item">
-              {reactionLabel(r.kind)} · {r.singerName}
+            <div key={r.id} className="meet-reaction-bubble">
+              <ReactionGlyph kind={r.kind} size={16} />
+              <span>{r.singerName}</span>
             </div>
           ))}
         </div>
@@ -801,15 +841,22 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
             setTheme(t);
             applyTheme(t);
           }}
-          onFinish={(name, openTv) => {
-            setSingerName(name);
-            saveSingerName(name);
-            setShowOnboarding(false);
-            if (openTv) onNavigate('/tv');
-          }}
+          onFinish={handleOnboardingFinish}
         />
       )}
-      <ScoreCardOverlay scoreCard={scoreCard} onDone={() => setScoreCard(null)} />
+      <QrScannerSheet
+        open={showScanner}
+        onClose={() => setShowScanner(false)}
+        onScanned={joinRoomByCode}
+      />
+      <SongPreviewSheet
+        track={insightPreview}
+        canPlayNext
+        onClose={() => setInsightPreview(null)}
+        onReserve={(r, playNext) =>
+          handleAddYouTube(r.videoId, r.title, r.channel, playNext, r.thumbnailUrl, r.durationSec)
+        }
+      />
     </div>
   );
 }

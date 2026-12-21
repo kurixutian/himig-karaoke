@@ -7,7 +7,6 @@ import {
   clampTempo,
   clampVolume,
   interleaveFairRotation,
-  pickScoreTagline,
   sanitizeSingerName,
   type ActivePlayerInfo,
   type Capabilities,
@@ -368,8 +367,6 @@ export class RoomStateManager {
   private advanceToNext(skipped: boolean, failed: boolean): void {
     if (this.playback.currentItem) {
       const completed = this.playback.currentItem;
-      const shouldScore = !skipped && !failed;
-      const score = shouldScore ? 78 + (randomBytes(1)[0] % 23) : undefined; // fun 78..100 score
       this.history.unshift({
         itemId: completed.itemId,
         trackId: completed.trackId,
@@ -379,19 +376,8 @@ export class RoomStateManager {
         completedAt: Date.now(),
         skipped,
         failed,
-        score,
       });
       if (this.history.length > 500) this.history.length = 500;
-      if (score !== undefined) {
-        this.cb.onScoreCard?.({
-          itemId: completed.itemId,
-          singerName: completed.singerName,
-          title: completed.title,
-          score,
-          tagline: pickScoreTagline(score),
-          shownAt: Date.now(),
-        });
-      }
     }
 
     const next = this.queue.shift() ?? null;

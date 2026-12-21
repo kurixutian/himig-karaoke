@@ -1,0 +1,152 @@
+import type { YouTubeResult } from '@himig-karaoke/shared';
+import { computeUserInsights, type UserProfileData } from '../lib/userProfile';
+import { IconPlus } from './Icons';
+
+interface UserInsightsPanelProps {
+  profile: UserProfileData;
+  onPreview: (track: YouTubeResult) => void;
+  onReserve: (track: YouTubeResult) => void;
+  onQuickSearch: (term: string) => void;
+  onClear: () => void;
+}
+
+export function UserInsightsPanel({
+  profile,
+  onPreview,
+  onReserve,
+  onQuickSearch,
+  onClear,
+}: UserInsightsPanelProps) {
+  const insights = computeUserInsights(profile);
+
+  return (
+    <div className="search-panel">
+      <div className="bento-grid">
+        <div className="bento-stat featured">
+          <div className="bento-val">{insights.totalPlays}</div>
+          <div className="bento-label">Songs sung</div>
+        </div>
+        <div className="bento-stat">
+          <div className="bento-val">{insights.estimatedMinutes}m</div>
+          <div className="bento-label">Sing time (est.)</div>
+        </div>
+        <div className="bento-stat">
+          <div className="bento-val">{insights.uniqueTracks}</div>
+          <div className="bento-label">Unique tracks</div>
+        </div>
+        <div className="bento-stat">
+          <div className="bento-val">{insights.onRepeatCount}</div>
+          <div className="bento-label">On Repeat (3×+)</div>
+        </div>
+      </div>
+
+      {insights.onRepeat.length > 0 && (
+        <div className="card" style={{ padding: '0.65rem 0.85rem' }}>
+          <div className="feed-section-head">
+            <h3>Your On Repeat</h3>
+            <span>3+ times</span>
+          </div>
+          <div className="result-list">
+            {insights.onRepeat.map((song) => {
+              const asResult: YouTubeResult = {
+                id: `yt_${song.videoId}`,
+                videoId: song.videoId,
+                source: 'youtube',
+                title: song.title,
+                channel: song.channel,
+                durationSec: song.durationSec,
+                thumbnailUrl: song.thumbnailUrl,
+              };
+              return (
+                <div className="song-row" key={song.videoId}>
+                  <button type="button" className="song-hit" onClick={() => onPreview(asResult)}>
+                    <div className="song-thumb" style={{ width: 82, height: 46 }}>
+                      <img src={song.thumbnailUrl} alt="" loading="lazy" />
+                      <span className="song-dur">{song.playCount}×</span>
+                    </div>
+                    <div className="track-meta">
+                      <div className="track-title">{song.title}</div>
+                      <div className="track-sub">{song.channel}</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="reserve-btn"
+                    aria-label={`Reserve ${song.title}`}
+                    onClick={() => onReserve(asResult)}
+                  >
+                    <IconPlus size={16} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {insights.topSearches.length > 0 && (
+        <div className="card">
+          <div className="feed-section-head">
+            <h3>Top Searches</h3>
+            <span>Only on your device</span>
+          </div>
+          <div className="source-chips">
+            {insights.topSearches.map((s) => (
+              <button key={s.query} type="button" className="chip" onClick={() => onQuickSearch(s.query)}>
+                {s.query} · {s.count}×
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="card" style={{ padding: '0.65rem 0.85rem' }}>
+        <div className="feed-section-head">
+          <h3>Recent</h3>
+          <button type="button" className="ghost" style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }} onClick={onClear}>
+            Clear my data
+          </button>
+        </div>
+        {insights.recentPlays.length === 0 ? (
+          <div className="hint-box">Reserve songs to build your personal Himig Insights and On Repeat shelf.</div>
+        ) : (
+          <div className="result-list">
+            {insights.recentPlays.slice(0, 12).map((p, idx) => {
+              const asResult: YouTubeResult = {
+                id: `yt_${p.videoId}`,
+                videoId: p.videoId,
+                source: 'youtube',
+                title: p.title,
+                channel: p.channel,
+                durationSec: null,
+                thumbnailUrl: p.thumbnailUrl,
+              };
+              return (
+                <div className="song-row" key={`${p.videoId}-${p.playedAt}-${idx}`}>
+                  <button type="button" className="song-hit" onClick={() => onPreview(asResult)}>
+                    <div className="song-thumb" style={{ width: 68, height: 38 }}>
+                      <img src={p.thumbnailUrl} alt="" loading="lazy" />
+                    </div>
+                    <div className="track-meta">
+                      <div className="track-title" style={{ WebkitLineClamp: 1 }}>{p.title}</div>
+                      <div className="track-sub">{p.channel}</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="reserve-btn"
+                    style={{ width: 32, height: 32 }}
+                    aria-label={`Reserve ${p.title}`}
+                    onClick={() => onReserve(asResult)}
+                  >
+                    <IconPlus size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
