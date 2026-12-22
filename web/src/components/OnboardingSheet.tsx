@@ -4,7 +4,13 @@ import { MATERIAL_THEMES, type MaterialTheme } from '../hooks/useTheme';
 import { IconMic, IconMonitor, IconQr, IconUsers } from './Icons';
 
 export { MATERIAL_THEMES, applyTheme, loadTheme, type MaterialTheme } from '../hooks/useTheme';
-export type RoomChoice = 'host' | 'join' | 'scan';
+export type RoomChoice = 'resume' | 'host' | 'join' | 'scan';
+
+export interface ResumeRoomInfo {
+  roomCode: string;
+  role: 'host' | 'remote';
+  queueCount: number;
+}
 
 const ONBOARD_KEY = 'himig_ktv_onboarded_v2';
 
@@ -28,6 +34,7 @@ interface OnboardingSheetProps {
   initialName: string;
   initialStep?: 0 | 1 | 2;
   requireChoice?: boolean;
+  resumeRoom?: ResumeRoomInfo | null;
   theme: MaterialTheme;
   onThemeChange: (t: MaterialTheme) => void;
   onFinish: (singerName: string, choice: RoomChoice, roomCode?: string) => void;
@@ -37,6 +44,7 @@ export function OnboardingSheet({
   initialName,
   initialStep = 0,
   requireChoice = false,
+  resumeRoom = null,
   theme,
   onThemeChange,
   onFinish,
@@ -107,13 +115,22 @@ export function OnboardingSheet({
         {step === 2 && !joining && (
           <>
             <div>
-              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>Host or Join a room</h2>
+              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>
+                {resumeRoom ? 'Resume previous room?' : 'Host or Join a room'}
+              </h2>
               <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.86rem', lineHeight: 1.45 }}>
-                Host shows the QR code and room code immediately. Join opens the code box and QR scanner.
+                {resumeRoom
+                  ? `Saved ${resumeRoom.role === 'host' ? 'host' : 'remote'} room ${resumeRoom.roomCode}${resumeRoom.queueCount > 0 ? ` · ${resumeRoom.queueCount} song${resumeRoom.queueCount === 1 ? '' : 's'}` : ''}. Resume or start fresh.`
+                  : 'Host shows the QR code and room code immediately. Join opens the code box and QR scanner.'}
               </p>
             </div>
+            {resumeRoom && (
+              <button type="button" className="primary" style={{ width: '100%' }} onClick={() => finish('resume')}>
+                Resume {resumeRoom.roomCode} ({resumeRoom.role === 'host' ? 'Host' : 'Remote'})
+              </button>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
-              <button type="button" className="primary" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish('host')}>
+              <button type="button" className={resumeRoom ? 'tonal' : 'primary'} style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish('host')}>
                 <IconMonitor size={20} />
                 <span>Host a room</span>
               </button>

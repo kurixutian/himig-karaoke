@@ -56,9 +56,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const room = useStandaloneRoom({ basePrefix, singerName, onSongAdded, onNeedRoom });
 
   useEffect(() => {
-    if (!room.queryCode && !room.restored) setShowOnboarding(true);
+    if (!room.queryCode) setShowOnboarding(true);
     if (room.queryCode) setJoinCodeInput(room.queryCode);
-  }, [room.queryCode, room.restored]);
+  }, [room.queryCode]);
 
   const promoteLocalToOffline = useCallback((track: StandaloneTrack) => {
     if (track.source !== 'local') return;
@@ -135,7 +135,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const handleJoin = (code: string) => { setJoinCodeInput(code.trim().toUpperCase()); room.joinRoomByCode(code); setTab('search'); };
   const handleOnboardingFinish = (name: string, choice: RoomChoice, roomCode?: string) => {
     setSingerName(name); saveSingerName(name); setShowOnboarding(false);
-    if (choice === 'host') { room.hostNewRoom(); onNavigate('/tv'); }
+    if (choice === 'resume') {
+      if (room.resumePendingRoom() === 'host') onNavigate('/tv');
+    } else if (choice === 'host') { room.hostNewRoom(); onNavigate('/tv'); }
     else if (choice === 'scan') setShowScanner(true);
     else if (roomCode) handleJoin(roomCode);
     else setTab('host');
@@ -179,7 +181,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         />
       )}
       {room.actionToast && <div className="toast-banner info" role="status" aria-live="polite"><div>{room.actionToast}</div></div>}
-      {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
+      {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} resumeRoom={room.pendingRoom ? { roomCode: room.pendingRoom.roomCode, role: room.pendingRoom.role, queueCount: room.pendingRoom.queue.length + (room.pendingRoom.current ? 1 : 0) } : null} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
       {showScanner && (
         <Suspense fallback={null}>
           <QrScannerSheet open={showScanner} onClose={() => setShowScanner(false)} onScanned={handleJoin} />

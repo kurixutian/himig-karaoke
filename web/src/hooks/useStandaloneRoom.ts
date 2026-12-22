@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactionEvent, ReactionKind } from '@himig-karaoke/shared';
 import type { AddYouTubeInput, KaraokeCommand, KaraokeTransport } from '../adapters/karaokeTransport';
 import { addTrackToHostState, advanceHostState, applyHostIncomingMessage } from '../lib/hostRoomActions';
-import { clearPersistedRoom, loadPersistedRoom } from '../lib/roomPersistence';
+import { clearPersistedRoom, loadPersistedRoom, type PersistedRoomSnapshot } from '../lib/roomPersistence';
 import { renderQrDataUrl } from '../lib/qr';
 import { getOfflineBlob } from '../lib/offlineMediaCache';
 import {
@@ -15,17 +15,13 @@ import { useStandalonePeers } from './useStandalonePeers';
 
 export type StandaloneRole = 'none' | 'host' | 'remote';
 
-function resolveInitialSession(queryCode: string | null) {
-  if (queryCode) return { role: 'remote' as StandaloneRole, state: createInitialStandaloneState(queryCode), restored: false };
-  const saved = loadPersistedRoom();
-  if (saved) {
-    return {
-      role: saved.role as StandaloneRole,
-      state: { ...createInitialStandaloneState(saved.roomCode), current: saved.current, queue: saved.queue, tempo: saved.tempo, partyMode: saved.partyMode, isPlaying: Boolean(saved.current) },
-      restored: true,
-    };
-  }
-  return { role: 'none' as StandaloneRole, state: createInitialStandaloneState(generateRoomCode()), restored: false };
+function resolveInitialSession(queryCode: string | null): {
+  role: StandaloneRole;
+  state: StandaloneState;
+  pendingRoom: PersistedRoomSnapshot | null;
+} {
+  if (queryCode) return { role: 'remote', state: createInitialStandaloneState(queryCode), pendingRoom: null };
+  return { role: 'none', state: createInitialStandaloneState(generateRoomCode()), pendingRoom: loadPersistedRoom() };
 }
 
 export function useStandaloneRoom(params: {
@@ -39,6 +35,7 @@ export function useStandaloneRoom(params: {
   const initial = useMemo(() => resolveInitialSession(queryCode), [queryCode]);
 
   const [role, setRole] = useState<StandaloneRole>(initial.role);
+  const [pendingRoom, setPendingRoom] = useState<PersistedRoomSnapshot | null>(initial.pendingRoom);
   const [state, setState] = useState<StandaloneState>(initial.state);
   const [peerId, setPeerId] = useState<string>('remote');
   const [peerStatus, setPeerStatus] = useState(initial.role === 'none' ? 'Not in a room' : 'Connecting...');
@@ -220,14 +217,24 @@ export function useStandaloneRoom(params: {
     peersRef.current.broadcast({ type: 'reaction', reaction: r });
   }, [reactionCooldown, role, singerName, schedule, flashToast, showReaction]);
 
-  const hostNewRoom = useCallback(() => { blobs.revokeAll(); setState(createInitialStandaloneState(generateRoomCode())); setRole('host'); setPeerConnected(true); }, [blobs]);
+  const resumePendingRoom = useCallback((): StandaloneRole | null => {
+    if (!pendingRoom) return null;
+    blobs.revokeAll();
+    setState({ ...createInitialStandaloneState(pendingRoom.roomCode), current: pendingRoom.current, queue: pendingRoom.queue, tempo: pendingRoom.tempo, partyMode: pendingRoom.partyMode, isPlaying: Boolean(pendingRoom.current) });
+    setRole(pendingRoom.role);
+    setPeerConnected(pendingRoom.role === 'host');
+    setPeerStatus(pendingRoom.role === 'host' ? 'Host ready' : 'Connecting...');
+    setPendingRoom(null);
+    return pendingRoom.role;
+  }, [blobs, pendingRoom]);
+  const hostNewRoom = useCallback(() => { blobs.revokeAll(); setPendingRoom(null); setState(createInitialStandaloneState(generateRoomCode())); setRole('host'); setPeerConnected(true); }, [blobs]);
   const joinRoomByCode = useCallback((code: string) => {
     const clean = code.trim().toUpperCase();
     if (clean.length < 4) return;
-    blobs.revokeAll(); setState(createInitialStandaloneState(clean)); setPeerConnected(false); setPeerStatus('Connecting...'); setRole('remote'); flashToast(`Joining room ${clean}...`);
+    blobs.revokeAll(); setPendingRoom(null); setState(createInitialStandaloneState(clean)); setPeerConnected(false); setPeerStatus('Connecting...'); setRole('remote'); flashToast(`Joining room ${clean}...`);
   }, [blobs, flashToast]);
   const leaveRoom = useCallback(() => {
-    peersRef.current.stopAll(); blobs.revokeAll(); clearPersistedRoom(); setRole('none'); setPeerConnected(false); setPeerStatus('Not in a room'); setState(createInitialStandaloneState(generateRoomCode()));
+    peersRef.current.stopAll(); blobs.revokeAll(); clearPersistedRoom(); setPendingRoom(null); setRole('none'); setPeerConnected(false); setPeerStatus('Not in a room'); setState(createInitialStandaloneState(generateRoomCode()));
   }, [blobs]);
   const advanceEnded = useCallback(() => {
     const { nextState, revokedUrl } = advanceHostState(stateRef.current, false);
@@ -242,9 +249,9 @@ export function useStandaloneRoom(params: {
   }), [role, state, peerConnected, peerStatus, currentClientId, canManageAll, addYouTube, addLocalFiles, removeQueueItem, moveQueueItem, command, setTempo, sendReaction, setPartyMode]);
 
   return {
-    queryCode, restored: initial.restored, role, state, currentClientId, canManageAll,
+    queryCode, pendingRoom, role, state, currentClientId, canManageAll,
     peerStatus, peerConnected, actionToast, reactions, reactionCooldown, availableRates, setAvailableRates,
-    qrDataUrl, qrUrl, videoRef, transport, hostNewRoom, joinRoomByCode, leaveRoom, advanceEnded,
+    qrDataUrl, qrUrl, videoRef, transport, resumePendingRoom, hostNewRoom, joinRoomByCode, leaveRoom, advanceEnded,
     addYouTube, addLocalFiles, addCachedLocalTrack, getLocalBlobFile: blobs.getFile, removeQueueItem, moveQueueItem, command, setTempo, sendReaction, setPartyMode,
     reportProgress, setHostPlaying, flashToast,
   };
