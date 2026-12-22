@@ -26,6 +26,10 @@ export function QrScannerSheet({ open, onClose, onScanned }: QrScannerSheetProps
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const onScannedRef = useRef(onScanned);
+  onCloseRef.current = onClose;
+  onScannedRef.current = onScanned;
   const [error, setError] = useState<string | null>(null);
   useFocusTrap(open, sheetRef, onClose);
 
@@ -38,8 +42,8 @@ export function QrScannerSheet({ open, onClose, onScanned }: QrScannerSheetProps
 
     const finish = (code: string) => {
       active = false;
-      onScanned(code);
-      onClose();
+      onScannedRef.current(code);
+      onCloseRef.current();
     };
 
     const start = async () => {
@@ -87,8 +91,9 @@ export function QrScannerSheet({ open, onClose, onScanned }: QrScannerSheetProps
             }
             const canvas = canvasRef.current;
             if (canvas && video.videoWidth > 0 && video.videoHeight > 0) {
-              canvas.width = video.videoWidth;
-              canvas.height = video.videoHeight;
+              const scale = Math.min(1, 640 / video.videoWidth);
+              canvas.width = Math.round(video.videoWidth * scale);
+              canvas.height = Math.round(video.videoHeight * scale);
               const ctx = canvas.getContext('2d', { willReadFrequently: true });
               if (ctx) {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -119,7 +124,7 @@ export function QrScannerSheet({ open, onClose, onScanned }: QrScannerSheetProps
       window.cancelAnimationFrame(rafId);
       if (stream) stream.getTracks().forEach((t) => t.stop());
     };
-  }, [open, onClose, onScanned]);
+  }, [open]);
 
   if (!open) return null;
 
