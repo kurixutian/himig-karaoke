@@ -165,7 +165,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       ) : (
         <StandaloneRemoteView
           role={room.role} state={room.state} currentClientId={room.currentClientId} canManageAll={room.canManageAll}
-          tab={tab} singerName={singerName} peerConnected={room.peerConnected} peerStatus={room.peerStatus}
+          tab={tab} singerName={singerName} peerConnected={room.peerConnected} peerStatus={room.peerStatus} peerDiagnostic={room.peerDiagnostic}
           reactionCooldown={room.reactionCooldown} reactions={room.reactions} qrDataUrl={room.qrDataUrl} qrUrl={room.qrUrl} joinCodeInput={joinCodeInput}
           showTune={showTune} localPitch={localPitch} availableRates={room.availableRates} theme={theme} amoled={amoled} profile={profile} videoRef={room.videoRef}
           onTabChange={setTab} onSingerNameChange={setSingerName} onJoinCodeInputChange={setJoinCodeInput}

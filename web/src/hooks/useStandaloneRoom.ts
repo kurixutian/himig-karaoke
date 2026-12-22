@@ -42,6 +42,7 @@ export function useStandaloneRoom(params: {
   const [connectAttempt, setConnectAttempt] = useState(0);
   const [peerId, setPeerId] = useState<string>('remote');
   const [peerStatus, setPeerStatus] = useState(initial.role === 'none' ? 'Not in a room' : 'Connecting...');
+  const [peerDiagnostic, setPeerDiagnostic] = useState('');
   const [peerConnected, setPeerConnected] = useState(false);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
@@ -148,7 +149,7 @@ export function useStandaloneRoom(params: {
 
   const { hostPeerRef, remotePeerRef } = useStandalonePeers({
     role, state, connectAttempt, onHostMessage: handleIncomingHostMsg, onPeerOpen, onUpdateHostState: updateHostState,
-    onRemoteState: setState, onRemoteProgress, onReaction: showReaction, onPeerId: setPeerId, onStatus, onToast: flashToast,
+    onRemoteState: setState, onRemoteProgress, onReaction: showReaction, onPeerId: setPeerId, onStatus, onDiagnostic: setPeerDiagnostic, onToast: flashToast,
   });
 
   peersRef.current = {
@@ -272,7 +273,7 @@ export function useStandaloneRoom(params: {
 
   return {
     queryCode, pendingRoom, role, state, currentClientId, canManageAll,
-    peerStatus, peerConnected, actionToast, reactions, reactionCooldown, availableRates, setAvailableRates,
+    peerStatus, peerDiagnostic, peerConnected, actionToast, reactions, reactionCooldown, availableRates, setAvailableRates,
     qrDataUrl, qrUrl, videoRef, transport, resumePendingRoom, hostNewRoom, joinRoomByCode, retryConnection, leaveRoom, advanceEnded,
     addYouTube, addLocalFiles, addCachedLocalTrack, getLocalBlobFile: blobs.getFile, removeQueueItem, moveQueueItem, command, setTempo, sendReaction, setPartyMode,
     reportProgress, setHostPlaying, flashToast,

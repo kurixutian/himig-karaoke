@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BrowserRemotePeer,
+  P2P_ICE_SERVERS,
   REMOTE_HANDSHAKE_TIMEOUT_MS,
+  REMOTE_ICE_DISCONNECT_GRACE_MS,
   REMOTE_RECONNECT_DELAYS_MS,
   loadPeerCtor,
   resetPeerCtorCache,
@@ -228,5 +230,127 @@ describe('Bugfix Pass 1 regressions', () => {
     const profile = loadUserProfile();
     expect(Object.keys(profile.songs)).toEqual(['loc_mysong_123']);
     expect(profile.songs.loc_mysong_123.validPlayCount).toBe(1);
+  });
+
+  it('P2P_ICE_SERVERS includes Google, Twilio, and Cloudflare STUN servers', () => {
+    const urls = P2P_ICE_SERVERS.map((s) => s.urls);
+    expect(urls).toContain('stun:stun.l.google.com:19302');
+    expect(urls).toContain('stun:stun2.l.google.com:19302');
+    expect(urls).toContain('stun:global.stun.twilio.com:3478');
+    expect(urls).toContain('stun:stun.cloudflare.com:3478');
+  });
+
+  it('does not prematurely kill handshake on transient ICE checking/disconnected and avoids recursive cleanupPeer retries', async () => {
+    vi.useFakeTimers();
+    const statuses: Array<{ ok: boolean; status: string }> = [];
+    const diags: string[] = [];
+    let peerCount = 0;
+    let activeConn: (FakeEmitter & { open: boolean; close: ReturnType<typeof vi.fn> }) | null = null;
+
+    class MockPeer extends FakeEmitter {
+      destroyed = false;
+      constructor() {
+        super();
+        peerCount += 1;
+        queueMicrotask(() => this.emit('open', `p_${peerCount}`));
+      }
+      connect() {
+        const conn = Object.assign(new FakeEmitter(), {
+          open: false,
+          close: vi.fn(() => {
+            // Simulate PeerJS synchronously firing close during cleanupPeer()
+            conn.emit('close');
+          }),
+          send: vi.fn(),
+        });
+        activeConn = conn;
+        return conn;
+      }
+      destroy() {
+        this.destroyed = true;
+        this.emit('disconnected');
+      }
+    }
+
+    await loadPeerCtor(async () => ({ default: MockPeer as unknown as Awaited<ReturnType<typeof loadPeerCtor>> }));
+
+    const remote = new BrowserRemotePeer(
+      'FSHEF',
+      () => undefined,
+      (ok, status) => statuses.push({ ok, status }),
+      undefined,
+      (summary) => diags.push(summary),
+    );
+    remote.connect();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(peerCount).toBe(1);
+
+    // Transient checking & disconnected should NOT trigger immediate retry
+    activeConn!.emit('iceStateChanged', 'checking');
+    activeConn!.emit('iceStateChanged', 'disconnected');
+    vi.advanceTimersByTime(REMOTE_ICE_DISCONNECT_GRACE_MS - 500);
+    expect(activeConn!.close).not.toHaveBeenCalled();
+
+    // Recovering to connected cancels grace timer
+    activeConn!.emit('iceStateChanged', 'connected');
+    activeConn!.open = true;
+    activeConn!.emit('open');
+    vi.advanceTimersByTime(REMOTE_ICE_DISCONNECT_GRACE_MS + 1000);
+    expect(peerCount).toBe(1);
+    expect(statuses[statuses.length - 1]).toEqual({ ok: true, status: 'Connected' });
+
+    // Stopping cleanly must NOT trigger recursive scheduleRetry() even when close() emits 'close'
+    remote.stop();
+    vi.advanceTimersByTime(10_000);
+    expect(peerCount).toBe(1);
+    expect(diags.some((d) => d.includes('ICE: connected'))).toBe(true);
+  });
+
+  it('surfaces explicit peer-unavailable diagnostic message instead of generic Reconnecting', async () => {
+    vi.useFakeTimers();
+    const statuses: Array<{ ok: boolean; status: string }> = [];
+    const diags: string[] = [];
+    const peers: Array<FakeEmitter> = [];
+
+    class MockPeer extends FakeEmitter {
+      destroyed = false;
+      constructor() {
+        super();
+        peers.push(this);
+        queueMicrotask(() => this.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer' }));
+      }
+      connect() {
+        return Object.assign(new FakeEmitter(), { open: false, close: vi.fn(), send: vi.fn() });
+      }
+      destroy() {
+        this.destroyed = true;
+      }
+    }
+
+    await loadPeerCtor(async () => ({ default: MockPeer as unknown as Awaited<ReturnType<typeof loadPeerCtor>> }));
+    const remote = new BrowserRemotePeer(
+      'FSHEF',
+      () => undefined,
+      (ok, status) => statuses.push({ ok, status }),
+      undefined,
+      (summary) => diags.push(summary),
+    );
+    remote.connect();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(statuses[statuses.length - 1]).toEqual({ ok: false, status: 'Host not found (FSHEF)' });
+    expect(diags[diags.length - 1]).toContain('peer-unavailable');
+
+    for (const delay of REMOTE_RECONNECT_DELAYS_MS) {
+      vi.advanceTimersByTime(delay);
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(statuses[statuses.length - 1]).toEqual({
+      ok: false,
+      status: 'Room FSHEF not found on signaling server',
+    });
+    remote.stop();
   });
 });

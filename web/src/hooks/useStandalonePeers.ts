@@ -22,6 +22,7 @@ interface UseStandalonePeersParams {
   onReaction: (reaction: ReactionEvent) => void;
   onPeerId: (id: string) => void;
   onStatus: (connected: boolean, status: string) => void;
+  onDiagnostic?: (summary: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -37,6 +38,7 @@ export function useStandalonePeers({
   onReaction,
   onPeerId,
   onStatus,
+  onDiagnostic,
   onToast,
 }: UseStandalonePeersParams) {
   const hostPeerRef = useRef<BrowserHostPeer | null>(null);
@@ -50,6 +52,7 @@ export function useStandalonePeers({
     onReaction,
     onPeerId,
     onStatus,
+    onDiagnostic,
     onToast,
   });
   cbRef.current = {
@@ -61,6 +64,7 @@ export function useStandalonePeers({
     onReaction,
     onPeerId,
     onStatus,
+    onDiagnostic,
     onToast,
   };
 
@@ -77,6 +81,7 @@ export function useStandalonePeers({
         cbRef.current.onToast(`Previous code busy — moved to ${fresh}`);
       },
       (peerId) => cbRef.current.onPeerOpen(peerId),
+      (summary) => cbRef.current.onDiagnostic?.(summary),
     );
     hostPeerRef.current = peer;
     peer.start();
@@ -98,6 +103,7 @@ export function useStandalonePeers({
       },
       (ok, status) => cbRef.current.onStatus(ok, status),
       (id) => cbRef.current.onPeerId(id),
+      (summary) => cbRef.current.onDiagnostic?.(summary),
     );
     remotePeerRef.current = peer;
     peer.connect();
