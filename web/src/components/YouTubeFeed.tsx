@@ -9,7 +9,7 @@ import {
   saveRecommendationCache,
   type UserProfileData,
 } from '../lib/userProfile';
-import { searchYouTubeBrowser } from '../lib/webYoutube';
+import { filterBlockedVideos, searchYouTubeBrowser } from '../lib/webYoutube';
 import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './Icons';
 
 interface YouTubeFeedProps {
@@ -36,7 +36,7 @@ export function YouTubeFeed({
 }: YouTubeFeedProps) {
   const [activeMood, setActiveMood] = useState('For You');
   const [refreshTick, setRefreshTick] = useState(0);
-  const [items, setItems] = useState<YouTubeResult[]>(() => profile.recCache?.items ?? []);
+  const [items, setItems] = useState<YouTubeResult[]>(() => filterBlockedVideos(profile.recCache?.items ?? []));
   const [loading, setLoading] = useState(false);
   const insights = computeUserInsights(profile);
 
@@ -52,7 +52,7 @@ export function YouTubeFeed({
       cached.items.length > 0 &&
       Date.now() - cached.fetchedAt < REC_CACHE_TTL_MS
     ) {
-      setItems(cached.items);
+      setItems(filterBlockedVideos(cached.items));
       return;
     }
 
