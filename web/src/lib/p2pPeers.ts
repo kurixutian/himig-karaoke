@@ -22,6 +22,7 @@ function loadPeerCtor(): Promise<typeof Peer> {
 export class BrowserHostPeer {
   private peer: Peer | null = null;
   private readonly conns = new Map<string, DataConnection>();
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
 
   constructor(
@@ -43,27 +44,46 @@ export class BrowserHostPeer {
           });
           this.peer = peer;
 
-          peer.on('open', () => this.onStatus('P2P Ready — scan QR from any phone'));
+          peer.on('open', () => {
+            if (this.stopped) return;
+            if (this.reconnectTimer !== null) {
+              clearTimeout(this.reconnectTimer);
+              this.reconnectTimer = null;
+            }
+            this.onStatus('P2P Ready — scan QR from any phone');
+          });
           peer.on('disconnected', () => {
+            if (this.stopped || peer.destroyed) return;
             this.onStatus('Reconnecting...');
-            try { peer.reconnect(); } catch { /* ignore */ }
+            if (this.reconnectTimer !== null) return;
+            this.reconnectTimer = setTimeout(() => {
+              this.reconnectTimer = null;
+              if (this.stopped || peer.destroyed || !peer.disconnected) return;
+              try { peer.reconnect(); } catch { /* ignore */ }
+            }, 1200);
           });
           peer.on('connection', (conn) => {
+            if (this.stopped) {
+              try { conn.close(); } catch { /* ignore */ }
+              return;
+            }
             conn.on('open', () => {
+              if (this.stopped) return;
               this.conns.set(conn.peer, conn);
               this.onPeerCount(this.conns.size);
             });
             conn.on('data', (raw) => {
-              if (raw && typeof raw === 'object') this.onMessage(raw as P2PMessage, conn.peer);
+              if (!this.stopped && raw && typeof raw === 'object') this.onMessage(raw as P2PMessage, conn.peer);
             });
             const drop = () => {
               this.conns.delete(conn.peer);
-              this.onPeerCount(this.conns.size);
+              if (!this.stopped) this.onPeerCount(this.conns.size);
             };
             conn.on('close', drop);
             conn.on('error', drop);
           });
           peer.on('error', (err) => {
+            if (this.stopped) return;
             const type = (err as { type?: string } | undefined)?.type;
             if (type === 'unavailable-id' && this.onUnavailableId) {
               this.onUnavailableId();
@@ -101,6 +121,10 @@ export class BrowserHostPeer {
 
   stop(): void {
     this.stopped = true;
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     for (const conn of this.conns.values()) {
       try { conn.close(); } catch { /* ignore */ }
     }
