@@ -14,6 +14,40 @@ const KARAOKE_NEG_RE = /\b(official\s*(music\s*)?video|official\s*audio|vevo|rea
 
 const instanceCooldownUntil = new Map<string, number>();
 
+const BLOCKED_YT_KEY = 'himig_ktv_blocked_yt_v1';
+const MAX_BLOCKED_YT = 500;
+
+export function loadBlockedVideoIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(BLOCKED_YT_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((id): id is string => typeof id === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markVideoIdBlocked(videoId: string): void {
+  const clean = videoId.trim();
+  if (!clean) return;
+  try {
+    const next = loadBlockedVideoIds();
+    next.delete(clean);
+    next.add(clean);
+    const trimmed = Array.from(next).slice(-MAX_BLOCKED_YT);
+    localStorage.setItem(BLOCKED_YT_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function filterBlockedVideos(items: YouTubeResult[]): YouTubeResult[] {
+  const blocked = loadBlockedVideoIds();
+  if (blocked.size === 0) return items;
+  return items.filter((item) => !blocked.has(item.videoId));
+}
+
 export function resetPipedCooldowns(): void {
   instanceCooldownUntil.clear();
 }
@@ -217,7 +251,8 @@ export async function searchYouTubeBrowser(
     raw = [...raw, ...extra.filter((r) => !seen.has(r.videoId))];
   }
 
-  const ranked = rankKaraoke(raw, karaokeOnly).slice(0, 14);
+  const unblocked = filterBlockedVideos(raw);
+  const ranked = rankKaraoke(unblocked, karaokeOnly).slice(0, 14);
   return {
     results: ranked,
     fallbackUrl,

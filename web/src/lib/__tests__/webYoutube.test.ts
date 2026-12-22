@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   extractYouTubeVideoId,
   fetchPiped,
+  filterBlockedVideos,
   isKaraokeTrack,
+  markVideoIdBlocked,
   resetPipedCooldowns,
 } from '../webYoutube';
 
@@ -101,5 +103,24 @@ describe('webYoutube', () => {
       now: () => clock,
     });
     expect(calls).toHaveLength(2);
+  });
+
+  it('persists blocked video IDs and filters them from results', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    });
+    try {
+      markVideoIdBlocked('blocked1234');
+      const items = [
+        { id: 'yt_blocked1234', videoId: 'blocked1234', source: 'youtube' as const, title: 'Blocked', channel: 'Sing King', durationSec: 200, thumbnailUrl: '' },
+        { id: 'yt_allowed1234', videoId: 'allowed1234', source: 'youtube' as const, title: 'Allowed', channel: 'Karaoke', durationSec: 200, thumbnailUrl: '' },
+      ];
+      expect(filterBlockedVideos(items).map((i) => i.videoId)).toEqual(['allowed1234']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

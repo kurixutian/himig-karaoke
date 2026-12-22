@@ -39,6 +39,9 @@ export function EmbedErrorOverlay({
     <div className="himig-error-overlay" role="alert">
       <h3>{error.title}</h3>
       <p>{error.detail}</p>
+      {videoId && (error.code === 100 || error.code === 101 || error.code === 150) && (
+        <p style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>Hidden from future searches.</p>
+      )}
       {hasNext && !cancelled && (
         <p style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>
           Skipping to next song in <strong className="tabular">{countdown}s</strong>…

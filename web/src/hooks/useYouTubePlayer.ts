@@ -6,6 +6,7 @@ import {
   type ClassifiedYouTubeError,
   type YtPlayerInstance,
 } from '../lib/youtubeApi';
+import { markVideoIdBlocked } from '../lib/webYoutube';
 
 export interface UseYouTubePlayerOptions {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -198,7 +199,11 @@ export function useYouTubePlayer({
               setIsBuffering(false);
               setIsPlaying(false);
               setNeedsUserTap(false);
-              setError(classifyYouTubeError(Number(data)));
+              const code = Number(data);
+              if (videoId && (code === 100 || code === 101 || code === 150)) {
+                markVideoIdBlocked(videoId);
+              }
+              setError(classifyYouTubeError(code));
             },
           },
         });
