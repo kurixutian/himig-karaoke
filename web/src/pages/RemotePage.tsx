@@ -218,7 +218,7 @@ export function RemotePage({ onNavigate }: { onNavigate: (path: string) => void 
     <div className="remote-shell">
       <header className="remote-header">
         <div className="remote-brand">
-          <span className="brand-mark"><IconMic size={16} /></span>
+          <span className="brand-mark"><img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Himig Karaoke" /></span>
           <div className="remote-brand-text">
             <strong>Himig Karaoke</strong>
             <span>

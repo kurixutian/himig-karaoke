@@ -1,8 +1,10 @@
-const CACHE = 'himig-karaoke-v1';
+const CACHE = 'himig-karaoke-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest']).catch(() => undefined)));
+  event.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './favicon.png', './icon-192.png']).catch(() => undefined)),
+  );
 });
 
 self.addEventListener('activate', (event) => {

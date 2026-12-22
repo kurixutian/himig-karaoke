@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { MATERIAL_THEMES, type MaterialTheme } from '../hooks/useTheme';
-import { IconMic, IconMonitor, IconQr, IconUsers } from './Icons';
+import { IconMonitor, IconQr, IconUsers } from './Icons';
 
 export { MATERIAL_THEMES, applyTheme, loadTheme, type MaterialTheme } from '../hooks/useTheme';
 export type RoomChoice = 'resume' | 'host' | 'join' | 'scan';
@@ -67,8 +67,8 @@ export function OnboardingSheet({
         {step === 0 && (
           <>
             <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <span className="brand-mark" style={{ width: 52, height: 52, borderRadius: 18 }}>
-                <IconMic size={26} />
+              <span className="brand-mark" style={{ width: 52, height: 52, borderRadius: 16 }}>
+                <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Himig Karaoke" />
               </span>
             </div>
             <div>
