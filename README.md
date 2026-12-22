@@ -1,6 +1,9 @@
 # Himig Karaoke
 
-**[Open Himig Karaoke](https://kurixutian.github.io/himig-karaoke/)** — `https://kurixutian.github.io/himig-karaoke/`
+[![Open Himig Karaoke](https://img.shields.io/badge/Open_Himig_Karaoke-Launch_App-2f855a?style=for-the-badge)](https://kurixutian.github.io/himig-karaoke/)
+
+> [!TIP]
+> **Live Web App:** [https://kurixutian.github.io/himig-karaoke/](https://kurixutian.github.io/himig-karaoke/)
 
 **Zero-Docker, local-first karaoke system** for browsers, phones, and budget Android TV boxes (including **TV98 Android 13** and older Android TVs).
 
