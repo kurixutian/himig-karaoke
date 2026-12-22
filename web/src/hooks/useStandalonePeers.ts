@@ -13,7 +13,6 @@ import type { StandaloneRole } from './useStandaloneRoom';
 interface UseStandalonePeersParams {
   role: StandaloneRole;
   state: StandaloneState;
-  stateRef: { current: StandaloneState };
   onHostMessage: (msg: P2PMessage, senderPeerId?: string) => void;
   onUpdateHostState: (updater: (prev: StandaloneState) => StandaloneState) => void;
   onRemoteState: (next: StandaloneState) => void;
@@ -27,7 +26,6 @@ interface UseStandalonePeersParams {
 export function useStandalonePeers({
   role,
   state,
-  stateRef,
   onHostMessage,
   onUpdateHostState,
   onRemoteState,
@@ -39,18 +37,38 @@ export function useStandalonePeers({
 }: UseStandalonePeersParams) {
   const hostPeerRef = useRef<BrowserHostPeer | null>(null);
   const remotePeerRef = useRef<BrowserRemotePeer | null>(null);
+  const cbRef = useRef({
+    onHostMessage,
+    onUpdateHostState,
+    onRemoteState,
+    onRemoteProgress,
+    onReaction,
+    onPeerId,
+    onStatus,
+    onToast,
+  });
+  cbRef.current = {
+    onHostMessage,
+    onUpdateHostState,
+    onRemoteState,
+    onRemoteProgress,
+    onReaction,
+    onPeerId,
+    onStatus,
+    onToast,
+  };
 
   useEffect(() => {
-    if (role !== 'host') return;
+    if (role !== 'host' || !state.roomCode) return;
     const peer = new BrowserHostPeer(
-      stateRef.current.roomCode,
-      onHostMessage,
-      (count) => onUpdateHostState((prev) => ({ ...prev, connectedPeers: count })),
-      (status) => onStatus(true, status),
+      state.roomCode,
+      (msg, peerId) => cbRef.current.onHostMessage(msg, peerId),
+      (count) => cbRef.current.onUpdateHostState((prev) => ({ ...prev, connectedPeers: count })),
+      (status) => cbRef.current.onStatus(true, status),
       () => {
         const fresh = generateRoomCode();
-        onUpdateHostState((prev) => ({ ...prev, roomCode: fresh }));
-        onToast(`Previous code busy — moved to ${fresh}`);
+        cbRef.current.onUpdateHostState((prev) => ({ ...prev, roomCode: fresh }));
+        cbRef.current.onToast(`Previous code busy — moved to ${fresh}`);
       },
     );
     hostPeerRef.current = peer;
@@ -59,20 +77,20 @@ export function useStandalonePeers({
       peer.stop();
       hostPeerRef.current = null;
     };
-  }, [role, state.roomCode, stateRef, onHostMessage, onUpdateHostState, onStatus, onToast]);
+  }, [role, state.roomCode]);
 
   useEffect(() => {
     if (role !== 'remote' || !state.roomCode) return;
     const peer = new BrowserRemotePeer(
       state.roomCode,
       (msg) => {
-        if (msg.type === 'state') onRemoteState(msg.state);
-        else if (msg.type === 'progress') onRemoteProgress?.(msg.positionSec, msg.durationSec, msg.isPlaying);
-        else if (msg.type === 'reaction') onReaction(msg.reaction);
-        else if (msg.type === 'notice') onToast(msg.message);
+        if (msg.type === 'state') cbRef.current.onRemoteState(msg.state);
+        else if (msg.type === 'progress') cbRef.current.onRemoteProgress?.(msg.positionSec, msg.durationSec, msg.isPlaying);
+        else if (msg.type === 'reaction') cbRef.current.onReaction(msg.reaction);
+        else if (msg.type === 'notice') cbRef.current.onToast(msg.message);
       },
-      onStatus,
-      onPeerId,
+      (ok, status) => cbRef.current.onStatus(ok, status),
+      (id) => cbRef.current.onPeerId(id),
     );
     remotePeerRef.current = peer;
     peer.connect();
@@ -80,7 +98,7 @@ export function useStandalonePeers({
       peer.stop();
       remotePeerRef.current = null;
     };
-  }, [role, state.roomCode, onRemoteState, onRemoteProgress, onReaction, onStatus, onPeerId, onToast]);
+  }, [role, state.roomCode]);
 
   useEffect(() => {
     if (role === 'none') return;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 /**
  * Tracks object URLs created via URL.createObjectURL and keeps temporary in-memory
@@ -45,5 +45,5 @@ export function useLocalBlobs() {
 
   useEffect(() => revokeAll, [revokeAll]);
 
-  return { create, getFile, revoke, revokeAll };
+  return useMemo(() => ({ create, getFile, revoke, revokeAll }), [create, getFile, revoke, revokeAll]);
 }

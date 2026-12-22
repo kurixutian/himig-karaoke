@@ -133,7 +133,7 @@ export function useStandaloneRoom(params: {
   }, []);
 
   const { hostPeerRef, remotePeerRef } = useStandalonePeers({
-    role, state, stateRef, onHostMessage: handleIncomingHostMsg, onUpdateHostState: updateHostState,
+    role, state, onHostMessage: handleIncomingHostMsg, onUpdateHostState: updateHostState,
     onRemoteState: setState, onRemoteProgress, onReaction: showReaction, onPeerId: setPeerId, onStatus, onToast: flashToast,
   });
 
