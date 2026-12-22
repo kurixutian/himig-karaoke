@@ -37,18 +37,47 @@ jobs:
           npm run build:shared
           npm run build:web
 
-      - name: Run Android unit tests & assemble debug APK
+      - name: Decode release keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
+            echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Android unit tests & assemble APK
         working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            ./gradlew testDebugUnitTest assembleRelease --no-daemon
+          else
+            ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          fi
 
       - name: Rename APK for release
         id: apk
         run: |
           TAG="${GITHUB_REF_NAME:-dev}"
-          OUT="android/app/build/outputs/apk/debug/HimigKaraoke-${TAG}-debug.apk"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "$OUT"
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            OUT="android/app/build/outputs/apk/release/HimigKaraoke-${TAG}.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
+          else
+            OUT="android/app/build/outputs/apk/debug/HimigKaraoke-${TAG}-debug.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$OUT"
+          fi
           echo "path=$OUT" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
