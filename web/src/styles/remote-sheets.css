@@ -25,7 +25,7 @@
   min-height: 46px;
   padding: 0 1rem;
   border-radius: 14px;
-  background: var(--surface-hi, var(--surface));
+  background: var(--surface-2);
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 650;

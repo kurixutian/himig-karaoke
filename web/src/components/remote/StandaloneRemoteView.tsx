@@ -44,6 +44,7 @@ interface StandaloneRemoteViewProps {
   onSingerNameChange: (name: string) => void;
   onJoinCodeInputChange: (val: string) => void;
   onJoinRoom: (code: string) => void;
+  onRetryConnection: () => void;
   onSwitchToHost: () => void;
   onLeaveRoom: () => void;
   onTogglePartyMode: (enabled: boolean) => void;
@@ -55,7 +56,7 @@ interface StandaloneRemoteViewProps {
   onReserveCached?: (stat: UserSongStat) => void;
   onPreview: (track: YouTubeResult) => void;
   onClearProfile: () => void;
-  onAddYouTube: (videoId: string, title: string, channel: string, playNext: boolean, thumbnailUrl?: string, durationSec?: number | null) => void;
+  onAddYouTube: (videoId: string, title: string, channel: string, playNext: boolean, thumbnailUrl?: string, durationSec?: number | null) => boolean;
   onAddLocalFiles: (files: FileList) => void;
   onRemove: (id: string) => Promise<void>;
   onMove: (id: string, dir: -1 | 1) => Promise<void>;
@@ -77,6 +78,7 @@ interface StandaloneRemoteViewProps {
 
 export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
   const [videoCollapsed, setVideoCollapsed] = useState(false);
+  const [pendingSearchQuery, setPendingSearchQuery] = useState<string | null>(null);
   const showHostStage = p.role === 'host' && Boolean(p.state.current);
   const showQuickStrip = p.tab === 'search' || p.tab === 'queue';
 
@@ -96,6 +98,11 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
           </div>
         </div>
         <div className="remote-header-actions">
+          {p.role === 'remote' && !p.peerConnected && (
+            <button type="button" className="tonal" onClick={p.onRetryConnection} aria-label="Retry connection" title="Retry connection">
+              Retry
+            </button>
+          )}
           <button type="button" onClick={p.onOpenScanner} aria-label="Scan QR code" title="Scan QR">
             <IconQr size={17} /> <span className="action-label">Scan</span>
           </button>
@@ -132,6 +139,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
                   localPitch={p.localPitch}
                   seekSeq={p.state.seekSeq}
                   seekTargetSec={p.state.seekTargetSec}
+                  initialPositionSec={p.state.positionSec ?? 0}
                   videoRef={p.videoRef}
                   onEnded={p.onEnded}
                   onSkip={() => p.onCommand('skip')}
@@ -184,6 +192,8 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             <StandaloneSearch
               canPickLocalFiles={p.role === 'host'}
               roomNowPlayingTitle={p.state.current?.title ?? null}
+              pendingSearchQuery={pendingSearchQuery}
+              onConsumePendingSearch={() => setPendingSearchQuery(null)}
               profile={p.profile}
               onProfileUpdated={p.onProfileUpdated}
               onToggleFavorite={p.onToggleFavorite}
@@ -206,7 +216,10 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
                 onToggleFavorite={p.onToggleFavorite}
                 onTogglePin={p.onTogglePin}
                 onProfileUpdated={p.onProfileUpdated}
-                onQuickSearch={() => p.onTabChange('search')}
+                onQuickSearch={(term) => {
+                  setPendingSearchQuery(term);
+                  p.onTabChange('search');
+                }}
                 onClear={p.onClearProfile}
               />
             </Suspense>
@@ -217,7 +230,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus}
               connectedPeers={p.state.connectedPeers} queueLength={p.state.queue.length} hasCurrent={Boolean(p.state.current)}
               partyMode={p.state.partyMode} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} theme={p.theme} amoled={p.amoled}
-              onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onTogglePartyMode={p.onTogglePartyMode}
+              onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode}
               onSwitchToHost={p.onSwitchToHost} onLeaveRoom={p.onLeaveRoom} onOpenScanner={p.onOpenScanner}
               onOpenOnboarding={p.onOpenOnboarding} onOpenSupport={p.onOpenSupport} onThemeChange={p.onThemeChange}
               onAmoledChange={p.onAmoledChange} onNotify={p.onNotify}

@@ -53,7 +53,9 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     setProfile(recordUserSongReserve({ videoId: r.videoId, title: r.title, channel: r.channel, thumbnailUrl: r.thumbnailUrl ?? `https://i.ytimg.com/vi/${r.videoId}/hqdefault.jpg`, durationSec: r.durationSec, source: 'youtube' }));
   }, []);
   const onNeedRoom = useCallback(() => setShowOnboarding(true), []);
-  const room = useStandaloneRoom({ basePrefix, singerName, onSongAdded, onNeedRoom });
+  const onTrackSkipped = useCallback((itemId: string) => trackerRef.current.markFailedOrSkipped(itemId), []);
+  const onResetTracker = useCallback(() => trackerRef.current.reset(), []);
+  const room = useStandaloneRoom({ basePrefix, singerName, onSongAdded, onNeedRoom, onTrackSkipped, onResetTracker });
 
   useEffect(() => {
     if (!room.queryCode) setShowOnboarding(true);
@@ -74,7 +76,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
 
   const commitValidPlay = useCallback((track: StandaloneTrack | null, durationSec?: number | null) => {
     if (!track) return;
-    const id = track.videoId ?? track.id;
+    const id = track.videoId ?? track.localCacheKey ?? track.id;
     const { profile: next, newlyCached } = recordUserValidPlay({
       videoId: id, title: track.title, channel: track.subtitle,
       thumbnailUrl: track.thumbnailUrl, durationSec: durationSec ?? track.durationSec, source: track.source,
@@ -126,7 +128,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     }
   }, [room]);
 
-  const handleAddYouTube = (videoId: string, title: string, channel: string, playNext: boolean, thumbnailUrl?: string, durationSec?: number | null) =>
+  const handleAddYouTube = (videoId: string, title: string, channel: string, playNext: boolean, thumbnailUrl?: string, durationSec?: number | null): boolean =>
     room.addYouTube({ videoId, title, channel, playNext, thumbnailUrl, durationSec });
   const handleReserveStat = (stat: UserSongStat) => {
     if (stat.source === 'local' && stat.localCacheKey) void room.addCachedLocalTrack({ id: stat.videoId, title: stat.title, localCacheKey: stat.localCacheKey });
@@ -167,7 +169,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           reactionCooldown={room.reactionCooldown} reactions={room.reactions} qrDataUrl={room.qrDataUrl} qrUrl={room.qrUrl} joinCodeInput={joinCodeInput}
           showTune={showTune} localPitch={localPitch} availableRates={room.availableRates} theme={theme} amoled={amoled} profile={profile} videoRef={room.videoRef}
           onTabChange={setTab} onSingerNameChange={setSingerName} onJoinCodeInputChange={setJoinCodeInput}
-          onJoinRoom={handleJoin} onSwitchToHost={room.hostNewRoom} onLeaveRoom={() => { room.leaveRoom(); setShowOnboarding(true); }}
+          onJoinRoom={handleJoin} onRetryConnection={room.retryConnection} onSwitchToHost={room.hostNewRoom} onLeaveRoom={() => { room.leaveRoom(); setShowOnboarding(true); }}
           onTogglePartyMode={room.setPartyMode} onThemeChange={setTheme} onAmoledChange={setAmoled} onProfileUpdated={setProfile}
           onToggleFavorite={handleToggleFavorite} onTogglePin={handleTogglePin} onReserveCached={handleReserveStat}
           onPreview={setInsightPreview} onClearProfile={() => setProfile(clearUserProfile())}

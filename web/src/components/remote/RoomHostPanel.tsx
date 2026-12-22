@@ -19,6 +19,7 @@ interface RoomHostPanelProps {
   amoled: boolean;
   onJoinCodeInputChange: (val: string) => void;
   onJoinRoom: (code: string) => void;
+  onRetryConnection?: () => void;
   onTogglePartyMode: (enabled: boolean) => void;
   onSwitchToHost: () => void;
   onLeaveRoom: () => void;
@@ -45,6 +46,7 @@ export function RoomHostPanel({
   amoled,
   onJoinCodeInputChange,
   onJoinRoom,
+  onRetryConnection,
   onTogglePartyMode,
   onSwitchToHost,
   onLeaveRoom,
@@ -143,6 +145,11 @@ export function RoomHostPanel({
           </div>
         )}
 
+        {role === 'remote' && onRetryConnection && peerStatus !== 'Connected' && (
+          <button type="button" className="tonal" onClick={onRetryConnection}>
+            Retry Connection
+          </button>
+        )}
         {role === 'remote' && (
           <button type="button" onClick={onSwitchToHost}>
             <IconUsers size={15} /> Switch to Host

@@ -241,6 +241,18 @@ export function applyVocalKeyModifier(rawQuery: string, keyChip: VocalKeyChipId 
   return re.test(clean) ? clean : `${clean} ${spec.suffix}`;
 }
 
+export function filterAndRankKaraokeResults(
+  raw: YouTubeResult[],
+  karaokeOnly: boolean,
+): { results: YouTubeResult[]; filteredOutCount: number } {
+  const unblocked = filterBlockedVideos(raw);
+  const matched = rankKaraoke(unblocked, karaokeOnly);
+  return {
+    results: matched.slice(0, 14),
+    filteredOutCount: karaokeOnly ? Math.max(0, unblocked.length - matched.length) : 0,
+  };
+}
+
 export async function searchYouTubeBrowser(
   rawQuery: string,
   karaokeOnly: boolean,
@@ -259,11 +271,6 @@ export async function searchYouTubeBrowser(
     raw = [...raw, ...extra.filter((r) => !seen.has(r.videoId))];
   }
 
-  const unblocked = filterBlockedVideos(raw);
-  const ranked = rankKaraoke(unblocked, karaokeOnly).slice(0, 14);
-  return {
-    results: ranked,
-    fallbackUrl,
-    filteredOutCount: Math.max(0, raw.length - ranked.length),
-  };
+  const { results, filteredOutCount } = filterAndRankKaraokeResults(raw, karaokeOnly);
+  return { results, fallbackUrl, filteredOutCount };
 }

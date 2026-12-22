@@ -77,6 +77,7 @@ export function StandaloneTvView({
             localPitch={localPitch}
             seekSeq={state.seekSeq}
             seekTargetSec={state.seekTargetSec}
+            initialPositionSec={state.positionSec ?? 0}
             videoRef={videoRef}
             onEnded={onEnded}
             onSkip={() => onCommand('skip')}
@@ -111,7 +112,7 @@ export function StandaloneTvView({
               <div className="tv-room-code">{state.roomCode}</div>
               <div className="tv-url-line">{qrUrl.split('?')[0]}</div>
             </div>
-            <p className="tv-wifi-hint">{peerStatus}</p>
+            <p className={`tv-wifi-hint ${peerStatus.startsWith('P2P Ready') ? 'ready' : ''}`}>{peerStatus}</p>
             <div className="track-actions">
               <button type="button" className="primary" onClick={onOpenSidebar}>
                 <IconMusic size={16} /> Songs

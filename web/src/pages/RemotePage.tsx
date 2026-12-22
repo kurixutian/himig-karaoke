@@ -132,40 +132,52 @@ export function RemotePage({ onNavigate }: { onNavigate: (path: string) => void 
   };
 
   const handleQueueLocal = async (track: LocalTrack, playNext: boolean) => {
-    const res = await api.queueAdd(session.sessionToken, {
-      source: 'local',
-      trackId: track.id,
-      title: track.title,
-      subtitle: track.artist,
-      singerName,
-      durationSec: track.durationSec,
-      isVideo: track.isVideo,
-      playNext,
-      songbookNumber: track.songbookNumber,
-    });
-    conn.setRoomState(res.roomState);
-    flash(`Queued: ${track.title}`);
+    try {
+      const res = await api.queueAdd(session.sessionToken, {
+        source: 'local',
+        trackId: track.id,
+        title: track.title,
+        subtitle: track.artist,
+        singerName,
+        durationSec: track.durationSec,
+        isVideo: track.isVideo,
+        playNext,
+        songbookNumber: track.songbookNumber,
+      });
+      conn.setRoomState(res.roomState);
+      flash(`Queued: ${track.title}`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to queue song');
+    }
   };
 
   const handleQueueYouTube = async (track: YouTubeResult, playNext: boolean) => {
-    const res = await api.queueAdd(session.sessionToken, {
-      source: 'youtube',
-      trackId: track.id,
-      title: track.title,
-      subtitle: track.channel,
-      singerName,
-      durationSec: track.durationSec,
-      isVideo: true,
-      thumbnailUrl: track.thumbnailUrl,
-      playNext,
-    });
-    conn.setRoomState(res.roomState);
-    flash(`Queued: ${track.title}`);
+    try {
+      const res = await api.queueAdd(session.sessionToken, {
+        source: 'youtube',
+        trackId: track.id,
+        title: track.title,
+        subtitle: track.channel,
+        singerName,
+        durationSec: track.durationSec,
+        isVideo: true,
+        thumbnailUrl: track.thumbnailUrl,
+        playNext,
+      });
+      conn.setRoomState(res.roomState);
+      flash(`Queued: ${track.title}`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to queue song');
+    }
   };
 
   const handleRemove = async (itemId: string) => {
-    const next = await api.queueRemove(session.sessionToken, itemId);
-    conn.setRoomState(next);
+    try {
+      const next = await api.queueRemove(session.sessionToken, itemId);
+      conn.setRoomState(next);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to remove song');
+    }
   };
 
   const handleMove = async (itemId: string, direction: -1 | 1) => {
@@ -175,13 +187,21 @@ export function RemotePage({ onNavigate }: { onNavigate: (path: string) => void 
     const swap = idx + direction;
     if (idx === -1 || swap < 0 || swap >= ids.length) return;
     [ids[idx], ids[swap]] = [ids[swap], ids[idx]];
-    const next = await api.queueReorder(session.sessionToken, ids);
-    conn.setRoomState(next);
+    try {
+      const next = await api.queueReorder(session.sessionToken, ids);
+      conn.setRoomState(next);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to reorder queue');
+    }
   };
 
   const handleCommand = async (command: PlayerCommandType, value?: number | string) => {
-    const next = await api.command(session.sessionToken, { command, value });
-    conn.setRoomState(next);
+    try {
+      const next = await api.command(session.sessionToken, { command, value });
+      conn.setRoomState(next);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Command failed');
+    }
   };
 
   const handleReaction = async (kind: ReactionKind) => {
@@ -196,14 +216,18 @@ export function RemotePage({ onNavigate }: { onNavigate: (path: string) => void 
     const failed = notice.failedItem;
     if (!failed) return;
     conn.clearNotice();
-    const res = await api.queueAdd(session.sessionToken, {
-      source: failed.source,
-      trackId: failed.trackId,
-      title: failed.title,
-      singerName: failed.singerName,
-      playNext: true,
-    });
-    conn.setRoomState(res.roomState);
+    try {
+      const res = await api.queueAdd(session.sessionToken, {
+        source: failed.source,
+        trackId: failed.trackId,
+        title: failed.title,
+        singerName: failed.singerName,
+        playNext: true,
+      });
+      conn.setRoomState(res.roomState);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to retry song');
+    }
   };
 
   const handleSearchAlternate = (notice: NoticeEvent) => {

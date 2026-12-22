@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { ErrorBoundary } from './components/shared/ErrorBoundary';
 
 const StandaloneKaraoke = lazy(() =>
   import('./components/StandaloneKaraoke').then((m) => ({ default: m.StandaloneKaraoke })),
@@ -51,21 +52,25 @@ export function App() {
 
   if (shouldUseStandaloneBrowserMode()) {
     return (
-      <Suspense fallback={null}>
-        <StandaloneKaraoke route={path} basePrefix={BASE_PREFIX} onNavigate={navigate} />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <StandaloneKaraoke route={path} basePrefix={BASE_PREFIX} onNavigate={navigate} />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
   return (
-    <Suspense fallback={null}>
-      {path === '/tv' ? (
-        <TvPage onNavigate={navigate} />
-      ) : path === '/player' ? (
-        <PlayerPage onNavigate={navigate} />
-      ) : (
-        <RemotePage onNavigate={navigate} />
-      )}
-    </Suspense>
+    <ErrorBoundary>
+      <Suspense fallback={null}>
+        {path === '/tv' ? (
+          <TvPage onNavigate={navigate} />
+        ) : path === '/player' ? (
+          <PlayerPage onNavigate={navigate} />
+        ) : (
+          <RemotePage onNavigate={navigate} />
+        )}
+      </Suspense>
+    </ErrorBoundary>
   );
 }

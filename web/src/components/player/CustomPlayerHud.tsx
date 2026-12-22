@@ -26,6 +26,7 @@ interface CustomPlayerHudProps {
   volume: number;
   muted: boolean;
   isFullscreen: boolean;
+  fullscreenSupported?: boolean;
   topExtra?: ReactNode;
   onTogglePlay: () => void;
   onSeek: (sec: number) => void;
@@ -51,6 +52,7 @@ export function CustomPlayerHud({
   volume,
   muted,
   isFullscreen,
+  fullscreenSupported = true,
   topExtra,
   onTogglePlay,
   onSeek,
@@ -126,14 +128,16 @@ export function CustomPlayerHud({
           </div>
           <div className="himig-hud-top-actions">
             {topExtra}
-            <button
-              type="button"
-              className="himig-hud-btn"
-              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-              onClick={onToggleFullscreen}
-            >
-              {isFullscreen ? <IconMinimize size={18} /> : <IconMaximize size={18} />}
-            </button>
+            {fullscreenSupported && (
+              <button
+                type="button"
+                className="himig-hud-btn"
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                onClick={onToggleFullscreen}
+              >
+                {isFullscreen ? <IconMinimize size={18} /> : <IconMaximize size={18} />}
+              </button>
+            )}
           </div>
         </div>
 
@@ -209,6 +213,8 @@ export function CustomPlayerHud({
                 onSeek(val);
                 reveal();
               }}
+              onPointerCancel={() => setDraggingSec(null)}
+              onBlur={() => setDraggingSec(null)}
               onKeyUp={(e) => {
                 const val = Number((e.target as HTMLInputElement).value);
                 setDraggingSec(null);

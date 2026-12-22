@@ -266,6 +266,14 @@ class LanKtvServer(
                 val removed = offlineCache.deleteByVideoId(videoId)
                 writeJson(out, 200, "OK", JSONObject().put("removed", removed).put("status", offlineCache.statusJson(room.settings.cachePolicy)).toString())
             }
+            method == "POST" && path.startsWith("/api/cache/") -> {
+                if (!canAll) { writeJson(out, 403, "Forbidden", JsonHelpers.errorJson("FORBIDDEN", "Admin required")); return }
+                val videoId = path.removePrefix("/api/cache/").removePrefix("yt_").trim()
+                val status = offlineCache.statusJson(room.settings.cachePolicy)
+                val items = status.optJSONArray("items") ?: JSONArray()
+                val alreadyCached = (0 until items.length()).any { items.optJSONObject(it)?.optString("videoId") == videoId }
+                writeJson(out, 200, "OK", JSONObject().put("cached", alreadyCached).put("status", status).toString())
+            }
             method == "POST" && path == "/api/queue" -> {
                 val j = JSONObject(bodyText.ifBlank { "{}" })
                 val item = room.addItem(

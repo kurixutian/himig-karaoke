@@ -38,7 +38,7 @@ export type KaraokeCommand = 'play' | 'pause' | 'toggle' | 'skip' | 'restart' | 
 export interface KaraokeTransport {
   capabilities: KaraokeTransportCapabilities;
   state: KaraokeTransportState;
-  addYouTube: (input: AddYouTubeInput) => void;
+  addYouTube: (input: AddYouTubeInput) => boolean;
   addLocalFiles?: (files: FileList) => void;
   removeQueueItem: (itemId: string) => Promise<void>;
   moveQueueItem: (itemId: string, dir: -1 | 1) => Promise<void>;

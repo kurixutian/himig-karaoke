@@ -20,6 +20,7 @@ interface StandaloneStageProps {
   localPitch: number;
   seekSeq?: number;
   seekTargetSec?: number;
+  initialPositionSec?: number;
   videoRef: MutableRefObject<HTMLVideoElement | null>;
   topExtra?: ReactNode;
   children?: ReactNode;
@@ -39,6 +40,7 @@ export function StandaloneStage({
   localPitch,
   seekSeq,
   seekTargetSec,
+  initialPositionSec = 0,
   videoRef,
   topExtra,
   children,
@@ -52,11 +54,18 @@ export function StandaloneStage({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const lastSeekSeqRef = useRef(seekSeq ?? 0);
+  const initialPosAppliedRef = useRef<string | null>(null);
 
   const [retryKey, setRetryKey] = useState(0);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const fullscreenSupported =
+    typeof document !== 'undefined' &&
+    Boolean(
+      document.fullscreenEnabled ||
+        (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled,
+    );
 
   const [localPlaying, setLocalPlaying] = useState(false);
   const [localBuffering, setLocalBuffering] = useState(false);
@@ -75,6 +84,7 @@ export function StandaloneStage({
     initialTempo: tempo,
     initialVolume: volume,
     initialMuted: muted,
+    initialPositionSec,
     onEnded,
     onPlayingChange,
     onAvailableRates,
@@ -107,7 +117,7 @@ export function StandaloneStage({
     const el = videoRef.current;
     if (!el || !current.objectUrl) return;
     if (isPlaying) {
-      if (el.paused) el.play().catch(() => setLocalNeedsTap(true));
+      if (el.paused) el.play().catch(() => { setLocalNeedsTap(true); onPlayingChange?.(false); });
     } else if (!el.paused) {
       el.pause();
     }
@@ -141,18 +151,25 @@ export function StandaloneStage({
     }
   }, [seekSeq, seekTargetSec, isYouTube, yt.seekTo, videoRef]);
 
-  // Track fullscreen state across browsers.
+  // Track fullscreen state across browsers (standard + webkit).
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement || doc.webkitFullscreenElement));
     document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
+    document.addEventListener('webkitfullscreenchange', onFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      document.removeEventListener('webkitfullscreenchange', onFs);
+    };
   }, []);
 
   const handleToggleFullscreen = useCallback(() => {
-    const el = stageRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null;
+    const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
+    const el = stageRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
     if (!el) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => undefined);
+    if (document.fullscreenElement || doc.webkitFullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => undefined);
+      else doc.webkitExitFullscreen?.();
     } else if (el.requestFullscreen) {
       el.requestFullscreen().catch(() => undefined);
     } else {
@@ -205,7 +222,15 @@ export function StandaloneStage({
             onPause={() => { setLocalPlaying(false); onPlayingChange?.(false); }}
             onWaiting={() => setLocalBuffering(true)}
             onPlaying={() => setLocalBuffering(false)}
-            onLoadedMetadata={(e) => setLocalDurationSec(e.currentTarget.duration || 0)}
+            onLoadedMetadata={(e) => {
+              const dur = e.currentTarget.duration || 0;
+              setLocalDurationSec(dur);
+              if (initialPosAppliedRef.current !== current.id && initialPositionSec > 2 && (dur <= 0 || initialPositionSec < dur - 2)) {
+                initialPosAppliedRef.current = current.id;
+                e.currentTarget.currentTime = initialPositionSec;
+                setLocalCurrentSec(initialPositionSec);
+              }
+            }}
             onTimeUpdate={(e) => {
               const cur = e.currentTarget.currentTime || 0;
               const dur = e.currentTarget.duration || 0;
@@ -233,6 +258,7 @@ export function StandaloneStage({
           volume={volume}
           muted={muted}
           isFullscreen={isFullscreen}
+          fullscreenSupported={fullscreenSupported}
           topExtra={topExtra}
           onTogglePlay={() => {
             if (isYouTube && yt.needsUserTap) yt.play();

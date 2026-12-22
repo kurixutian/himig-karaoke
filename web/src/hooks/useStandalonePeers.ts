@@ -13,7 +13,9 @@ import type { StandaloneRole } from './useStandaloneRoom';
 interface UseStandalonePeersParams {
   role: StandaloneRole;
   state: StandaloneState;
+  connectAttempt: number;
   onHostMessage: (msg: P2PMessage, senderPeerId?: string) => void;
+  onPeerOpen: (peerId: string) => void;
   onUpdateHostState: (updater: (prev: StandaloneState) => StandaloneState) => void;
   onRemoteState: (next: StandaloneState) => void;
   onRemoteProgress?: (positionSec: number, durationSec: number, isPlaying: boolean) => void;
@@ -26,7 +28,9 @@ interface UseStandalonePeersParams {
 export function useStandalonePeers({
   role,
   state,
+  connectAttempt,
   onHostMessage,
+  onPeerOpen,
   onUpdateHostState,
   onRemoteState,
   onRemoteProgress,
@@ -39,6 +43,7 @@ export function useStandalonePeers({
   const remotePeerRef = useRef<BrowserRemotePeer | null>(null);
   const cbRef = useRef({
     onHostMessage,
+    onPeerOpen,
     onUpdateHostState,
     onRemoteState,
     onRemoteProgress,
@@ -49,6 +54,7 @@ export function useStandalonePeers({
   });
   cbRef.current = {
     onHostMessage,
+    onPeerOpen,
     onUpdateHostState,
     onRemoteState,
     onRemoteProgress,
@@ -64,12 +70,13 @@ export function useStandalonePeers({
       state.roomCode,
       (msg, peerId) => cbRef.current.onHostMessage(msg, peerId),
       (count) => cbRef.current.onUpdateHostState((prev) => ({ ...prev, connectedPeers: count })),
-      (status) => cbRef.current.onStatus(true, status),
+      (ok, status) => cbRef.current.onStatus(ok, status),
       () => {
         const fresh = generateRoomCode();
         cbRef.current.onUpdateHostState((prev) => ({ ...prev, roomCode: fresh }));
         cbRef.current.onToast(`Previous code busy — moved to ${fresh}`);
       },
+      (peerId) => cbRef.current.onPeerOpen(peerId),
     );
     hostPeerRef.current = peer;
     peer.start();
@@ -98,7 +105,7 @@ export function useStandalonePeers({
       peer.stop();
       remotePeerRef.current = null;
     };
-  }, [role, state.roomCode]);
+  }, [role, state.roomCode, connectAttempt]);
 
   useEffect(() => {
     if (role === 'none') return;

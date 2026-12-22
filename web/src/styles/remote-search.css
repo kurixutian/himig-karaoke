@@ -248,16 +248,23 @@
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--text);
+  border: 1px solid var(--border);
+}
+
+[data-amoled='true'] .reserve-btn {
+  background: var(--surface-3);
 }
 
 .reserve-btn:hover:not(:disabled) {
   background: var(--btn-solid);
   color: var(--btn-solid-ink);
+  border-color: transparent;
 }
 
 .reserve-btn.done {
-  background: rgba(52, 211, 153, 0.16);
-  color: var(--ok);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: transparent;
 }
 
 .track-row {

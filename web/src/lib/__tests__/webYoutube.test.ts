@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   extractYouTubeVideoId,
   fetchPiped,
+  filterAndRankKaraokeResults,
   filterBlockedVideos,
   isEmbedRiskChannel,
   isKaraokeTrack,
@@ -140,5 +141,45 @@ describe('webYoutube', () => {
 
     // Falls back if only risky channels matched.
     expect(rankKaraoke([mixed[0]], true).map((i) => i.channel)).toEqual(['Sing King']);
+  });
+
+  it('counts only non-karaoke videos in filteredOutCount, not items past the 14-row cap (P2-2)', () => {
+    const raw = [
+      ...Array.from({ length: 18 }, (_, i) => ({
+        id: `yt_k${i}`,
+        videoId: `karaoke_${String(i).padStart(3, '0')}`,
+        source: 'youtube' as const,
+        title: `Song ${i} Karaoke`,
+        channel: 'Atomic Karaoke',
+        durationSec: 200,
+        thumbnailUrl: '',
+      })),
+      {
+        id: 'yt_mv1',
+        videoId: 'mv_only_001',
+        source: 'youtube' as const,
+        title: 'Official Music Video',
+        channel: 'Label',
+        durationSec: 210,
+        thumbnailUrl: '',
+      },
+      {
+        id: 'yt_mv2',
+        videoId: 'mv_only_002',
+        source: 'youtube' as const,
+        title: 'Reaction Video',
+        channel: 'Fan',
+        durationSec: 300,
+        thumbnailUrl: '',
+      },
+    ];
+
+    const strict = filterAndRankKaraokeResults(raw, true);
+    expect(strict.results).toHaveLength(14);
+    expect(strict.filteredOutCount).toBe(2);
+
+    const unfiltered = filterAndRankKaraokeResults(raw, false);
+    expect(unfiltered.results).toHaveLength(14);
+    expect(unfiltered.filteredOutCount).toBe(0);
   });
 });

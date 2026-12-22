@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
 import { isUserFavorite, recordUserSearch, removeUserSearch, type UserProfileData } from '../lib/userProfile';
@@ -6,6 +6,7 @@ import {
   VOCAL_KEY_CHIPS,
   applyVocalKeyModifier,
   extractYouTubeVideoId,
+  resetPipedCooldowns,
   searchYouTubeBrowser,
   type VocalKeyChipId,
 } from '../lib/webYoutube';
@@ -16,6 +17,8 @@ import { YouTubeFeed } from './YouTubeFeed';
 interface StandaloneSearchProps {
   canPickLocalFiles: boolean;
   roomNowPlayingTitle?: string | null;
+  pendingSearchQuery?: string | null;
+  onConsumePendingSearch?: () => void;
   profile: UserProfileData;
   onProfileUpdated: (next: UserProfileData) => void;
   onToggleFavorite: (track: YouTubeResult) => void;
@@ -26,13 +29,15 @@ interface StandaloneSearchProps {
     playNext: boolean,
     thumbnailUrl?: string,
     durationSec?: number | null,
-  ) => void;
+  ) => boolean;
   onAddLocalFiles: (files: FileList) => void;
 }
 
 export function StandaloneSearch({
   canPickLocalFiles,
   roomNowPlayingTitle,
+  pendingSearchQuery,
+  onConsumePendingSearch,
   profile,
   onProfileUpdated,
   onToggleFavorite,
@@ -64,8 +69,9 @@ export function StandaloneSearch({
   };
 
   const reserve = (track: YouTubeResult, playNext: boolean) => {
-    onAddYouTube(track.videoId, track.title, track.channel, playNext, track.thumbnailUrl, track.durationSec);
-    markAdded(track.videoId);
+    if (onAddYouTube(track.videoId, track.title, track.channel, playNext, track.thumbnailUrl, track.durationSec)) {
+      markAdded(track.videoId);
+    }
   };
 
   const executeSearch = async (rawInput: string, opts?: { karaokeOnly?: boolean; keyChip?: VocalKeyChipId | null }) => {
@@ -113,6 +119,15 @@ export function StandaloneSearch({
     e.preventDefault();
     void executeSearch(query);
   };
+
+  useEffect(() => {
+    const q = pendingSearchQuery?.trim();
+    if (!q) return;
+    setQuery(q);
+    onConsumePendingSearch?.();
+    void executeSearch(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSearchQuery]);
 
   const handleClearSearch = () => {
     setQuery('');
@@ -252,18 +267,32 @@ export function StandaloneSearch({
           {status && (
             <div className="hint-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
               <span>{status}</span>
-              {karaokeChip && (filteredOutCount > 0 || results.length === 0) && (
-                <button
-                  type="button"
-                  className="chip active"
-                  onClick={() => {
-                    setKaraokeChip(false);
-                    void executeSearch(searchedQuery, { karaokeOnly: false });
-                  }}
-                >
-                  Show all results
-                </button>
-              )}
+              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                {results.length === 0 && (
+                  <button
+                    type="button"
+                    className="chip active"
+                    onClick={() => {
+                      resetPipedCooldowns();
+                      void executeSearch(searchedQuery);
+                    }}
+                  >
+                    Retry search
+                  </button>
+                )}
+                {karaokeChip && (filteredOutCount > 0 || results.length === 0) && (
+                  <button
+                    type="button"
+                    className="chip active"
+                    onClick={() => {
+                      setKaraokeChip(false);
+                      void executeSearch(searchedQuery, { karaokeOnly: false });
+                    }}
+                  >
+                    Show all results
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

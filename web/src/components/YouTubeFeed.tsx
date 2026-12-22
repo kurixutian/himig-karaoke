@@ -9,7 +9,7 @@ import {
   saveRecommendationCache,
   type UserProfileData,
 } from '../lib/userProfile';
-import { filterBlockedVideos, isEmbedRiskChannel, searchYouTubeBrowser } from '../lib/webYoutube';
+import { filterBlockedVideos, isEmbedRiskChannel, resetPipedCooldowns, searchYouTubeBrowser } from '../lib/webYoutube';
 import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './Icons';
 
 interface YouTubeFeedProps {
@@ -235,7 +235,21 @@ export function YouTubeFeed({
       ) : activeMood === 'Favorites' ? (
         <div className="hint-box">Tap the heart icon on any song to save it to Favorites.</div>
       ) : (
-        !loading && <div className="hint-box">Search a song above to build your personal karaoke feed.</div>
+        !loading && (
+          <div className="hint-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span>No recommendations loaded right now.</span>
+            <button
+              type="button"
+              className="chip active"
+              onClick={() => {
+                resetPipedCooldowns();
+                setRefreshTick((n) => n + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )
       )}
     </>
   );

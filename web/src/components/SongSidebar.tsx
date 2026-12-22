@@ -24,7 +24,7 @@ interface SongSidebarProps {
     playNext: boolean,
     thumbnailUrl?: string,
     durationSec?: number | null,
-  ) => void;
+  ) => boolean;
   onAddLocalFiles: (files: FileList) => void;
   queueItems: QueueItem[];
   currentClientId?: string;

@@ -164,7 +164,7 @@ export async function getOfflineBlob(key: string): Promise<OfflineMediaRecord | 
       }
     });
     if (rec) {
-      void writeRecord(db, { ...rec, lastAccessedAt: Date.now() });
+      await writeRecord(db, { ...rec, lastAccessedAt: Date.now() });
     }
     return rec;
   } finally {

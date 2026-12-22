@@ -28,6 +28,7 @@ export interface StandaloneTrack {
   videoId?: string;
   thumbnailUrl?: string;
   objectUrl?: string;
+  localCacheKey?: string;
   isVideo: boolean;
   durationSec: number | null;
   addedAt: number;

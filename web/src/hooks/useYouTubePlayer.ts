@@ -16,6 +16,7 @@ export interface UseYouTubePlayerOptions {
   initialTempo: number;
   initialVolume: number;
   initialMuted: boolean;
+  initialPositionSec?: number;
   onEnded: () => void;
   onPlayingChange?: (playing: boolean) => void;
   onProgress?: (currentSec: number, durationSec: number, isPlaying: boolean) => void;
@@ -49,6 +50,7 @@ export function useYouTubePlayer({
   initialTempo,
   initialVolume,
   initialMuted,
+  initialPositionSec = 0,
   onEnded,
   onPlayingChange,
   onProgress,
@@ -61,8 +63,8 @@ export function useYouTubePlayer({
   const cbRef = useRef({ onEnded, onPlayingChange, onProgress, onAvailableRates });
   cbRef.current = { onEnded, onPlayingChange, onProgress, onAvailableRates };
 
-  const initRef = useRef({ initialTempo, initialVolume, initialMuted });
-  initRef.current = { initialTempo, initialVolume, initialMuted };
+  const initRef = useRef({ initialTempo, initialVolume, initialMuted, initialPositionSec });
+  initRef.current = { initialTempo, initialVolume, initialMuted, initialPositionSec };
 
   const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -148,6 +150,10 @@ export function useYouTubePlayer({
                 else target.unMute();
                 const dur = target.getDuration();
                 if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
+                if (initRef.current.initialPositionSec > 2) {
+                  target.seekTo(initRef.current.initialPositionSec, true);
+                  setCurrentSec(initRef.current.initialPositionSec);
+                }
                 target.playVideo();
               } catch {
                 // ignore initial call issues
@@ -159,6 +165,7 @@ export function useYouTubePlayer({
                   if (st === YT_PLAYER_STATE.UNSTARTED || st === YT_PLAYER_STATE.CUED) {
                     setNeedsUserTap(true);
                     setIsBuffering(false);
+                    cbRef.current.onPlayingChange?.(false);
                   }
                 } catch {
                   // ignore

@@ -61,9 +61,7 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
       .claimPlayer(session.sessionToken, { kind: 'tv', label: 'TV Screen', force: false })
       .then((res) => {
         if (res.activePlayer) {
-          conn.setRoomState({
-            ...(roomState ?? ({} as NonNullable<typeof roomState>)),
-          });
+          void api.state(session.sessionToken).then(conn.setRoomState).catch(() => undefined);
         }
       })
       .catch(() => undefined);
@@ -100,14 +98,17 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   useEffect(() => {
     if (!session) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
       setHudVisible(true);
       if (e.key === ' ' || e.key === 'MediaPlayPause') {
         e.preventDefault();
-        void api.command(session.sessionToken, { command: 'toggle' }).then(conn.setRoomState);
+        void api.command(session.sessionToken, { command: 'toggle' }).then(conn.setRoomState).catch(() => undefined);
       } else if (e.key === 'ArrowRight' || e.key === 'MediaTrackNext') {
-        void api.command(session.sessionToken, { command: 'skip' }).then(conn.setRoomState);
+        void api.command(session.sessionToken, { command: 'skip' }).then(conn.setRoomState).catch(() => undefined);
       } else if (e.key === 'ArrowLeft' || e.key === 'MediaTrackPrevious') {
-        void api.command(session.sessionToken, { command: 'restart' }).then(conn.setRoomState);
+        void api.command(session.sessionToken, { command: 'restart' }).then(conn.setRoomState).catch(() => undefined);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -254,20 +255,20 @@ export function TvPage({ onNavigate }: { onNavigate: (path: string) => void }) {
               <div className="tv-dpad-bar">
                 <button
                   type="button"
-                  onClick={() => void api.command(session.sessionToken, { command: 'restart' }).then(conn.setRoomState)}
+                  onClick={() => void api.command(session.sessionToken, { command: 'restart' }).then(conn.setRoomState).catch(() => undefined)}
                 >
                   Restart
                 </button>
                 <button
                   type="button"
                   className="primary"
-                  onClick={() => void api.command(session.sessionToken, { command: 'toggle' }).then(conn.setRoomState)}
+                  onClick={() => void api.command(session.sessionToken, { command: 'toggle' }).then(conn.setRoomState).catch(() => undefined)}
                 >
                   {roomState!.playback.isPlaying ? 'Pause' : 'Play'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void api.command(session.sessionToken, { command: 'skip' }).then(conn.setRoomState)}
+                  onClick={() => void api.command(session.sessionToken, { command: 'skip' }).then(conn.setRoomState).catch(() => undefined)}
                 >
                   Skip
                 </button>

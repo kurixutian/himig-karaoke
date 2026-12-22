@@ -164,7 +164,11 @@ export function FavoritesCachedSection({
             const asYt: YouTubeResult = { id: `yt_${stat.videoId}`, videoId: stat.videoId, source: 'youtube', title: stat.title, channel: stat.channel, durationSec: stat.durationSec, thumbnailUrl: stat.thumbnailUrl };
             return (
               <div className="song-row" key={stat.videoId}>
-                <button type="button" className="song-hit" onClick={() => (stat.source === 'youtube' ? onPreview(asYt) : undefined)}>
+                <button
+                  type="button"
+                  className="song-hit"
+                  onClick={() => (stat.source === 'youtube' ? onPreview(asYt) : onReserveCached?.(stat))}
+                >
                   <div className="song-thumb" style={{ width: 78, height: 44 }}>
                     {stat.thumbnailUrl ? <img src={stat.thumbnailUrl} alt="" loading="lazy" decoding="async" /> : null}
                     <span className="song-dur">{stat.validPlayCount}×</span>
