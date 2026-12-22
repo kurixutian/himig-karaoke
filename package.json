@@ -2,6 +2,7 @@
   "name": "himig-karaoke",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Zero-Docker, local-first karaoke system for browsers, phones, and budget Android TVs",
   "workspaces": [
     "shared",
