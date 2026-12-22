@@ -1,10 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { ReactionEvent } from '@himig-karaoke/shared';
-import { savePersistedRoom } from '../lib/roomPersistence';
 import {
   BrowserHostPeer,
   BrowserRemotePeer,
-  generateRoomCode,
   type P2PMessage,
   type StandaloneState,
 } from '../lib/webKaraoke';
@@ -22,7 +20,6 @@ interface UseStandalonePeersParams {
   onReaction: (reaction: ReactionEvent) => void;
   onPeerId: (id: string) => void;
   onStatus: (connected: boolean, status: string) => void;
-  onDiagnostic?: (summary: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -38,7 +35,6 @@ export function useStandalonePeers({
   onReaction,
   onPeerId,
   onStatus,
-  onDiagnostic,
   onToast,
 }: UseStandalonePeersParams) {
   const hostPeerRef = useRef<BrowserHostPeer | null>(null);
@@ -52,7 +48,6 @@ export function useStandalonePeers({
     onReaction,
     onPeerId,
     onStatus,
-    onDiagnostic,
     onToast,
   });
   cbRef.current = {
@@ -64,7 +59,6 @@ export function useStandalonePeers({
     onReaction,
     onPeerId,
     onStatus,
-    onDiagnostic,
     onToast,
   };
 
@@ -75,13 +69,7 @@ export function useStandalonePeers({
       (msg, peerId) => cbRef.current.onHostMessage(msg, peerId),
       (count) => cbRef.current.onUpdateHostState((prev) => ({ ...prev, connectedPeers: count })),
       (ok, status) => cbRef.current.onStatus(ok, status),
-      () => {
-        const fresh = generateRoomCode();
-        cbRef.current.onUpdateHostState((prev) => ({ ...prev, roomCode: fresh }));
-        cbRef.current.onToast(`Previous code busy — moved to ${fresh}`);
-      },
       (peerId) => cbRef.current.onPeerOpen(peerId),
-      (summary) => cbRef.current.onDiagnostic?.(summary),
     );
     hostPeerRef.current = peer;
     peer.start();
@@ -103,7 +91,6 @@ export function useStandalonePeers({
       },
       (ok, status) => cbRef.current.onStatus(ok, status),
       (id) => cbRef.current.onPeerId(id),
-      (summary) => cbRef.current.onDiagnostic?.(summary),
     );
     remotePeerRef.current = peer;
     peer.connect();
@@ -112,11 +99,6 @@ export function useStandalonePeers({
       remotePeerRef.current = null;
     };
   }, [role, state.roomCode, connectAttempt]);
-
-  useEffect(() => {
-    if (role === 'none') return;
-    savePersistedRoom(role, state);
-  }, [role, state]);
 
   return { hostPeerRef, remotePeerRef };
 }

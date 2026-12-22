@@ -9,7 +9,6 @@ interface RoomHostPanelProps {
   qrUrl: string;
   role: StandaloneRole;
   peerStatus: string;
-  peerDiagnostic?: string;
   connectedPeers: number;
   queueLength: number;
   hasCurrent: boolean;
@@ -37,7 +36,6 @@ export function RoomHostPanel({
   qrUrl,
   role,
   peerStatus,
-  peerDiagnostic,
   connectedPeers,
   queueLength,
   hasCurrent,
@@ -102,11 +100,6 @@ export function RoomHostPanel({
             <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
               {role === 'host' ? `${connectedPeers} guest(s) connected` : peerStatus}
             </div>
-            {peerDiagnostic && (
-              <div style={{ fontSize: '0.68rem', color: 'var(--muted)', opacity: 0.8, marginTop: '0.15rem', wordBreak: 'break-word' }}>
-                {peerDiagnostic}
-              </div>
-            )}
           </div>
           <span className="pill-badge ok tabular">{roomCode}</span>
         </div>

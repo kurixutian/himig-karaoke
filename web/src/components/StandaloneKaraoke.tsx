@@ -137,9 +137,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const handleJoin = (code: string) => { setJoinCodeInput(code.trim().toUpperCase()); room.joinRoomByCode(code); setTab('search'); };
   const handleOnboardingFinish = (name: string, choice: RoomChoice, roomCode?: string) => {
     setSingerName(name); saveSingerName(name); setShowOnboarding(false);
-    if (choice === 'resume') {
-      if (room.resumePendingRoom() === 'host') onNavigate('/tv');
-    } else if (choice === 'host') { room.hostNewRoom(); onNavigate('/tv'); }
+    if (choice === 'host') { room.hostNewRoom(); onNavigate('/tv'); }
     else if (choice === 'scan') setShowScanner(true);
     else if (roomCode) handleJoin(roomCode);
     else setTab('host');
@@ -165,7 +163,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       ) : (
         <StandaloneRemoteView
           role={room.role} state={room.state} currentClientId={room.currentClientId} canManageAll={room.canManageAll}
-          tab={tab} singerName={singerName} peerConnected={room.peerConnected} peerStatus={room.peerStatus} peerDiagnostic={room.peerDiagnostic}
+          tab={tab} singerName={singerName} peerConnected={room.peerConnected} peerStatus={room.peerStatus}
           reactionCooldown={room.reactionCooldown} reactions={room.reactions} qrDataUrl={room.qrDataUrl} qrUrl={room.qrUrl} joinCodeInput={joinCodeInput}
           showTune={showTune} localPitch={localPitch} availableRates={room.availableRates} theme={theme} amoled={amoled} profile={profile} videoRef={room.videoRef}
           onTabChange={setTab} onSingerNameChange={setSingerName} onJoinCodeInputChange={setJoinCodeInput}
@@ -183,7 +181,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
         />
       )}
       {room.actionToast && <div className="toast-banner info" role="status" aria-live="polite"><div>{room.actionToast}</div></div>}
-      {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} resumeRoom={room.pendingRoom ? { roomCode: room.pendingRoom.roomCode, role: room.pendingRoom.role, queueCount: room.pendingRoom.queue.length + (room.pendingRoom.current ? 1 : 0) } : null} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
+      {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
       {showScanner && (
         <Suspense fallback={null}>
           <QrScannerSheet open={showScanner} onClose={() => setShowScanner(false)} onScanned={handleJoin} />

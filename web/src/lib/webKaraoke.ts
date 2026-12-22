@@ -12,8 +12,6 @@ import {
 export {
   BrowserHostPeer,
   BrowserRemotePeer,
-  P2P_ICE_SERVERS,
-  REMOTE_RECONNECT_DELAYS_MS,
 } from './p2pPeers';
 
 export const REACTION_COOLDOWN_MS = REACTION_MIN_INTERVAL_MS;

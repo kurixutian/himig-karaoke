@@ -28,7 +28,6 @@ interface StandaloneRemoteViewProps {
   singerName: string;
   peerConnected: boolean;
   peerStatus: string;
-  peerDiagnostic?: string;
   reactionCooldown: boolean;
   reactions: ReactionEvent[];
   qrDataUrl: string;
@@ -228,7 +227,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
 
           {p.tab === 'host' && (
             <RoomHostPanel
-              roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus} peerDiagnostic={p.peerDiagnostic}
+              roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus}
               connectedPeers={p.state.connectedPeers} queueLength={p.state.queue.length} hasCurrent={Boolean(p.state.current)}
               partyMode={p.state.partyMode} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} theme={p.theme} amoled={p.amoled}
               onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode}
