@@ -9,7 +9,7 @@ import {
   saveRecommendationCache,
   type UserProfileData,
 } from '../lib/userProfile';
-import { filterBlockedVideos, searchYouTubeBrowser } from '../lib/webYoutube';
+import { filterBlockedVideos, isEmbedRiskChannel, searchYouTubeBrowser } from '../lib/webYoutube';
 import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './Icons';
 
 interface YouTubeFeedProps {
@@ -36,7 +36,9 @@ export function YouTubeFeed({
 }: YouTubeFeedProps) {
   const [activeMood, setActiveMood] = useState('For You');
   const [refreshTick, setRefreshTick] = useState(0);
-  const [items, setItems] = useState<YouTubeResult[]>(() => filterBlockedVideos(profile.recCache?.items ?? []));
+  const [items, setItems] = useState<YouTubeResult[]>(() =>
+    filterBlockedVideos(profile.recCache?.items ?? []).filter((i) => !isEmbedRiskChannel(i.channel)),
+  );
   const [loading, setLoading] = useState(false);
   const insights = computeUserInsights(profile);
 
@@ -52,8 +54,11 @@ export function YouTubeFeed({
       cached.items.length > 0 &&
       Date.now() - cached.fetchedAt < REC_CACHE_TTL_MS
     ) {
-      setItems(filterBlockedVideos(cached.items));
-      return;
+      const cleanCached = filterBlockedVideos(cached.items).filter((i) => !isEmbedRiskChannel(i.channel));
+      if (cleanCached.length > 0) {
+        setItems(cleanCached);
+        return;
+      }
     }
 
     const seeds = isForYou

@@ -9,8 +9,13 @@ export const PIPED_INSTANCES = [
 export const PIPED_TIMEOUT_MS = 4500;
 export const PIPED_COOLDOWN_MS = 60_000;
 
-const KARAOKE_POS_RE = /\b(karaoke|videoke|minus[\s-]?one|instrumental|sing[\s-]?along|no\s*vocals|backing\s*track|karafun|sing\s*king|atomic\s*karaoke|goldenkeys|star\s*mic)\b/i;
+const KARAOKE_POS_RE = /\b(karaoke|videoke|minus[\s-]?one|instrumental|sing[\s-]?along|no\s*vocals|backing\s*track|atomic\s*karaoke|goldenkeys|star\s*mic)\b/i;
 const KARAOKE_NEG_RE = /\b(official\s*(music\s*)?video|official\s*audio|vevo|reaction|live\s+at|teaser|trailer|shorts|cover)\b/i;
+const EMBED_RISK_CHANNEL_RE = /\b(sing\s*king|karafun|pocket\s*songs)\b|vevo$/i;
+
+export function isEmbedRiskChannel(channel: string): boolean {
+  return EMBED_RISK_CHANNEL_RE.test(channel.trim());
+}
 
 const instanceCooldownUntil = new Map<string, number>();
 
@@ -90,15 +95,18 @@ export function buildYouTubeEmbedUrl(videoId: string): string {
   return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1${origin}`;
 }
 
-function rankKaraoke(items: YouTubeResult[], strictOnly: boolean): YouTubeResult[] {
+export function rankKaraoke(items: YouTubeResult[], strictOnly: boolean): YouTubeResult[] {
   const scored = items.map((item) => {
     const hit = KARAOKE_POS_RE.test(`${item.title} ${item.channel}`);
     const neg = KARAOKE_NEG_RE.test(`${item.title} ${item.channel}`);
-    const score = (hit ? 3 : 0) - (neg && !hit ? 4 : 0);
-    return { item, score, hit };
+    const risky = isEmbedRiskChannel(item.channel);
+    const score = (hit ? 3 : 0) - (neg && !hit ? 4 : 0) - (risky ? 10 : 0);
+    return { item, score, hit, risky };
   });
-  const filtered = strictOnly ? scored.filter((s) => s.hit) : scored;
-  return filtered.sort((a, b) => b.score - a.score).map((s) => s.item);
+  const matched = strictOnly ? scored.filter((s) => s.hit) : scored;
+  const safe = matched.filter((s) => !s.risky);
+  const pool = safe.length > 0 ? safe : matched;
+  return pool.sort((a, b) => b.score - a.score).map((s) => s.item);
 }
 
 interface PipedResponseItem {

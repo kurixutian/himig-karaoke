@@ -3,8 +3,10 @@ import {
   extractYouTubeVideoId,
   fetchPiped,
   filterBlockedVideos,
+  isEmbedRiskChannel,
   isKaraokeTrack,
   markVideoIdBlocked,
+  rankKaraoke,
   resetPipedCooldowns,
 } from '../webYoutube';
 
@@ -122,5 +124,21 @@ describe('webYoutube', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('hides known embed-blocked channels when clean karaoke results exist', () => {
+    expect(isEmbedRiskChannel('Sing King')).toBe(true);
+    expect(isEmbedRiskChannel('KaraFun Karaoke')).toBe(true);
+    expect(isEmbedRiskChannel('NeYoVEVO')).toBe(true);
+    expect(isEmbedRiskChannel('Atomic Karaoke')).toBe(false);
+
+    const mixed = [
+      { id: 'yt_11111111111', videoId: '11111111111', source: 'youtube' as const, title: 'So Sick (Karaoke Version)', channel: 'Sing King', durationSec: 231, thumbnailUrl: '' },
+      { id: 'yt_22222222222', videoId: '22222222222', source: 'youtube' as const, title: 'So Sick Karaoke', channel: 'CoversPH', durationSec: 230, thumbnailUrl: '' },
+    ];
+    expect(rankKaraoke(mixed, true).map((i) => i.channel)).toEqual(['CoversPH']);
+
+    // Falls back if only risky channels matched.
+    expect(rankKaraoke([mixed[0]], true).map((i) => i.channel)).toEqual(['Sing King']);
   });
 });
