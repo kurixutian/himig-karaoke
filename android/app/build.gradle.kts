@@ -10,8 +10,8 @@ android {
         applicationId = "com.kurixutian.himigkaraoke"
         minSdk = 21
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         buildConfigField("String", "GITHUB_RELEASES_API", "\"https://api.github.com/repos/kurixutian/himig-karaoke/releases/latest\"")
     }
