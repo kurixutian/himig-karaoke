@@ -61,7 +61,6 @@ export function useStandaloneRoom(params: {
   stateRef.current = state;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastPeerReactionRef = useRef<Map<string, number>>(new Map());
-  const lastProgressSentRef = useRef(0);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const blobs = useLocalBlobs();
 
@@ -133,26 +132,37 @@ export function useStandaloneRoom(params: {
   }, [blobs, broadcastState, flashToast, onTrackSkipped, showReaction]);
 
   const onRemoteProgress = useCallback((positionSec: number, durationSec: number, isPlaying: boolean) => {
-    setState((prev) => ({ ...prev, positionSec, durationSec: durationSec > 0 ? durationSec : prev.durationSec, isPlaying }));
+    setState((prev) => ({ ...prev, positionSec, durationSec: durationSec > 0 ? durationSec : prev.durationSec, isPlaying, progressUpdatedAt: Date.now() }));
   }, []);
+
+  useEffect(() => {
+    if (role !== 'remote' || !state.isPlaying || !state.progressUpdatedAt) return;
+    const id = window.setInterval(() => {
+      setState((prev) => prev.isPlaying && prev.progressUpdatedAt
+        ? { ...prev, positionSec: (prev.positionSec ?? 0) + (Date.now() - prev.progressUpdatedAt) / 1000, progressUpdatedAt: Date.now() }
+        : prev);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [role, state.isPlaying, state.progressUpdatedAt]);
 
   const reportProgress = useCallback((positionSec: number, durationSec: number, isPlaying: boolean) => {
     setState((prev) => {
       if (Math.abs((prev.positionSec ?? 0) - positionSec) < 0.4 && Math.abs((prev.durationSec ?? 0) - durationSec) < 0.4 && prev.isPlaying === isPlaying) {
         return prev;
       }
-      return { ...prev, positionSec, durationSec: durationSec > 0 ? durationSec : prev.durationSec, isPlaying };
+      return { ...prev, positionSec, durationSec: durationSec > 0 ? durationSec : prev.durationSec, isPlaying, progressUpdatedAt: Date.now() };
     });
-    const now = Date.now();
-    if (role === 'host' && now - lastProgressSentRef.current >= 1500) {
-      lastProgressSentRef.current = now;
-      peersRef.current.broadcast({ type: 'progress', positionSec, durationSec, isPlaying });
-    }
-  }, [role]);
+  }, []);
 
   const setHostPlaying = useCallback((playing: boolean) => {
-    setState((prev) => (prev.isPlaying === playing ? prev : { ...prev, isPlaying: playing }));
-  }, []);
+    setState((prev) => {
+      if (prev.isPlaying === playing) return prev;
+      const next = { ...prev, isPlaying: playing, progressUpdatedAt: Date.now() };
+      stateRef.current = next;
+      broadcastState(next);
+      return next;
+    });
+  }, [broadcastState]);
 
   const { hostPeerRef, remotePeerRef } = useStandalonePeers({
     role, state, connectAttempt, onHostMessage: handleIncomingHostMsg, onPeerOpen, onUpdateHostState: updateHostState,
@@ -246,7 +256,8 @@ export function useStandaloneRoom(params: {
     replaceUrlPath(basePrefix, '/tv');
     setState(createInitialStandaloneState(generateRoomCode()));
     setRole('host');
-    setPeerConnected(true);
+    setPeerConnected(false);
+    setPeerStatus('Connecting...');
   }, [basePrefix, blobs]);
   const joinRoomByCode = useCallback((code: string) => {
     const clean = code.trim().toUpperCase();

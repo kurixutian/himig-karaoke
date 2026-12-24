@@ -1,0 +1,33 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomCode": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('meta/hostUid').val() === auth.uid) || data.child('meta/hostUid').val() === auth.uid)",
+        "meta": {
+          ".write": "auth != null && !data.exists() && newData.child('hostUid').val() === auth.uid"
+        },
+        "peers": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomCode).child('meta').exists()"
+          }
+        },
+        "commands": {
+          "$cmdId": {
+            ".write": "auth != null && !data.exists() && newData.child('fromUid').val() === auth.uid && root.child('rooms').child($roomCode).child('meta').exists()"
+          }
+        },
+        "notices": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+            "$noticeId": {
+              ".write": "auth != null && auth.uid === $uid && !newData.exists()"
+            }
+          }
+        }
+      }
+    }
+  }
+}

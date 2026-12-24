@@ -36,5 +36,12 @@ export default defineConfig({
     sourcemap: false,
     // Keep assets compact and avoid heavy chunks on budget TV boxes.
     target: 'es2015',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/@firebase/') || id.includes('/node_modules/firebase/')) return 'firebase';
+        },
+      },
+    },
   },
 });

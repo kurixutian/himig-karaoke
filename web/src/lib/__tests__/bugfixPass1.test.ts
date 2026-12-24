@@ -1,127 +1,35 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getOfflineBlob } from '../offlineMediaCache';
 import { clearUserProfile, loadUserProfile, recordUserSongReserve, recordUserValidPlay } from '../userProfile';
 import type { StandaloneTrack } from '../webKaraoke';
 
-class FakeEmitter {
-  private handlers = new Map<string, Array<(...args: unknown[]) => void>>();
-  on(event: string, fn: (...args: unknown[]) => void) {
-    const list = this.handlers.get(event) ?? [];
-    list.push(fn);
-    this.handlers.set(event, list);
-  }
-  emit(event: string, ...args: unknown[]) {
-    for (const fn of this.handlers.get(event) ?? []) fn(...args);
-  }
-}
-
-const mockPeerInstances: Array<MockPeer> = [];
-
-class MockPeer extends FakeEmitter {
-  destroyed = false;
-  id: string;
-  conn: (FakeEmitter & { peer: string; open: boolean; close: ReturnType<typeof vi.fn>; send: ReturnType<typeof vi.fn> }) | null = null;
-
-  constructor(id?: string) {
-    super();
-    this.id = id ?? `mock_${mockPeerInstances.length + 1}`;
-    mockPeerInstances.push(this);
-  }
-  connect(_target: string, _opts?: { reliable?: boolean }) {
-    const conn = Object.assign(new FakeEmitter(), {
-      peer: 'host_peer',
-      open: false,
-      close: vi.fn(() => { conn.emit('close'); }),
-      send: vi.fn(),
-    });
-    this.conn = conn;
-    return conn;
-  }
-  reconnect = vi.fn();
-  destroy = vi.fn(() => {
-    this.destroyed = true;
-    this.emit('disconnected');
-  });
-}
-
-vi.mock('peerjs', () => ({ default: MockPeer }));
-
+const { dbMock, readyMock } = vi.hoisted(() => ({ dbMock: {}, readyMock: vi.fn() }));
+vi.mock('../firebaseClient', () => ({ ensureFirebaseReady: readyMock }));
+vi.mock('firebase/database', () => ({
+  ref: vi.fn((_db, path) => ({ path })), child: vi.fn((r, path) => ({ path: `${r.path}/${path}` })),
+  get: vi.fn(async () => ({ exists: () => false, val: () => null })),
+  set: vi.fn(async () => undefined), remove: vi.fn(async () => undefined), push: vi.fn((r) => ({ path: `${r.path}/p1` })),
+  onValue: vi.fn((_r, cb) => { cb({ val: () => true, exists: () => true }); return vi.fn(); }),
+  onChildAdded: vi.fn(() => vi.fn()), onDisconnect: vi.fn(() => ({ remove: vi.fn(async () => undefined) })), serverTimestamp: vi.fn(() => 1),
+}));
 const { BrowserHostPeer, BrowserRemotePeer } = await import('../p2pPeers');
 
-describe('Simple PeerJS & Pass 1 regressions', () => {
-  beforeEach(() => {
-    mockPeerInstances.length = 0;
-    vi.useRealTimers();
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('BrowserHostPeer opens, sends state hook on guest open, and ignores events after stop()', () => {
-    const statuses: Array<{ ok: boolean; status: string }> = [];
-    const openedPeers: string[] = [];
-    const peerCounts: number[] = [];
-
-    const host = new BrowserHostPeer(
-      'FSHEF',
-      () => undefined,
-      (count) => peerCounts.push(count),
-      (ok, status) => statuses.push({ ok, status }),
-      (peerId) => openedPeers.push(peerId),
-    );
-    host.start();
-    const raw = mockPeerInstances[0];
-    expect(raw.id).toBe('himig-ktv-room-FSHEF');
-
-    raw.emit('open', raw.id);
-    expect(statuses[statuses.length - 1]).toEqual({ ok: true, status: 'P2P Ready — scan QR from any phone' });
-
-    const guestConn = Object.assign(new FakeEmitter(), {
-      peer: 'guest_1',
-      open: true,
-      close: vi.fn(),
-      send: vi.fn(),
-    });
-    raw.emit('connection', guestConn);
-    guestConn.emit('open');
-    expect(peerCounts).toEqual([1]);
-    expect(openedPeers).toEqual(['guest_1']);
-    expect(host.sendTo('guest_1', { type: 'notice', message: 'hi' })).toBe(true);
-    expect(guestConn.send).toHaveBeenCalledTimes(1);
-
-    const statusCountBeforeStop = statuses.length;
+describe('Firebase RTDB room transport and Phase 1 regressions', () => {
+  afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
+  it('starts host from RTDB callbacks and detaches listeners/removes room on stop', async () => {
+    readyMock.mockResolvedValue({ db: dbMock, uid: 'host1' });
+    const status = vi.fn(); const host = new BrowserHostPeer('abcde', vi.fn(), vi.fn(), status);
+    await host.start(); expect(status).toHaveBeenCalledWith(true, 'P2P Ready — scan QR from any phone');
     host.stop();
-    raw.emit('disconnected');
-    expect(statuses.length).toBe(statusCountBeforeStop);
-    expect(raw.destroy).toHaveBeenCalledTimes(1);
-    expect(guestConn.close).toHaveBeenCalledTimes(1);
+    const db = await import('firebase/database');
+    expect(db.remove).toHaveBeenCalled();
+    expect(db.onValue).toHaveBeenCalled();
   });
-
-  it('BrowserRemotePeer reports peer-unavailable clearly and ignores close events during stop()', () => {
-    const statuses: Array<{ ok: boolean; status: string }> = [];
-    const peerIds: string[] = [];
-
-    const remote = new BrowserRemotePeer(
-      'FSHEF',
-      () => undefined,
-      (ok, status) => statuses.push({ ok, status }),
-      (id) => peerIds.push(id),
-    );
-    remote.connect();
-    const raw = mockPeerInstances[0];
-    raw.emit('open', 'guest_abc');
-    expect(peerIds).toEqual(['guest_abc']);
-
-    raw.emit('error', { type: 'peer-unavailable' });
-    expect(statuses[statuses.length - 1]).toEqual({ ok: false, status: 'Room not found or offline' });
-
-    const statusCountBeforeStop = statuses.length;
-    remote.stop();
-    expect(statuses.length).toBe(statusCountBeforeStop);
-    expect(raw.destroy).toHaveBeenCalledTimes(1);
+  it('connects remote and sends a command through RTDB', async () => {
+    readyMock.mockResolvedValue({ db: dbMock, uid: 'remote1' });
+    const remote = new BrowserRemotePeer('abcde', vi.fn(), vi.fn()); await remote.connect();
+    expect(remote.send({ type: 'cmd', command: 'play' })).toBe(true); remote.stop();
   });
-
   it('getOfflineBlob awaits LRU timestamp write before closing IndexedDB (P1-11)', async () => {
     const events: string[] = [];
     const rec = {

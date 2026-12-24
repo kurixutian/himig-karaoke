@@ -40,6 +40,7 @@ export interface StandaloneState {
   tempo: number;
   partyMode: boolean;
   positionSec?: number;
+  progressUpdatedAt?: number;
   durationSec?: number;
   seekSeq?: number;
   seekTargetSec?: number;

@@ -1,172 +1,72 @@
-import Peer, { type DataConnection } from 'peerjs';
-import type { P2PMessage } from './webKaraoke';
+import { child, get, onChildAdded, onValue, onDisconnect, push, ref, remove, serverTimestamp, set, type Database, type Unsubscribe } from 'firebase/database';
+import type { P2PMessage, StandaloneState } from './webKaraoke';
+import { ensureFirebaseReady } from './firebaseClient';
 
-const PEER_PREFIX = 'himig-ktv-room-';
+const roomPath = (code: string) => `rooms/${code.toUpperCase()}`;
+const timers = (setRef: Set<ReturnType<typeof setTimeout>>, refPath: ReturnType<typeof ref>, ms: number) => {
+  const id = setTimeout(() => { setRef.delete(id); void remove(refPath); }, ms); setRef.add(id);
+};
 
 export class BrowserHostPeer {
-  private peer: Peer | null = null;
-  private readonly conns = new Map<string, DataConnection>();
   private stopped = false;
-
-  constructor(
-    private readonly roomCode: string,
-    private readonly onMessage: (msg: P2PMessage, peerId: string) => void,
-    private readonly onPeerCount: (count: number) => void,
-    private readonly onStatus: (ok: boolean, status: string) => void,
-    private readonly onPeerOpen?: (peerId: string) => void,
-  ) {}
-
-  start(): void {
-    if (this.peer || this.stopped) return;
+  private db?: Database;
+  private root?: ReturnType<typeof ref>;
+  private unsubs: Unsubscribe[] = [];
+  private timers = new Set<ReturnType<typeof setTimeout>>();
+  constructor(private roomCode: string, private onMessage: (msg: P2PMessage, peerId: string) => void, private onPeerCount: (count: number) => void, private onStatus: (ok: boolean, status: string) => void, private onPeerOpen?: (peerId: string) => void) {}
+  async start(): Promise<void> {
+    if (this.root || this.stopped) return;
+    const code = this.roomCode.toUpperCase();
     try {
-      const peer = new Peer(`${PEER_PREFIX}${this.roomCode}`);
-      this.peer = peer;
-
-      peer.on('open', () => {
-        if (this.stopped || this.peer !== peer) return;
-        this.onStatus(true, 'P2P Ready — scan QR from any phone');
-      });
-      peer.on('disconnected', () => {
-        if (this.stopped || this.peer !== peer || peer.destroyed) return;
-        this.onStatus(false, 'Reconnecting P2P...');
-        try { peer.reconnect(); } catch { /* ignore */ }
-      });
-      peer.on('connection', (conn) => {
-        if (this.stopped || this.peer !== peer) {
-          try { conn.close(); } catch { /* ignore */ }
-          return;
-        }
-        conn.on('open', () => {
-          if (this.stopped || this.peer !== peer) return;
-          this.conns.set(conn.peer, conn);
-          this.onPeerCount(this.conns.size);
-          this.onPeerOpen?.(conn.peer);
-        });
-        conn.on('data', (raw) => {
-          if (!this.stopped && this.peer === peer && raw && typeof raw === 'object') {
-            this.onMessage(raw as P2PMessage, conn.peer);
-          }
-        });
-        const drop = () => {
-          this.conns.delete(conn.peer);
-          if (!this.stopped && this.peer === peer) this.onPeerCount(this.conns.size);
-        };
-        conn.on('close', drop);
-        conn.on('error', drop);
-      });
-      peer.on('error', (err) => {
-        if (this.stopped || this.peer !== peer) return;
-        const type = (err as { type?: string } | undefined)?.type;
-        this.onStatus(
-          false,
-          type === 'unavailable-id'
-            ? `Room code ${this.roomCode} is busy`
-            : 'Solo mode (P2P signaling unavailable right now)',
-        );
-      });
-    } catch {
-      this.onStatus(false, 'Solo mode');
-    }
+      const { db, uid } = await ensureFirebaseReady(); if (this.stopped) return;
+      this.db = db; const root = ref(db, roomPath(code));
+      if ((await get(root)).exists()) { this.onStatus(false, `Room code ${code} is busy`); return; }
+      this.root = root;
+      await set(child(root, 'meta'), { hostUid: uid, createdAt: serverTimestamp() });
+      await onDisconnect(root).remove();
+      let connected = false; const peers = new Map<string, boolean>();
+      this.unsubs.push(onValue(ref(db, '.info/connected'), (s) => { connected = s.val() === true; this.onStatus(connected, connected ? 'P2P Ready — scan QR from any phone' : 'Reconnecting...'); }));
+      this.unsubs.push(onValue(child(root, 'peers'), (s) => {
+        const next = s.val() ?? {}; const ids = Object.keys(next).filter((id) => id !== uid);
+        for (const id of ids) if (!peers.has(id)) this.onPeerOpen?.(id);
+        peers.clear(); ids.forEach((id) => peers.set(id, true)); this.onPeerCount(ids.length);
+      }));
+      this.unsubs.push(onChildAdded(child(root, 'commands'), (s) => {
+        const v = s.val(); if (!v || v.fromUid === uid) { void remove(s.ref); return; }
+        this.onMessage(v.payload as P2PMessage, v.fromUid); void remove(s.ref);
+      }));
+    } catch (e) { this.onStatus(false, e instanceof Error ? e.message : 'Room sync unavailable'); }
   }
-
   broadcast(msg: P2PMessage): void {
-    for (const conn of this.conns.values()) {
-      if (conn.open) {
-        try { conn.send(msg); } catch { /* ignore */ }
-      }
-    }
+    if (!this.db || !this.root) return;
+    if (msg.type === 'state') void set(child(this.root, 'state'), msg.state);
+    if (msg.type === 'reaction') { const r = push(child(this.root, 'reactions')); void set(r, { ...msg.reaction, createdAt: Date.now() }).then(() => timers(this.timers, r, 3000)); }
   }
-
   sendTo(peerId: string, msg: P2PMessage): boolean {
-    const conn = this.conns.get(peerId);
-    if (!conn?.open) return false;
-    try {
-      conn.send(msg);
-      return true;
-    } catch {
-      return false;
-    }
+    if (msg.type !== 'notice' || !this.db || !this.root) return false;
+    const n = push(child(this.root, `notices/${peerId}`)); void set(n, { message: msg.message, sentAt: Date.now() }).then(() => timers(this.timers, n, 4000)); return true;
   }
-
-  stop(): void {
-    this.stopped = true;
-    const peer = this.peer;
-    this.peer = null;
-    const activeConns = Array.from(this.conns.values());
-    this.conns.clear();
-    for (const conn of activeConns) {
-      try { conn.close(); } catch { /* ignore */ }
-    }
-    try { peer?.destroy(); } catch { /* ignore */ }
-  }
+  stop(): void { this.stopped = true; this.unsubs.forEach((u) => u()); this.unsubs = []; this.timers.forEach(clearTimeout); this.timers.clear(); if (this.root) void remove(this.root); }
 }
 
 export class BrowserRemotePeer {
-  private peer: Peer | null = null;
-  private conn: DataConnection | null = null;
-  private stopped = false;
-
-  constructor(
-    private readonly roomCode: string,
-    private readonly onMessage: (msg: P2PMessage) => void,
-    private readonly onConnected: (ok: boolean, status: string) => void,
-    private readonly onPeerId?: (peerId: string) => void,
-  ) {}
-
-  connect(): void {
-    if (this.peer || this.stopped) return;
+  private stopped = false; private db?: Database; private uid = ''; private unsubs: Unsubscribe[] = []; private joinTime = Date.now();
+  constructor(private roomCode: string, private onMessage: (msg: P2PMessage) => void, private onConnected: (ok: boolean, status: string) => void, private onPeerId?: (peerId: string) => void) {}
+  async connect(): Promise<void> {
+    const code = this.roomCode.toUpperCase();
     try {
-      const code = this.roomCode.toUpperCase();
-      const peer = new Peer();
-      this.peer = peer;
-      peer.on('open', (id) => {
-        if (this.stopped || this.peer !== peer) return;
-        this.onPeerId?.(id);
-        const conn = peer.connect(`${PEER_PREFIX}${code}`, { reliable: true });
-        this.conn = conn;
-        conn.on('open', () => {
-          if (this.stopped || this.conn !== conn) return;
-          this.onConnected(true, `Connected to room ${code}`);
-        });
-        conn.on('data', (raw) => {
-          if (!this.stopped && this.conn === conn && raw && typeof raw === 'object') {
-            this.onMessage(raw as P2PMessage);
-          }
-        });
-        conn.on('close', () => {
-          if (!this.stopped && this.conn === conn) this.onConnected(false, 'Disconnected from TV');
-        });
-        conn.on('error', () => {
-          if (!this.stopped && this.conn === conn) this.onConnected(false, 'Could not reach room code');
-        });
-      });
-      peer.on('error', (err) => {
-        if (this.stopped || this.peer !== peer) return;
-        const type = (err as { type?: string } | undefined)?.type;
-        this.onConnected(false, type === 'peer-unavailable' ? 'Room not found or offline' : (type || 'Connection error'));
-      });
-    } catch {
-      this.onConnected(false, 'WebRTC unavailable in this browser');
-    }
+      const { db, uid } = await ensureFirebaseReady(); if (this.stopped) return;
+      this.db = db; this.uid = uid; this.onPeerId?.(uid); const root = ref(db, roomPath(code));
+      if (!(await get(child(root, 'meta'))).exists()) { this.onConnected(false, 'Room not found or offline'); return; }
+      const presence = child(root, `peers/${uid}`); await set(presence, { joinedAt: serverTimestamp() }); await onDisconnect(presence).remove();
+      this.unsubs.push(onValue(ref(db, '.info/connected'), (s) => this.onConnected(s.val() === true, s.val() === true ? `Connected to room ${code}` : 'Reconnecting...')));
+      this.unsubs.push(onValue(child(root, 'state'), (s) => { if (!s.exists()) { this.onConnected(false, 'Host closed the room'); return; } this.onMessage({ type: 'state', state: s.val() as StandaloneState }); }));
+      this.unsubs.push(onChildAdded(child(root, 'reactions'), (s) => { const v = s.val(); if (v?.createdAt && v.createdAt < this.joinTime) return; this.onMessage({ type: 'reaction', reaction: v }); }));
+      this.unsubs.push(onChildAdded(child(root, `notices/${uid}`), (s) => { const v = s.val(); if (v?.message) this.onMessage({ type: 'notice', message: v.message }); void remove(s.ref); }));
+    } catch (e) { this.onConnected(false, e instanceof Error ? e.message : 'Room sync unavailable'); }
   }
-
   send(msg: P2PMessage): boolean {
-    if (!this.conn?.open) return false;
-    try {
-      this.conn.send(msg);
-      return true;
-    } catch {
-      return false;
-    }
+    if (!this.db) return false; const node = push(ref(this.db, `${roomPath(this.roomCode)}/commands`)); void set(node, { fromUid: this.uid, payload: msg, sentAt: serverTimestamp() }); return true;
   }
-
-  stop(): void {
-    this.stopped = true;
-    const conn = this.conn;
-    const peer = this.peer;
-    this.conn = null;
-    this.peer = null;
-    try { conn?.close(); } catch { /* ignore */ }
-    try { peer?.destroy(); } catch { /* ignore */ }
-  }
+  stop(): void { this.stopped = true; this.unsubs.forEach((u) => u()); this.unsubs = []; if (this.db) void remove(ref(this.db, `${roomPath(this.roomCode)}/peers/${this.uid}`)); }
 }
