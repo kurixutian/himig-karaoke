@@ -3,7 +3,8 @@ import { MATERIAL_THEMES, type MaterialTheme } from '../../hooks/useTheme';
 import type { StandaloneRole } from '../../hooks/useStandaloneRoom';
 import { IconCheck, IconExternal, IconQr, IconUsers } from '../Icons';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
-import { isRoomActive } from '../../lib/p2pPeers';
+import { getRejoinableRoomCode, isRoomActive } from '../../lib/p2pPeers';
+import { RoomGovernanceControls } from './RoomGovernanceControls';
 
 interface RoomHostPanelProps {
   roomCode: string;
@@ -73,8 +74,8 @@ export function RoomHostPanel({
     if (role !== 'none') return;
     let live = true;
     try {
-      const code = localStorage.getItem('himig_last_room_v1')?.toUpperCase() ?? '';
-      if (code.length >= 4) void isRoomActive(code).then((active) => { if (live && active) setLastRoom(code); });
+      const stored = localStorage.getItem('himig_last_room_v1');
+      void getRejoinableRoomCode(stored, isRoomActive).then((code) => { if (live) setLastRoom(code); });
     } catch { /* storage unavailable */ }
     return () => { live = false; };
   }, [role]);
@@ -163,15 +164,7 @@ export function RoomHostPanel({
               {partyMode ? 'On' : 'Off'}
             </button>
           </div>
-          <label className="admin-row">Reserve limit per guest
-            <input type="number" min="1" max="20" value={maxSongsPerGuest ?? 5} disabled={maxSongsPerGuest === null} onChange={(e) => onGovernanceChange({ maxSongsPerGuest: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
-            <button type="button" aria-pressed={maxSongsPerGuest === null} onClick={() => onGovernanceChange({ maxSongsPerGuest: maxSongsPerGuest === null ? 5 : null })}>{maxSongsPerGuest === null ? 'Unlimited' : 'Limited'}</button>
-          </label>
-          <label className="admin-row">Max guests
-            <input type="number" min="1" max="99" value={maxGuests ?? 20} disabled={maxGuests === null} onChange={(e) => onGovernanceChange({ maxGuests: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })} />
-            <button type="button" aria-pressed={maxGuests === null} onClick={() => onGovernanceChange({ maxGuests: maxGuests === null ? 20 : null })}>{maxGuests === null ? 'Unlimited' : 'Limited'}</button>
-          </label>
-          <div className="admin-row"><span>Allow Multiple Reserves (max 2×)</span><button type="button" aria-pressed={allowMultipleReserves} onClick={() => onGovernanceChange({ allowMultipleReserves: !allowMultipleReserves })}>{allowMultipleReserves ? 'On' : 'Off'}</button></div>
+          <RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />
           </>
         )}
 

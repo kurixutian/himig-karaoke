@@ -16,6 +16,7 @@ export interface PlaybackProgressInfo {
 
 interface StandaloneStageProps {
   current: StandaloneTrack;
+  nextTrack?: StandaloneTrack | null;
   hasNext: boolean;
   isPlaying: boolean;
   tempo: number;
@@ -36,6 +37,7 @@ interface StandaloneStageProps {
 
 export function StandaloneStage({
   current,
+  nextTrack,
   hasNext,
   isPlaying,
   tempo,
@@ -55,6 +57,10 @@ export function StandaloneStage({
 }: StandaloneStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
+  const nextVideoRef = useRef<HTMLVideoElement | null>(null);
+  const crossfadeRef = useRef<{ timer: number; startAt: number; nextId: string } | null>(null);
+  const promotedPositionRef = useRef<{ id: string; position: number } | null>(null);
+  const crossfadeEligible = current.source === 'local' && Boolean(current.localCacheKey && current.objectUrl) && nextTrack?.source === 'local' && Boolean(nextTrack.localCacheKey && nextTrack.objectUrl);
   const lastSeekSeqRef = useRef(seekSeq ?? 0);
   const initialPosAppliedRef = useRef<string | null>(null);
 
@@ -115,19 +121,24 @@ export function StandaloneStage({
     trackStartedAtRef.current = Date.now();
   }, [current.id]);
 
+  useEffect(() => () => {
+    if (crossfadeRef.current) window.clearInterval(crossfadeRef.current.timer);
+    crossfadeRef.current = null;
+  }, [current.id, nextTrack?.id]);
+
   useEffect(() => {
     const id = window.setInterval(() => {
       const sec = isYouTube ? yt.currentSec : (videoRef.current?.currentTime ?? 0);
       const dur = isYouTube ? yt.durationSec : (videoRef.current?.duration ?? 0);
       const playing = isYouTube ? yt.isPlaying : Boolean(videoRef.current && !videoRef.current.paused);
       const fadeIn = fadeVolume(0, 1, (Date.now() - trackStartedAtRef.current) / 450);
-      const fadeOut = playing && dur > 0 && dur - sec <= 3 ? Math.max(0, (dur - sec) / 3) : 1;
+      const fadeOut = !crossfadeEligible && playing && dur > 0 && dur - sec <= 3 ? Math.max(0, (dur - sec) / 3) : 1;
       const actual = muted ? 0 : volume * Math.min(fadeIn, fadeOut);
       if (isYouTube) yt.setVolume(actual);
       else if (videoRef.current) videoRef.current.volume = actual;
     }, 200);
     return () => window.clearInterval(id);
-  }, [current.id, isYouTube, muted, volume, videoRef, yt.currentSec, yt.durationSec, yt.isPlaying, yt.setVolume]);
+  }, [current.id, isYouTube, muted, volume, videoRef, crossfadeEligible, yt.currentSec, yt.durationSec, yt.isPlaying, yt.setVolume]);
 
   // Sync play/pause commands to active engine without fighting autoplay gesture gates.
   useEffect(() => {
@@ -254,10 +265,13 @@ export function StandaloneStage({
             onLoadedMetadata={(e) => {
               const dur = e.currentTarget.duration || 0;
               setLocalDurationSec(dur);
-              if (initialPosAppliedRef.current !== current.id && initialPositionSec > 2 && (dur <= 0 || initialPositionSec < dur - 2)) {
+              const promoted = promotedPositionRef.current?.id === current.id ? promotedPositionRef.current.position : 0;
+              if (promotedPositionRef.current?.id === current.id) promotedPositionRef.current = null;
+              const target = promoted > 0 ? promoted : initialPositionSec;
+              if (initialPosAppliedRef.current !== current.id && target > 0.2 && (dur <= 0 || target < dur - 0.2)) {
                 initialPosAppliedRef.current = current.id;
-                e.currentTarget.currentTime = initialPositionSec;
-                setLocalCurrentSec(initialPositionSec);
+                e.currentTarget.currentTime = target;
+                setLocalCurrentSec(target);
               }
             }}
             onTimeUpdate={(e) => {
@@ -265,12 +279,34 @@ export function StandaloneStage({
               const dur = e.currentTarget.duration || 0;
               setLocalCurrentSec(cur);
               if (dur > 0) setLocalDurationSec(dur);
+              const nextVideo = nextVideoRef.current;
+              if (crossfadeEligible && nextTrack && !crossfadeRef.current && dur > 0 && dur - cur <= 2.5 && nextVideo) {
+                const currentVideo = e.currentTarget;
+                crossfadeRef.current = { timer: 0, startAt: Date.now(), nextId: nextTrack.id };
+                nextVideo.currentTime = 0;
+                void nextVideo.play().then(() => {
+                  const startedAt = Date.now();
+                  const timer = window.setInterval(() => {
+                    const progress = Math.min(1, (Date.now() - startedAt) / 2500);
+                    currentVideo.volume = muted ? 0 : volume * (1 - progress);
+                    nextVideo.volume = muted ? 0 : volume * progress;
+                    if (progress >= 1) {
+                      window.clearInterval(timer);
+                      promotedPositionRef.current = { id: nextTrack.id, position: nextVideo.currentTime };
+                      crossfadeRef.current = { timer, startAt: startedAt, nextId: nextTrack.id };
+                      onEnded();
+                    }
+                  }, 50);
+                  crossfadeRef.current = { timer, startAt: startedAt, nextId: nextTrack.id };
+                }).catch(() => { crossfadeRef.current = null; });
+              }
               onPlaybackProgress?.({ trackId: current.id, currentSec: cur, durationSec: dur, isPlaying: !e.currentTarget.paused });
             }}
-            onEnded={onEnded}
+            onEnded={() => { if (!crossfadeRef.current) onEnded(); }}
             onError={() => setLocalError(classifyYouTubeError(5))}
           />
         ) : null}
+        {crossfadeEligible && nextTrack?.objectUrl && <video ref={nextVideoRef} src={nextTrack.objectUrl} preload="auto" playsInline aria-hidden="true" style={{ display: 'none' }} />}
       </div>
 
       {!activeError && (

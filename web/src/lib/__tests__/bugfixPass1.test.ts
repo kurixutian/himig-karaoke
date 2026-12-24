@@ -3,11 +3,11 @@ import { getOfflineBlob } from '../offlineMediaCache';
 import { clearUserProfile, loadUserProfile, recordUserSongReserve, recordUserValidPlay } from '../userProfile';
 import { interpolateStandaloneProgress, type StandaloneTrack } from '../webKaraoke';
 
-const { dbMock, readyMock, valueCallbacks } = vi.hoisted(() => ({ dbMock: {}, readyMock: vi.fn(), valueCallbacks: [] as Array<{ path: string; cb: (snapshot: { exists: () => boolean; val: () => unknown }) => void }> }));
+const { dbMock, readyMock, valueCallbacks, readValues } = vi.hoisted(() => ({ dbMock: {}, readyMock: vi.fn(), valueCallbacks: [] as Array<{ path: string; cb: (snapshot: { exists: () => boolean; val: () => unknown }) => void }>, readValues: new Map<string, unknown>() }));
 vi.mock('../firebaseClient', () => ({ ensureFirebaseReady: readyMock }));
 vi.mock('firebase/database', () => ({
   ref: vi.fn((_db, path) => ({ path })), child: vi.fn((r, path) => ({ path: `${r.path}/${path}` })),
-  get: vi.fn(async (r) => ({ exists: () => String(r.path).endsWith('/meta'), val: () => null })),
+  get: vi.fn(async (r) => ({ exists: () => String(r.path).endsWith('/meta') || readValues.has(String(r.path)), val: () => readValues.get(String(r.path)) ?? null })),
   set: vi.fn(async () => undefined), remove: vi.fn(async () => undefined), push: vi.fn((r) => ({ path: `${r.path}/p1` })),
   onValue: vi.fn((r, cb) => { valueCallbacks.push({ path: r.path, cb }); if (r.path === '.info/connected') cb({ val: () => true, exists: () => true }); return vi.fn(); }),
   onChildAdded: vi.fn(() => vi.fn()), onDisconnect: vi.fn(() => ({ remove: vi.fn(async () => undefined) })), serverTimestamp: vi.fn(() => 1),
@@ -15,7 +15,7 @@ vi.mock('firebase/database', () => ({
 const { BrowserHostPeer, BrowserRemotePeer } = await import('../p2pPeers');
 
 describe('Firebase RTDB room transport and Phase 1 regressions', () => {
-  afterEach(() => { vi.clearAllMocks(); valueCallbacks.length = 0; vi.unstubAllGlobals(); });
+  afterEach(() => { vi.clearAllMocks(); valueCallbacks.length = 0; readValues.clear(); vi.unstubAllGlobals(); });
   it('starts host from RTDB callbacks and detaches listeners/removes room on stop', async () => {
     readyMock.mockResolvedValue({ db: dbMock, uid: 'host1' });
     const status = vi.fn(); const host = new BrowserHostPeer('abcde', vi.fn(), vi.fn(), status);
@@ -29,6 +29,16 @@ describe('Firebase RTDB room transport and Phase 1 regressions', () => {
     readyMock.mockResolvedValue({ db: dbMock, uid: 'remote1' });
     const remote = new BrowserRemotePeer('abcde', vi.fn(), vi.fn()); await remote.connect();
     expect(remote.send({ type: 'cmd', command: 'play' })).toBe(true); remote.stop();
+  });
+  it('rejects a full room before writing guest presence', async () => {
+    readyMock.mockResolvedValue({ db: dbMock, uid: 'new-guest' });
+    readValues.set('rooms/ABCDE/state', { maxGuests: 1 });
+    readValues.set('rooms/ABCDE/peers', { existing: { joinedAt: 1 } });
+    const status = vi.fn();
+    await new BrowserRemotePeer('abcde', vi.fn(), status).connect();
+    const db = await import('firebase/database');
+    expect(status).toHaveBeenCalledWith(false, 'Room is full');
+    expect(db.set).not.toHaveBeenCalled();
   });
   it('normalizes omitted and object-map queue values from RTDB snapshots', async () => {
     readyMock.mockResolvedValue({ db: dbMock, uid: 'remote2' });

@@ -118,6 +118,8 @@ interface PipedResponseItem {
   type?: string;
 }
 
+export interface PipedSearchPage { results: YouTubeResult[]; nextPageToken: string | null }
+
 function parsePipedItems(items: PipedResponseItem[] | undefined): YouTubeResult[] {
   return (items ?? [])
     .filter((i) => !i.type || i.type === 'stream')
@@ -144,6 +146,58 @@ export interface FetchPipedOptions {
   timeoutMs?: number;
   cooldownMs?: number;
   now?: () => number;
+}
+
+export async function fetchPipedPage(query: string, options: FetchPipedOptions = {}, pageToken?: string | null): Promise<PipedSearchPage> {
+  const instances = options.instances ?? PIPED_INSTANCES;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? PIPED_TIMEOUT_MS;
+  const cooldownMs = options.cooldownMs ?? PIPED_COOLDOWN_MS;
+  const now = options.now ?? Date.now;
+  let selected: string | undefined;
+  let providerToken: string | undefined;
+  if (pageToken) {
+    try {
+      const decoded = JSON.parse(pageToken) as { base?: unknown; token?: unknown };
+      if (typeof decoded.base === 'string' && typeof decoded.token === 'string' && instances.includes(decoded.base)) {
+        selected = decoded.base; providerToken = decoded.token;
+      }
+    } catch { /* invalid cursor falls back to a fresh query */ }
+  }
+  const healthy = selected ? [selected] : instances.filter((base) => (instanceCooldownUntil.get(base) ?? 0) <= now());
+  if (healthy.length === 0) return { results: [], nextPageToken: null };
+  const controllers = healthy.map(() => new AbortController());
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  let settled = false;
+  const tasks = healthy.map((base, idx) => {
+    const controller = controllers[idx];
+    const timer = setTimeout(() => { controller.abort(); if (!settled) instanceCooldownUntil.set(base, now() + cooldownMs); }, timeoutMs);
+    timers.push(timer);
+    return (async () => {
+      try {
+        const url = providerToken
+          ? `${base}/nextpage/search?nextpage=${encodeURIComponent(providerToken)}`
+          : `${base}/search?q=${encodeURIComponent(query)}&filter=videos`;
+        const res = await fetchImpl(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`Piped HTTP ${res.status}`);
+        const data = await res.json() as { items?: PipedResponseItem[]; nextpage?: unknown };
+        const results = parsePipedItems(data.items);
+        if (!results.length) throw new Error('Empty Piped response');
+        const nextPageToken = typeof data.nextpage === 'string' && data.nextpage
+          ? JSON.stringify({ base, token: data.nextpage }) : null;
+        return { results, nextPageToken };
+      } catch (error) {
+        if (!settled && !(error instanceof Error && /Piped HTTP|Empty Piped/.test(error.message))) instanceCooldownUntil.set(base, now() + cooldownMs);
+        throw error;
+      } finally { clearTimeout(timer); }
+    })();
+  });
+  try {
+    const winner = await Promise.any(tasks);
+    settled = true; controllers.forEach((controller) => { if (!controller.signal.aborted) controller.abort(); });
+    return winner;
+  } catch { settled = true; return { results: [], nextPageToken: null }; }
+  finally { timers.forEach(clearTimeout); }
 }
 
 export async function fetchPiped(
@@ -256,15 +310,21 @@ export function filterAndRankKaraokeResults(
 export async function searchYouTubeBrowser(
   rawQuery: string,
   karaokeOnly: boolean,
-): Promise<{ results: YouTubeResult[]; fallbackUrl: string | null; filteredOutCount: number }> {
+  pageToken?: string | null,
+): Promise<{ results: YouTubeResult[]; fallbackUrl: string | null; filteredOutCount: number; nextPageToken: string | null }> {
   const clean = rawQuery.trim();
-  if (!clean) return { results: [], fallbackUrl: null, filteredOutCount: 0 };
+  if (!clean) return { results: [], fallbackUrl: null, filteredOutCount: 0, nextPageToken: null };
 
   const alreadyHas = /\bkaraoke\b/i.test(clean);
   const primaryQuery = karaokeOnly && !alreadyHas ? `${clean} karaoke instrumental` : clean;
   const fallbackUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(primaryQuery)}`;
 
-  let raw = await fetchPiped(primaryQuery);
+  const page = await fetchPipedPage(primaryQuery, {}, pageToken);
+  let raw = page.results;
+  if (pageToken) {
+    const { results, filteredOutCount } = filterAndRankKaraokeResults(raw, karaokeOnly);
+    return { results, fallbackUrl, filteredOutCount, nextPageToken: page.nextPageToken };
+  }
   if (karaokeOnly && rankKaraoke(raw, true).length < 3) {
     const extra = await fetchPiped(`${clean} videoke`);
     const seen = new Set(raw.map((r) => r.videoId));
@@ -272,5 +332,5 @@ export async function searchYouTubeBrowser(
   }
 
   const { results, filteredOutCount } = filterAndRankKaraokeResults(raw, karaokeOnly);
-  return { results, fallbackUrl, filteredOutCount };
+  return { results, fallbackUrl, filteredOutCount, nextPageToken: page.nextPageToken };
 }

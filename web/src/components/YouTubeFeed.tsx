@@ -11,10 +11,13 @@ import {
 } from '../lib/userProfile';
 import { filterBlockedVideos, isEmbedRiskChannel, resetPipedCooldowns, searchYouTubeBrowser } from '../lib/webYoutube';
 import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './Icons';
-import { appendDeduplicated, rankKaraokeResults } from '../lib/karaokeRanking';
+import { appendDeduplicated, getLocalArtistAffinity, getSongBadges, rankKaraokeResults } from '../lib/karaokeRanking';
+import type { StandaloneTrack } from '../lib/webKaraoke';
 
 interface YouTubeFeedProps {
   profile: UserProfileData;
+  activeTracks?: StandaloneTrack[];
+  playedTracks?: Array<{ videoId?: string; title: string }>;
   addedIds: Record<string, boolean>;
   roomNowPlayingTitle?: string | null;
   onPreview: (track: YouTubeResult) => void;
@@ -28,6 +31,8 @@ const REFRESH_VARIANTS = ['karaoke', 'videoke', 'acoustic karaoke', 'minus one',
 
 export function YouTubeFeed({
   profile,
+  activeTracks = [],
+  playedTracks = [],
   addedIds,
   roomNowPlayingTitle,
   onPreview,
@@ -43,11 +48,15 @@ export function YouTubeFeed({
   const [loading, setLoading] = useState(false);
   const [moreLoading, setMoreLoading] = useState(false);
   const [morePage, setMorePage] = useState(0);
+  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [noMore, setNoMore] = useState(false);
   const insights = computeUserInsights(profile);
 
   useEffect(() => {
     if (activeMood === 'Favorites') return;
+    setNextPageToken(null);
+    setMorePage(0);
+    setNoMore(false);
     const isForYou = activeMood === 'For You';
     const cached = profile.recCache;
     if (
@@ -79,6 +88,7 @@ export function YouTubeFeed({
         // Interleave results across seeds so no single query dominates the feed.
         const perSeedCap = isForYou ? (seeds.length >= 3 ? 5 : 7) : 14;
         const lists = responses.map((r) => r.results.slice(0, perSeedCap));
+        setNextPageToken(responses[0]?.nextPageToken ?? null);
         const maxLen = Math.max(0, ...lists.map((l) => l.length));
         for (let i = 0; i < maxLen; i++) {
           for (const list of lists) {
@@ -94,7 +104,7 @@ export function YouTubeFeed({
           : merged.slice(0, 14);
         const artists = Object.values(profile.favorites).map((f) => f.channel);
         const frequent = insights.topSongs.map((song) => song.title);
-        setItems(rankKaraokeResults(finalItems, activeMood, artists, frequent));
+        setItems(rankKaraokeResults(finalItems, activeMood, artists, frequent, getLocalArtistAffinity(profile)));
         setMorePage(0); setNoMore(finalItems.length === 0);
         if (isForYou && finalItems.length > 0) {
           onProfileUpdated(saveRecommendationCache(`mix:${seeds.join('|')}`, finalItems));
@@ -115,10 +125,11 @@ export function YouTubeFeed({
     setMoreLoading(true);
     const variant = REFRESH_VARIANTS[morePage % REFRESH_VARIANTS.length];
     try {
-      const next = await searchYouTubeBrowser(`${activeMood} ${variant} ${morePage + 2}`, true);
-      const ranked = rankKaraokeResults(next.results, activeMood, Object.values(profile.favorites).map((f) => f.channel), insights.topSongs.map((song) => song.title));
+      const next = await searchYouTubeBrowser(nextPageToken ? activeMood : `${activeMood} ${variant} ${morePage + 2}`, true, nextPageToken);
+      const ranked = rankKaraokeResults(next.results, activeMood, Object.values(profile.favorites).map((f) => f.channel), insights.topSongs.map((song) => song.title), getLocalArtistAffinity(profile));
       const combined = appendDeduplicated(items, ranked, (item) => item.videoId);
       setNoMore(combined.length === items.length);
+      setNextPageToken(next.nextPageToken);
       setItems(combined); setMorePage((n) => n + 1);
     } catch { setNoMore(true); }
     finally { setMoreLoading(false); }
@@ -220,6 +231,7 @@ export function YouTubeFeed({
             {displayedItems.map((r) => {
               const isAdded = Boolean(addedIds[r.videoId]);
               const fav = isUserFavorite(profile, r.videoId);
+              const badges = getSongBadges(r, activeTracks, playedTracks);
               return (
                 <div className="song-row" key={r.id}>
                   <button type="button" className="song-hit" onClick={() => onPreview(r)} title="Tap to preview">
@@ -230,6 +242,7 @@ export function YouTubeFeed({
                     <div className="track-meta">
                       <div className="track-title">{r.title}</div>
                       <div className="track-sub">{r.channel}</div>
+                      {badges.map((badge) => <span className="pill-badge" key={badge}>{badge}</span>)}
                     </div>
                   </button>
                   <button

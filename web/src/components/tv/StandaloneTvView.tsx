@@ -6,6 +6,7 @@ import { IconMusic, IconQr } from '../Icons';
 import { ReactionStack } from '../ReactionStack';
 import { StandaloneStage, type PlaybackProgressInfo } from './StandaloneStage';
 import { TvClock } from './TvClock';
+import { RoomGovernanceControls } from '../remote/RoomGovernanceControls';
 
 interface StandaloneTvViewProps {
   state: StandaloneState;
@@ -26,6 +27,10 @@ interface StandaloneTvViewProps {
   floating?: boolean;
   sidebarSearch?: ReactNode;
   sidebarQueue?: ReactNode;
+  maxSongsPerGuest: number | null;
+  maxGuests: number | null;
+  allowMultipleReserves: boolean;
+  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
 }
 
 export function StandaloneTvView({
@@ -47,9 +52,13 @@ export function StandaloneTvView({
   floating = false,
   sidebarSearch,
   sidebarQueue,
+  maxSongsPerGuest,
+  maxGuests,
+  allowMultipleReserves,
+  onGovernanceChange,
 }: StandaloneTvViewProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarTab, setSidebarTab] = useState<'search' | 'queue' | 'qr'>('search');
+  const [sidebarTab, setSidebarTab] = useState<'search' | 'queue' | 'qr' | 'governance'>('search');
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -79,6 +88,7 @@ export function StandaloneTvView({
         <div className="tv-video-stage">
           <StandaloneStage
             current={state.current}
+            nextTrack={state.queue[0] ?? null}
             hasNext={state.queue.length > 0}
             isPlaying={state.isPlaying}
             tempo={state.tempo}
@@ -114,9 +124,10 @@ export function StandaloneTvView({
                 <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search &amp; Reserve</button>
                 <button type="button" aria-pressed={sidebarTab === 'queue'} onClick={() => setSidebarTab('queue')}>Queue</button>
                 <button type="button" aria-pressed={sidebarTab === 'qr'} onClick={() => setSidebarTab('qr')}>Room QR</button>
+                <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Room Governance</button>
               </nav>
               <div className="fullscreen-sidebar-body">
-                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div>}
+                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="card" aria-label="Room Governance"><h2>Room Governance</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} /></section>}
               </div>
             </aside>}
           </StandaloneStage>

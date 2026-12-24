@@ -6,6 +6,13 @@ const roomPath = (code: string) => `rooms/${code.toUpperCase()}`;
 export function isRoomFull(peerCount: number, maxGuests: number | null): boolean {
   return maxGuests !== null && maxGuests > 0 && peerCount >= maxGuests;
 }
+export function canJoinBeforePresence(peerIds: string[], uid: string, maxGuests: number | null): boolean {
+  return !isRoomFull(peerIds.filter((id) => id !== uid).length, maxGuests);
+}
+export async function getRejoinableRoomCode(storedCode: string | null, isActive: (code: string) => Promise<boolean>): Promise<string> {
+  const code = storedCode?.trim().toUpperCase() ?? '';
+  return code.length >= 4 && await isActive(code) ? code : '';
+}
 export async function isRoomActive(code: string): Promise<boolean> {
   try {
     const { db } = await ensureFirebaseReady();
@@ -100,7 +107,7 @@ export class BrowserRemotePeer {
       const roomState = (await get(child(root, 'state'))).val() as { maxGuests?: unknown } | null;
       const existingPeers = (await get(child(root, 'peers'))).val() as Record<string, unknown> | null;
       const maxGuests = typeof roomState?.maxGuests === 'number' ? roomState.maxGuests : null;
-      if (isRoomFull(Object.keys(existingPeers ?? {}).filter((id) => id !== uid).length, maxGuests)) {
+      if (!canJoinBeforePresence(Object.keys(existingPeers ?? {}), uid, maxGuests)) {
         this.onConnected(false, 'Room is full'); return;
       }
       const presence = child(root, `peers/${uid}`); await set(presence, { joinedAt: serverTimestamp() }); await onDisconnect(presence).remove();

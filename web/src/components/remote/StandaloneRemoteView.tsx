@@ -139,6 +139,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               <div className={`stage-embed-wrap ${videoCollapsed ? 'collapsed' : ''}`}>
                 <StandaloneStage
                   current={p.state.current}
+                  nextTrack={p.state.queue[0] ?? null}
                   hasNext={p.state.queue.length > 0}
                   isPlaying={p.state.isPlaying}
                   tempo={p.state.tempo}
@@ -203,6 +204,8 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               pendingSearchQuery={pendingSearchQuery}
               onConsumePendingSearch={() => setPendingSearchQuery(null)}
               profile={p.profile}
+              activeTracks={[p.state.current, ...p.state.queue].filter((x): x is NonNullable<typeof x> => Boolean(x))}
+              playedTracks={p.state.history.filter((h) => !h.skipped && !h.failed).map((h) => ({ title: h.title }))}
               onProfileUpdated={p.onProfileUpdated}
               onToggleFavorite={p.onToggleFavorite}
               onAddYouTube={p.onAddYouTube}
@@ -218,6 +221,8 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             <Suspense fallback={null}>
               <UserInsightsPanel
                 profile={p.profile}
+                activeTracks={[p.state.current, ...p.state.queue].filter((x): x is NonNullable<typeof x> => Boolean(x))}
+                playedTracks={p.state.history.filter((h) => !h.skipped && !h.failed).map((h) => ({ title: h.title }))}
                 onPreview={p.onPreview}
                 onReserve={(r) => p.onAddYouTube(r.videoId, r.title, r.channel, false, r.thumbnailUrl, r.durationSec)}
                 onReserveCached={p.onReserveCached}

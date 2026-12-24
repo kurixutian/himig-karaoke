@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   extractYouTubeVideoId,
   fetchPiped,
+  fetchPipedPage,
   filterAndRankKaraokeResults,
   filterBlockedVideos,
   isEmbedRiskChannel,
@@ -106,6 +107,21 @@ describe('webYoutube', () => {
       now: () => clock,
     });
     expect(calls).toHaveLength(2);
+  });
+
+  it('uses the provider cursor endpoint on a later page', async () => {
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input); calls.push(url);
+      return makeJsonResponse(url.includes('/nextpage/')
+        ? { items: [{ url: '/watch?v=bbbbbbbbbbb', title: 'Next Karaoke', duration: 180 }], nextpage: 'opaque-2' }
+        : { items: [{ url: '/watch?v=aaaaaaaaaaa', title: 'First Karaoke', duration: 180 }], nextpage: 'opaque-1' });
+    });
+    const first = await fetchPipedPage('song karaoke', { instances: ['https://cursor.example'], fetchImpl: fetchImpl as unknown as typeof fetch });
+    const second = await fetchPipedPage('song karaoke', { instances: ['https://cursor.example'], fetchImpl: fetchImpl as unknown as typeof fetch }, first.nextPageToken);
+    expect(calls[1]).toBe('https://cursor.example/nextpage/search?nextpage=opaque-1');
+    expect(second.results[0]?.videoId).toBe('bbbbbbbbbbb');
+    expect(second.nextPageToken).toContain('opaque-2');
   });
 
   it('persists blocked video IDs and filters them from results', () => {

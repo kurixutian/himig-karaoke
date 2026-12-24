@@ -13,10 +13,13 @@ import {
 import { IconCheck, IconClose, IconExternal, IconHeart, IconHeartFilled, IconPlus, IconSearch } from './Icons';
 import { SongPreviewSheet } from './SongPreviewSheet';
 import { YouTubeFeed } from './YouTubeFeed';
-import { appendDeduplicated, karaokeSuggestions, rankKaraokeResults } from '../lib/karaokeRanking';
+import { appendDeduplicated, getLocalArtistAffinity, getSongBadges, karaokeSuggestions, rankKaraokeResults } from '../lib/karaokeRanking';
+import type { StandaloneTrack } from '../lib/webKaraoke';
 
 interface StandaloneSearchProps {
   canPickLocalFiles: boolean;
+  activeTracks?: StandaloneTrack[];
+  playedTracks?: Array<{ videoId?: string; title: string }>;
   roomNowPlayingTitle?: string | null;
   pendingSearchQuery?: string | null;
   onConsumePendingSearch?: () => void;
@@ -36,6 +39,8 @@ interface StandaloneSearchProps {
 
 export function StandaloneSearch({
   canPickLocalFiles,
+  activeTracks = [],
+  playedTracks = [],
   roomNowPlayingTitle,
   pendingSearchQuery,
   onConsumePendingSearch,
@@ -61,6 +66,7 @@ export function StandaloneSearch({
   const [suggestionIndex, setSuggestionIndex] = useState(-1);
   const [moreLoading, setMoreLoading] = useState(false);
   const [searchPage, setSearchPage] = useState(0);
+  const [searchCursor, setSearchCursor] = useState<string | null>(null);
   const [noMoreResults, setNoMoreResults] = useState(false);
 
   const markAdded = (videoId: string) => {
@@ -87,6 +93,7 @@ export function StandaloneSearch({
     const useKaraoke = opts?.karaokeOnly ?? karaokeChip;
     const useKey = opts?.keyChip !== undefined ? opts.keyChip : vocalKey;
 
+    setSearchCursor(null);
     setStatus(null);
     setFilteredOutCount(0);
     const directId = extractYouTubeVideoId(raw);
@@ -106,8 +113,9 @@ export function StandaloneSearch({
       const res = await searchYouTubeBrowser(effectiveQuery, useKaraoke);
       const favoriteArtists = Object.values(profile.favorites).map((item) => item.channel);
       const frequentTitles = Object.values(profile.songs).filter((item) => item.validPlayCount > 0).map((item) => item.title);
-      setResults(rankKaraokeResults(res.results, raw, favoriteArtists, frequentTitles));
+      setResults(rankKaraokeResults(res.results, raw, favoriteArtists, frequentTitles, getLocalArtistAffinity(profile)));
       setSearchPage(0); setNoMoreResults(res.results.length === 0);
+      setSearchCursor(res.nextPageToken);
       setFallbackUrl(res.fallbackUrl);
       setFilteredOutCount(useKaraoke ? res.filteredOutCount : 0);
       if (res.results.length === 0) {
@@ -130,9 +138,10 @@ export function StandaloneSearch({
     const variants = karaokeSuggestions(searchedQuery);
     const nextQuery = variants[(searchPage + 1) % variants.length] ?? `${searchedQuery} karaoke`;
     try {
-      const res = await searchYouTubeBrowser(`${nextQuery} ${searchPage + 1}`, karaokeChip);
+      const res = await searchYouTubeBrowser(searchCursor ? searchedQuery : `${nextQuery} ${searchPage + 1}`, karaokeChip, searchCursor);
       const next = appendDeduplicated(results, rankKaraokeResults(res.results, searchedQuery), (item) => item.videoId);
       setNoMoreResults(next.length === results.length);
+      setSearchCursor(res.nextPageToken);
       setResults(next); setSearchPage((page) => page + 1);
     } catch { setNoMoreResults(true); }
     finally { setMoreLoading(false); }
@@ -306,6 +315,8 @@ export function StandaloneSearch({
       {!searchedQuery ? (
         <YouTubeFeed
           profile={profile}
+          activeTracks={activeTracks}
+          playedTracks={playedTracks}
           addedIds={addedIds}
           roomNowPlayingTitle={roomNowPlayingTitle}
           onPreview={setPreview}
@@ -361,6 +372,7 @@ export function StandaloneSearch({
                 {results.map((r) => {
                   const isAdded = Boolean(addedIds[r.videoId]);
                   const fav = isUserFavorite(profile, r.videoId);
+                  const badges = getSongBadges(r, activeTracks, Object.values(profile.songs).filter((s) => s.validPlayCount > 0));
                   return (
                     <div className="song-row" key={r.id}>
                       <button type="button" className="song-hit" onClick={() => setPreview(r)} title="Tap to preview before reserving">
@@ -371,6 +383,7 @@ export function StandaloneSearch({
                         <div className="track-meta">
                           <div className="track-title">{r.title}</div>
                           <div className="track-sub">{r.channel}</div>
+                          {badges.map((badge) => <span className="pill-badge" key={badge}>{badge}</span>)}
                         </div>
                       </button>
                       <button

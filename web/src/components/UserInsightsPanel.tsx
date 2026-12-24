@@ -4,9 +4,13 @@ import { computeUserInsights, exportUserInsights, mergeUserInsightsImport, saveU
 import { FavoritesCachedSection } from './FavoritesCachedSection';
 import { IconPlus } from './Icons';
 import { ConfirmDialog } from './shared/ConfirmDialog';
+import { getSongBadges } from '../lib/karaokeRanking';
+import type { StandaloneTrack } from '../lib/webKaraoke';
 
 interface UserInsightsPanelProps {
   profile: UserProfileData;
+  activeTracks?: StandaloneTrack[];
+  playedTracks?: Array<{ videoId?: string; title: string }>;
   onPreview: (track: YouTubeResult) => void;
   onReserve: (track: YouTubeResult) => void;
   onReserveCached?: (stat: UserSongStat) => void;
@@ -19,6 +23,8 @@ interface UserInsightsPanelProps {
 
 export function UserInsightsPanel({
   profile,
+  activeTracks = [],
+  playedTracks = [],
   onPreview,
   onReserve,
   onReserveCached,
@@ -98,6 +104,7 @@ export function UserInsightsPanel({
                 durationSec: song.durationSec,
                 thumbnailUrl: song.thumbnailUrl,
               };
+              const badges = getSongBadges(asResult, activeTracks, playedTracks);
               return (
                 <div className="song-row" key={song.videoId}>
                   <button type="button" className="song-hit" onClick={() => onPreview(asResult)}>
@@ -108,6 +115,7 @@ export function UserInsightsPanel({
                     <div className="track-meta">
                       <div className="track-title">{song.title}</div>
                       <div className="track-sub">{song.channel}</div>
+                      {badges.map((badge) => <span className="pill-badge" key={badge}>{badge}</span>)}
                     </div>
                   </button>
                   <button
@@ -162,6 +170,7 @@ export function UserInsightsPanel({
                 durationSec: null,
                 thumbnailUrl: p.thumbnailUrl,
               };
+              const badges = getSongBadges(asResult, activeTracks, playedTracks);
               return (
                 <div className="song-row" key={`${p.videoId}-${p.playedAt}-${idx}`}>
                   <button type="button" className="song-hit" onClick={() => onPreview(asResult)}>
@@ -171,6 +180,7 @@ export function UserInsightsPanel({
                     <div className="track-meta">
                       <div className="track-title" style={{ WebkitLineClamp: 1 }}>{p.title}</div>
                       <div className="track-sub">{p.channel}</div>
+                    {badges.map((badge) => <span className="pill-badge" key={badge}>{badge}</span>)}
                     </div>
                   </button>
                   <button

@@ -161,7 +161,8 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           onEnded={handleEnded} onPlayingChange={room.setHostPlaying} onPlaybackProgress={handleProgress}
           onAvailableRates={room.setAvailableRates} onCommand={handleCommand}
           onCloseOverlays={closeOverlays} onOpenScanner={() => setShowScanner(true)} onNavigate={onNavigate} floating={route !== '/tv'}
-          sidebarSearch={<StandaloneSearch canPickLocalFiles profile={profile} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} />}
+          maxSongsPerGuest={room.state.maxSongsPerGuest ?? null} maxGuests={room.state.maxGuests ?? null} allowMultipleReserves={room.state.allowMultipleReserves ?? false} onGovernanceChange={room.setGovernance}
+          sidebarSearch={<StandaloneSearch canPickLocalFiles profile={profile} activeTracks={[room.state.current, ...room.state.queue].filter((x): x is StandaloneTrack => Boolean(x))} playedTracks={room.state.history.filter((h) => !h.skipped && !h.failed).map((h) => ({ title: h.title }))} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} />}
           sidebarQueue={<QueueList items={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll canMoveOwn onRemove={room.removeQueueItem} onMove={room.moveQueueItem} />}
         />
       ) : (
