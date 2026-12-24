@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getOfflineBlob } from '../offlineMediaCache';
 import { clearUserProfile, loadUserProfile, recordUserSongReserve, recordUserValidPlay } from '../userProfile';
-import type { StandaloneTrack } from '../webKaraoke';
+import { interpolateStandaloneProgress, type StandaloneTrack } from '../webKaraoke';
 
 const { dbMock, readyMock } = vi.hoisted(() => ({ dbMock: {}, readyMock: vi.fn() }));
 vi.mock('../firebaseClient', () => ({ ensureFirebaseReady: readyMock }));
@@ -29,6 +29,9 @@ describe('Firebase RTDB room transport and Phase 1 regressions', () => {
     readyMock.mockResolvedValue({ db: dbMock, uid: 'remote1' });
     const remote = new BrowserRemotePeer('abcde', vi.fn(), vi.fn()); await remote.connect();
     expect(remote.send({ type: 'cmd', command: 'play' })).toBe(true); remote.stop();
+  });
+  it('interpolates remote playback locally from the last timestamp', () => {
+    expect(interpolateStandaloneProgress({ roomCode: 'A', current: null, queue: [], isPlaying: true, tempo: 1, partyMode: false, positionSec: 12, progressUpdatedAt: 1000, history: [], connectedPeers: 0 }, 3500)).toBe(14.5);
   });
   it('getOfflineBlob awaits LRU timestamp write before closing IndexedDB (P1-11)', async () => {
     const events: string[] = [];

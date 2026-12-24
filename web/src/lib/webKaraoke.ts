@@ -48,6 +48,11 @@ export interface StandaloneState {
   connectedPeers: number;
 }
 
+export function interpolateStandaloneProgress(state: StandaloneState, now = Date.now()): number {
+  const elapsed = state.isPlaying && state.progressUpdatedAt ? Math.max(0, now - state.progressUpdatedAt) / 1000 : 0;
+  return (state.positionSec ?? 0) + elapsed;
+}
+
 export type P2PCommand = 'play' | 'pause' | 'toggle' | 'skip' | 'restart' | 'ended' | 'tempo' | 'seek';
 
 export type P2PMessage =

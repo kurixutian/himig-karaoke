@@ -9,6 +9,7 @@ import {
   createInitialStandaloneState, generateRoomCode, makeReaction, randomId,
   sanitizeStateForBroadcast, toQueueItem, type P2PMessage, type StandaloneState,
 } from '../lib/webKaraoke';
+import { interpolateStandaloneProgress } from '../lib/webKaraoke';
 import { useLocalBlobs } from './useLocalBlobs';
 import { useStandalonePeers } from './useStandalonePeers';
 
@@ -139,20 +140,26 @@ export function useStandaloneRoom(params: {
     if (role !== 'remote' || !state.isPlaying || !state.progressUpdatedAt) return;
     const id = window.setInterval(() => {
       setState((prev) => prev.isPlaying && prev.progressUpdatedAt
-        ? { ...prev, positionSec: (prev.positionSec ?? 0) + (Date.now() - prev.progressUpdatedAt) / 1000, progressUpdatedAt: Date.now() }
+        ? { ...prev, positionSec: interpolateStandaloneProgress(prev), progressUpdatedAt: Date.now() }
         : prev);
     }, 1000);
     return () => window.clearInterval(id);
   }, [role, state.isPlaying, state.progressUpdatedAt]);
 
   const reportProgress = useCallback((positionSec: number, durationSec: number, isPlaying: boolean) => {
+    const prev = stateRef.current;
+    const drifted = Math.abs((prev.positionSec ?? 0) - positionSec) > 3;
+    const changed = prev.isPlaying !== isPlaying || drifted;
+    const next = { ...prev, positionSec, durationSec: durationSec > 0 ? durationSec : prev.durationSec, isPlaying, ...(changed ? { progressUpdatedAt: Date.now() } : {}) };
+    stateRef.current = next;
     setState((prev) => {
       if (Math.abs((prev.positionSec ?? 0) - positionSec) < 0.4 && Math.abs((prev.durationSec ?? 0) - durationSec) < 0.4 && prev.isPlaying === isPlaying) {
         return prev;
       }
-      return { ...prev, positionSec, durationSec: durationSec > 0 ? durationSec : prev.durationSec, isPlaying, progressUpdatedAt: Date.now() };
+      return next;
     });
-  }, []);
+    if (role === 'host' && changed) broadcastState(next);
+  }, [role, broadcastState]);
 
   const setHostPlaying = useCallback((playing: boolean) => {
     setState((prev) => {
