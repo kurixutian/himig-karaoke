@@ -20,6 +20,8 @@ export function scoreKaraokeResult(item: YouTubeResult, query = '', favoriteArti
   for (const term of terms) if (title.includes(term) || channel.includes(term)) score += 2;
   for (const artist of favoriteArtists) if (artist && `${title} ${channel}`.includes(artist.toLowerCase())) score += 4;
   for (const song of frequentTitles) if (song && title.includes(song.toLowerCase())) score += 5;
+  if (/opm|filipino|tagalog|pinoy/i.test(`${title} ${channel}`)) score += 2;
+  if (/pop|alt.?rock|alternative rock/i.test(`${title} ${channel}`)) score += 1;
   return score;
 }
 

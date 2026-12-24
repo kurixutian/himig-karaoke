@@ -13,6 +13,14 @@ import './styles/player.css';
 import './styles/player-hud.css';
 import './styles/milestone3.css';
 
+let preloadReloaded = false;
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  if (preloadReloaded) return;
+  preloadReloaded = true;
+  window.location.reload();
+});
+
 applyTheme(loadTheme());
 applyAmoled(loadAmoled());
 

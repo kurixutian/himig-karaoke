@@ -245,6 +245,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             />
           )}
         </div>
+        {showHostStage && <aside className="remote-persistent-queue card" aria-label="Persistent queue"><h2>Up Next · {p.state.queue.length}</h2><QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} /></aside>}
       </div>
 
       <RemotePlaybackBar

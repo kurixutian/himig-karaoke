@@ -29,11 +29,15 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.includes('/api/')) return;
 
+  if (req.mode === 'navigate') {
+    event.respondWith(fetch(req).catch(() => caches.match('./').then((hit) => hit || Response.error())));
+    return;
+  }
+
   event.respondWith(
-    fetch(req).catch(() =>
+    caches.match(req).then((cached) => cached || fetch(req)).catch(() =>
       caches.match(req).then((hit) => {
         if (hit) return hit;
-        if (req.mode === 'navigate') return caches.match('./');
         return Response.error();
       }),
     ),
