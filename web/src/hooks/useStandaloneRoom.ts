@@ -10,6 +10,7 @@ import {
   sanitizeStateForBroadcast, toQueueItem, type P2PMessage, type StandaloneState,
 } from '../lib/webKaraoke';
 import { interpolateStandaloneProgress } from '../lib/webKaraoke';
+import { normalizeStandaloneState } from '../lib/p2pPeers';
 import { useLocalBlobs } from './useLocalBlobs';
 import { useStandalonePeers } from './useStandalonePeers';
 
@@ -173,7 +174,7 @@ export function useStandaloneRoom(params: {
 
   const { hostPeerRef, remotePeerRef } = useStandalonePeers({
     role, state, connectAttempt, onHostMessage: handleIncomingHostMsg, onPeerOpen, onUpdateHostState: updateHostState,
-    onRemoteState: setState, onRemoteProgress, onReaction: showReaction, onPeerId: setPeerId, onStatus, onToast: flashToast,
+    onRemoteState: (next) => setState(normalizeStandaloneState(next, stateRef.current.roomCode)), onRemoteProgress, onReaction: showReaction, onPeerId: setPeerId, onStatus, onToast: flashToast,
   });
 
   peersRef.current = {
@@ -302,7 +303,7 @@ export function useStandaloneRoom(params: {
 
   const transport: KaraokeTransport = useMemo(() => ({
     capabilities: { canPickLocalFiles: role === 'host', canPitchShift: role === 'host', canTogglePartyMode: role === 'host', isStandaloneP2P: true },
-    state: { roomCode: state.roomCode, connected: peerConnected, statusText: peerStatus, currentClientId, canManageAll, partyMode: state.partyMode, isPlaying: state.isPlaying, tempo: state.tempo, current: state.current ? toQueueItem(state.current) : null, queue: state.queue.map(toQueueItem) },
+    state: { roomCode: state.roomCode, connected: peerConnected, statusText: peerStatus, currentClientId, canManageAll, partyMode: state.partyMode, isPlaying: state.isPlaying, tempo: state.tempo, current: state.current ? toQueueItem(state.current) : null, queue: (state.queue ?? []).map(toQueueItem) },
     addYouTube, addLocalFiles, removeQueueItem, moveQueueItem, command, setTempo, sendReaction, setPartyMode,
   }), [role, state, peerConnected, peerStatus, currentClientId, canManageAll, addYouTube, addLocalFiles, removeQueueItem, moveQueueItem, command, setTempo, sendReaction, setPartyMode]);
 
