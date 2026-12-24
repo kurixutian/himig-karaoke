@@ -59,6 +59,7 @@ export interface TrackMutationInput {
 
 export const PROFILE_STORAGE_KEY_V1 = 'himig_ktv_user_profile_v1';
 export const PROFILE_STORAGE_KEY_V2 = 'himig_ktv_user_profile_v2';
+export const INSIGHTS_STORAGE_KEY_V1 = 'himig_user_insights_v1';
 const LEGACY_ONBOARD_KEY_V1 = 'himig_ktv_onboarded_v1';
 
 export const ON_REPEAT_THRESHOLD = 3;
@@ -118,16 +119,31 @@ export function loadUserProfile(): UserProfileData {
   try {
     localStorage.removeItem(LEGACY_ONBOARD_KEY_V1);
     const rawV2 = localStorage.getItem(PROFILE_STORAGE_KEY_V2);
-    if (rawV2) {
-      const p = JSON.parse(rawV2) as Partial<UserProfileData>;
-      return {
+    const profileRaw = rawV2 ? JSON.parse(rawV2) as Partial<UserProfileData> : null;
+    const rawInsights = localStorage.getItem(INSIGHTS_STORAGE_KEY_V1);
+    if (rawInsights) {
+      const insights = JSON.parse(rawInsights) as Record<string, unknown>;
+      if (insights.version === 1) return {
         version: 2,
+        songs: normalizeSongs(insights.songs),
+        favorites: insights.favorites && typeof insights.favorites === 'object' ? insights.favorites as Record<string, YouTubeResult> : {},
+        searches: Array.isArray(insights.searches) ? insights.searches as UserSearchEntry[] : [],
+        recentPlays: Array.isArray(insights.recentPlays) ? insights.recentPlays as UserProfileData['recentPlays'] : [],
+        recCache: profileRaw?.recCache ?? null,
+      };
+    }
+    if (rawV2) {
+      const p = profileRaw!;
+      const migrated = {
+        version: 2 as const,
         songs: normalizeSongs(p.songs),
         favorites: p.favorites && typeof p.favorites === 'object' ? p.favorites : {},
         searches: Array.isArray(p.searches) ? p.searches : [],
         recentPlays: Array.isArray(p.recentPlays) ? p.recentPlays : [],
         recCache: p.recCache ?? null,
       };
+      localStorage.setItem(INSIGHTS_STORAGE_KEY_V1, JSON.stringify({ version: 1, songs: migrated.songs, favorites: migrated.favorites, searches: migrated.searches, recentPlays: migrated.recentPlays }));
+      return migrated;
     }
 
     const rawV1 = localStorage.getItem(PROFILE_STORAGE_KEY_V1);
@@ -151,9 +167,38 @@ export function loadUserProfile(): UserProfileData {
 export function saveUserProfile(profile: UserProfileData): void {
   try {
     localStorage.setItem(PROFILE_STORAGE_KEY_V2, JSON.stringify(profile));
+    localStorage.setItem(INSIGHTS_STORAGE_KEY_V1, JSON.stringify({ version: 1, songs: profile.songs, favorites: profile.favorites, searches: profile.searches, recentPlays: profile.recentPlays }));
   } catch {
     // ignore private-mode/quota errors
   }
+}
+
+export function exportUserInsights(profile: UserProfileData): string {
+  return JSON.stringify({ version: 1, songs: profile.songs, favorites: profile.favorites, searches: profile.searches, recentPlays: profile.recentPlays }, null, 2);
+}
+
+export function mergeUserInsightsImport(raw: unknown, current: UserProfileData): UserProfileData | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  if (value.version !== 1 || !value.songs || typeof value.songs !== 'object') return null;
+  const incoming = normalizeSongs(value.songs);
+  const songs = { ...current.songs };
+  for (const [id, song] of Object.entries(incoming)) {
+    const old = songs[id];
+    songs[id] = old ? { ...old, ...song, validPlayCount: Math.max(old.validPlayCount, song.validPlayCount), reserveCount: Math.max(old.reserveCount, song.reserveCount), lastPlayedAt: Math.max(old.lastPlayedAt, song.lastPlayedAt) } : song;
+  }
+  const favorites = { ...current.favorites, ...(value.favorites && typeof value.favorites === 'object' ? value.favorites as UserProfileData['favorites'] : {}) };
+  const searches = [...current.searches];
+  if (Array.isArray(value.searches)) for (const item of value.searches) {
+    if (!item || typeof item !== 'object') continue;
+    const s = item as UserSearchEntry;
+    if (typeof s.query !== 'string' || typeof s.count !== 'number') continue;
+    const existing = searches.find((x) => x.query.toLowerCase() === s.query.toLowerCase());
+    if (existing) { existing.count = Math.max(existing.count, s.count); existing.lastSearchedAt = Math.max(existing.lastSearchedAt, s.lastSearchedAt || 0); }
+    else searches.push({ query: s.query.slice(0, 64), count: s.count, lastSearchedAt: s.lastSearchedAt || 0 });
+  }
+  const recent = Array.isArray(value.recentPlays) ? value.recentPlays.filter((x): x is UserProfileData['recentPlays'][number] => Boolean(x && typeof x === 'object' && typeof (x as { videoId?: unknown }).videoId === 'string' && typeof (x as { playedAt?: unknown }).playedAt === 'number')) : [];
+  return { ...current, songs, favorites, searches: searches.slice(0, 100), recentPlays: [...current.recentPlays, ...recent].sort((a, b) => b.playedAt - a.playedAt).slice(0, 100) };
 }
 
 export function toggleUserFavorite(track: YouTubeResult): UserProfileData {

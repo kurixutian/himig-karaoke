@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { MATERIAL_THEMES, type MaterialTheme } from '../hooks/useTheme';
 import { IconMonitor, IconQr, IconUsers } from './Icons';
+import { ANIMAL_AVATARS, loadUserIdentity, saveUserIdentity } from '../lib/userIdentity';
 
 export { MATERIAL_THEMES, applyTheme, loadTheme, type MaterialTheme } from '../hooks/useTheme';
 export type RoomChoice = 'host' | 'join' | 'scan';
@@ -45,11 +46,13 @@ export function OnboardingSheet({
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState(initialName === 'Guest' ? '' : initialName);
+  const [avatarId, setAvatarId] = useState(() => loadUserIdentity().avatarId);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(true, sheetRef);
 
   const finish = (choice: RoomChoice, roomCode?: string) => {
     markOnboardingComplete();
+    saveUserIdentity({ displayName: name.trim() || 'Guest', avatarId });
     onFinish(name.trim() || 'Guest', choice, roomCode);
   };
 
@@ -101,6 +104,9 @@ export function OnboardingSheet({
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
+            <div aria-label="Choose an animal avatar" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
+              {ANIMAL_AVATARS.map((avatar) => <button key={avatar.id} type="button" aria-label={avatar.label} aria-pressed={avatarId === avatar.id} onClick={() => setAvatarId(avatar.id)} style={{ fontSize: 22, padding: '0.4rem', border: avatarId === avatar.id ? '2px solid var(--primary)' : undefined }}>{avatar.emoji}</button>)}
+            </div>
           </>
         )}
 

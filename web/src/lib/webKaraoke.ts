@@ -30,6 +30,9 @@ export interface StandaloneTrack {
   isVideo: boolean;
   durationSec: number | null;
   addedAt: number;
+  reservedByUid?: string;
+  reservedByName?: string;
+  reservedByAvatar?: string;
 }
 
 export interface StandaloneState {
@@ -46,11 +49,17 @@ export interface StandaloneState {
   seekTargetSec?: number;
   history: HistoryEntry[];
   connectedPeers: number;
+  playedKeys?: string[];
+  playedHistory?: string[];
+  allowMultipleReserves?: boolean;
+  maxSongsPerGuest?: number | null;
+  maxGuests?: number | null;
 }
 
 export function interpolateStandaloneProgress(state: StandaloneState, now = Date.now()): number {
   const elapsed = state.isPlaying && state.progressUpdatedAt ? Math.max(0, now - state.progressUpdatedAt) / 1000 : 0;
-  return (state.positionSec ?? 0) + elapsed;
+  const value = (state.positionSec ?? 0) + elapsed;
+  return state.durationSec && state.durationSec > 0 ? Math.min(state.durationSec, Math.max(0, value)) : Math.max(0, value);
 }
 
 export type P2PCommand = 'play' | 'pause' | 'toggle' | 'skip' | 'restart' | 'ended' | 'tempo' | 'seek';
@@ -66,6 +75,7 @@ export type P2PMessage =
       title: string;
       subtitle: string;
       singerName: string;
+      avatarId?: string;
       thumbnailUrl?: string;
       playNext?: boolean;
     }
@@ -157,6 +167,9 @@ export function toQueueItem(track: StandaloneTrack): QueueItem {
     subtitle: track.subtitle,
     singerName: track.singerName,
     ownerClientId: track.ownerClientId || 'host',
+    reservedByUid: track.reservedByUid ?? track.ownerClientId ?? 'host',
+    reservedByName: track.reservedByName ?? track.singerName,
+    reservedByAvatar: track.reservedByAvatar,
     durationSec: track.durationSec,
     isVideo: track.isVideo,
     thumbnailUrl:

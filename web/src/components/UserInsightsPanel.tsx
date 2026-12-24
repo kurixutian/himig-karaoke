@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
-import { computeUserInsights, type UserProfileData, type UserSongStat } from '../lib/userProfile';
+import { computeUserInsights, exportUserInsights, mergeUserInsightsImport, saveUserProfile, type UserProfileData, type UserSongStat } from '../lib/userProfile';
 import { FavoritesCachedSection } from './FavoritesCachedSection';
 import { IconPlus } from './Icons';
 import { ConfirmDialog } from './shared/ConfirmDialog';
@@ -30,6 +30,20 @@ export function UserInsightsPanel({
 }: UserInsightsPanelProps) {
   const insights = computeUserInsights(profile);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
+  const exportBackup = () => {
+    const blob = new Blob([exportUserInsights(profile)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const link = document.createElement('a');
+    link.href = url; link.download = 'himig-insights.json'; link.click(); URL.revokeObjectURL(url);
+  };
+  const importBackup = async (file?: File) => {
+    if (!file) return;
+    try {
+      const next = mergeUserInsightsImport(JSON.parse(await file.text()), profile);
+      if (!next) throw new Error('Unsupported or invalid backup file.');
+      saveUserProfile(next); onProfileUpdated?.(next); setImportMessage('Insights merged successfully.');
+    } catch (error) { setImportMessage(error instanceof Error ? error.message : 'Could not import backup.'); }
+  };
 
   return (
     <div className="search-panel">
@@ -50,6 +64,11 @@ export function UserInsightsPanel({
           <div className="bento-val">{insights.onRepeatCount}</div>
           <div className="bento-label">On Repeat (3×+)</div>
         </div>
+      </div>
+      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" onClick={exportBackup}>Export Insights</button>
+        <label className="button">Import Insights<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} /></label>
+        {importMessage && <span role="status">{importMessage}</span>}
       </div>
 
       <FavoritesCachedSection

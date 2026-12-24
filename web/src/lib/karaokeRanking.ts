@@ -24,7 +24,9 @@ export function scoreKaraokeResult(item: YouTubeResult, query = '', favoriteArti
 }
 
 export function rankKaraokeResults(items: YouTubeResult[], query = '', favoriteArtists: string[] = [], frequentTitles: string[] = []): YouTubeResult[] {
-  return [...items].sort((a, b) => scoreKaraokeResult(b, query, favoriteArtists, frequentTitles) - scoreKaraokeResult(a, query, favoriteArtists, frequentTitles));
+  const ranked = [...items].sort((a, b) => scoreKaraokeResult(b, query, favoriteArtists, frequentTitles) - scoreKaraokeResult(a, query, favoriteArtists, frequentTitles));
+  const clean = ranked.filter((item) => !(item.durationSec !== null && (item.durationSec < 60 || item.durationSec > 15 * 60)));
+  return clean.length ? clean : ranked;
 }
 
 export function appendDeduplicated<T>(current: T[], next: T[], key: (item: T) => string): T[] {

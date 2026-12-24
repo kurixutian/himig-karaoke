@@ -4,9 +4,10 @@ import type { KaraokeCommand } from '../../adapters/karaokeTransport';
 import type { MaterialTheme } from '../../hooks/useTheme';
 import type { StandaloneRole } from '../../hooks/useStandaloneRoom';
 import { saveSingerName } from '../../lib/storage';
+import { ANIMAL_AVATARS } from '../../lib/userIdentity';
 import type { UserProfileData, UserSongStat } from '../../lib/userProfile';
 import { toQueueItem, type StandaloneState } from '../../lib/webKaraoke';
-import { IconClap, IconDown, IconFlame, IconHeart, IconMic, IconMonitor, IconQr, IconStar, IconUp } from '../Icons';
+import { IconDown, IconMic, IconMonitor, IconQr, IconUp } from '../Icons';
 import { QueueList } from '../QueueList';
 import { ReactionStack } from '../ReactionStack';
 import { StandaloneSearch } from '../StandaloneSearch';
@@ -48,6 +49,7 @@ interface StandaloneRemoteViewProps {
   onSwitchToHost: () => void;
   onLeaveRoom: () => void;
   onTogglePartyMode: (enabled: boolean) => void;
+  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
   onThemeChange: (theme: MaterialTheme) => void;
   onAmoledChange: (enabled: boolean) => void;
   onProfileUpdated: (next: UserProfileData) => void;
@@ -79,6 +81,9 @@ interface StandaloneRemoteViewProps {
 export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
   const [videoCollapsed, setVideoCollapsed] = useState(false);
   const [pendingSearchQuery, setPendingSearchQuery] = useState<string | null>(null);
+  const [expandedNowPlaying, setExpandedNowPlaying] = useState(false);
+  const [shareQrOpen, setShareQrOpen] = useState(false);
+  const [shareToast, setShareToast] = useState('');
   const showHostStage = p.role === 'host' && Boolean(p.state.current);
   const showQuickStrip = p.tab === 'search' || p.tab === 'queue';
 
@@ -109,6 +114,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
           <button type="button" onClick={() => p.onNavigate('/tv')} aria-label="Stage view" title="Stage">
             <IconMonitor size={17} /> <span className="action-label">Stage</span>
           </button>
+          {p.role === 'remote' && <button type="button" onClick={() => setShareQrOpen(true)}>Share QR</button>}
         </div>
       </header>
 
@@ -172,10 +178,12 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               </label>
               {p.state.current && (
                 <div className="reaction-bar">
-                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Applause" onClick={() => p.onSendReaction('clap')}><IconClap size={16} /></button>
-                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Love" onClick={() => p.onSendReaction('heart')}><IconHeart size={16} /></button>
-                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Fire" onClick={() => p.onSendReaction('fire')}><IconFlame size={16} /></button>
-                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Encore" onClick={() => p.onSendReaction('encore')}><IconStar size={16} /></button>
+                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Applause" onClick={() => p.onSendReaction('clap')}>👏</button>
+                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Love" onClick={() => p.onSendReaction('heart')}>❤️</button>
+                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Fire" onClick={() => p.onSendReaction('fire')}>🔥</button>
+                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Encore" onClick={() => p.onSendReaction('encore')}>🎤</button>
+                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Laugh" onClick={() => p.onSendReaction('laugh')}>😂</button>
+                  <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Celebrate" onClick={() => p.onSendReaction('celebrate')}>🎉</button>
                 </div>
               )}
             </div>
@@ -229,8 +237,8 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             <RoomHostPanel
               roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus}
               connectedPeers={p.state.connectedPeers} queueLength={p.state.queue.length} hasCurrent={Boolean(p.state.current)}
-              partyMode={p.state.partyMode} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} theme={p.theme} amoled={p.amoled}
-              onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode}
+              partyMode={p.state.partyMode} maxSongsPerGuest={p.state.maxSongsPerGuest ?? null} maxGuests={p.state.maxGuests ?? null} allowMultipleReserves={p.state.allowMultipleReserves ?? false} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} theme={p.theme} amoled={p.amoled}
+              onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode} onGovernanceChange={p.onGovernanceChange}
               onSwitchToHost={p.onSwitchToHost} onLeaveRoom={p.onLeaveRoom} onOpenScanner={p.onOpenScanner}
               onOpenOnboarding={p.onOpenOnboarding} onOpenSupport={p.onOpenSupport} onThemeChange={p.onThemeChange}
               onAmoledChange={p.onAmoledChange} onNotify={p.onNotify}
@@ -244,7 +252,28 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         positionSec={p.state.positionSec ?? 0} durationSec={p.state.durationSec ?? 0}
         tuneOpen={p.showTune} onOpenTune={() => p.onSetTuneOpen(true)} onBrowse={() => p.onTabChange('search')}
         onCommand={p.onCommand}
+        onExpand={() => setExpandedNowPlaying(true)}
       />
+
+      {expandedNowPlaying && <div className="phase4-overlay" role="dialog" aria-modal="true" aria-label="Now playing" onClick={() => setExpandedNowPlaying(false)}><section className="phase4-sheet now-playing-sheet" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="phase4-close" onClick={() => setExpandedNowPlaying(false)} aria-label="Close">×</button>
+        {p.state.current?.thumbnailUrl && <div className="now-playing-ambient" style={{ backgroundImage: `url("${p.state.current.thumbnailUrl}")` }} />}
+        <div className="now-playing-art">{p.state.current?.thumbnailUrl && <img src={p.state.current.thumbnailUrl} alt="" />}</div>
+        <h2>{p.state.current?.title ?? 'Ready to sing'}</h2>
+        <p>{p.state.current?.reservedByAvatar ? `${ANIMAL_AVATARS.find((a) => a.id === p.state.current?.reservedByAvatar)?.emoji ?? '🎤'} ` : ''}{p.state.current?.reservedByName ?? p.state.current?.singerName ?? 'No song playing'}</p>
+        <div className="now-playing-progress"><div style={{ width: `${p.state.durationSec ? Math.min(100, (p.state.positionSec ?? 0) / p.state.durationSec * 100) : 0}%` }} /></div>
+        <strong>{p.state.queue[0] ? `Up next: ${p.state.queue[0].title}` : 'Queue is clear'}</strong>
+        <div className="now-playing-reactions">{(['fire','clap','heart','laugh','encore','celebrate'] as const).map((kind) => <button key={kind} type="button" onClick={() => p.onSendReaction(kind)}>{({ clap:'👏', heart:'❤️', fire:'🔥', encore:'🎤', laugh:'😂', celebrate:'🎉' })[kind]}</button>)}</div>
+        <span className="sr-only">Guest playback is muted; audio plays on the host stage.</span>
+      </section></div>}
+
+      {shareQrOpen && <div className="phase4-overlay" role="dialog" aria-modal="true" aria-label="Share room QR" onClick={() => setShareQrOpen(false)}><section className="phase4-sheet share-qr-sheet" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="phase4-close" onClick={() => setShareQrOpen(false)} aria-label="Close">×</button><h2>Share room {p.state.roomCode}</h2>
+        {p.qrDataUrl && <img src={p.qrDataUrl} alt={`QR code for room ${p.state.roomCode}`} />}
+        <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(p.qrUrl); setShareToast('Invite link copied'); } catch { setShareToast(p.qrUrl); } }}>Copy Invite Link</button>
+        <button type="button" onClick={async () => { if (navigator.share) { try { await navigator.share({ title: 'Join my Himig Karaoke room', url: p.qrUrl, text: `Room ${p.state.roomCode}` }); } catch { /* dismissed */ } } else { try { await navigator.clipboard.writeText(p.qrUrl); setShareToast('Invite link copied'); } catch { setShareToast(p.qrUrl); } } }}>Share invite</button>
+        {shareToast && <p role="status">{shareToast}</p>}
+      </section></div>}
 
       <TuneSheet
         open={p.showTune} current={p.state.current} tempo={p.state.tempo}

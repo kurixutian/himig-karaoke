@@ -77,6 +77,13 @@ export function applyHostIncomingMessage(
 ): HostActionResult {
   switch (msg.type) {
     case 'add_yt': {
+      const normalized = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+      const active = [prev.current, ...prev.queue].filter(Boolean);
+      const matches = active.filter((t) => t?.videoId?.toLowerCase().trim() === msg.videoId.toLowerCase().trim() || normalized(t?.title ?? '') === normalized(msg.title)).length;
+      if (matches && !prev.allowMultipleReserves) return { deniedReason: 'That song is already reserved.' };
+      if (matches >= 2) return { deniedReason: 'A song can only be reserved twice.' };
+      const perGuest = prev.maxSongsPerGuest;
+      if (peerId !== 'host' && perGuest && prev.queue.filter((t) => t.ownerClientId === peerId).length >= perGuest) return { deniedReason: 'Your room reserve limit has been reached.' };
       const track: StandaloneTrack = {
         id: randomId('q'),
         source: 'youtube',
@@ -84,6 +91,9 @@ export function applyHostIncomingMessage(
         subtitle: msg.subtitle,
         singerName: msg.singerName,
         ownerClientId: peerId,
+        reservedByUid: peerId,
+        reservedByName: msg.singerName,
+        reservedByAvatar: msg.avatarId,
         videoId: msg.videoId,
         thumbnailUrl: msg.thumbnailUrl ?? `https://i.ytimg.com/vi/${msg.videoId}/hqdefault.jpg`,
         isVideo: true,
@@ -95,7 +105,7 @@ export function applyHostIncomingMessage(
     case 'remove': {
       const target = prev.queue.find((i) => i.id === msg.id);
       if (!target) return { changed: false };
-      if (!canPeerMutateTrack(target, peerId, prev.partyMode)) {
+      if (peerId !== 'host' && target.reservedByUid !== peerId) {
         return { deniedReason: 'You can only remove your own songs (unless Party Mode is on).' };
       }
       return {

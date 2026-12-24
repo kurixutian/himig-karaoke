@@ -1,6 +1,7 @@
 import type { QueueItem } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
 import { IconDown, IconMusic, IconTrash, IconUp } from './Icons';
+import { ANIMAL_AVATARS } from '../lib/userIdentity';
 
 interface QueueListProps {
   items: QueueItem[];
@@ -43,7 +44,7 @@ export function QueueList({
                   {idx + 1}. {item.title}
                 </div>
                 <div className="track-sub">
-                  {item.singerName}
+                  {ANIMAL_AVATARS.find((a) => a.id === item.reservedByAvatar)?.emoji ?? '🎤'} {item.reservedByName ?? item.singerName}
                   {item.durationSec ? ` · ${formatDuration(item.durationSec)}` : ''}
                   {item.resolveStatus === 'resolving' ? ' · Pre-loading' : ''}
                   {item.resolveStatus === 'failed' ? ' · Unavailable' : ''}

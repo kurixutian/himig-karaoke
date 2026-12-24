@@ -53,5 +53,5 @@ export const ErrorCodes = {
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
 
-export const REACTION_KINDS = ['clap', 'heart', 'fire', 'encore'] as const;
+export const REACTION_KINDS = ['clap', 'heart', 'fire', 'encore', 'laugh', 'celebrate'] as const;
 export type ReactionKind = (typeof REACTION_KINDS)[number];

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PROFILE_STORAGE_KEY_V1,
   PROFILE_STORAGE_KEY_V2,
+  INSIGHTS_STORAGE_KEY_V1,
   computeUserInsights,
   getCachedTracks,
   getRecommendationSeeds,
@@ -10,6 +11,7 @@ import {
   recordUserValidPlay,
   saveRecommendationCache,
   toggleUserPinnedCache,
+  mergeUserInsightsImport,
 } from '../userProfile';
 
 function installMemoryLocalStorage() {
@@ -33,6 +35,22 @@ const sampleTrack = {
 };
 
 describe('userProfile v2 migration & 3x-play cache', () => {
+  it('migrates v2 insights once and treats the dedicated key as primary', () => {
+    const storage = installMemoryLocalStorage();
+    storage.setItem(PROFILE_STORAGE_KEY_V2, JSON.stringify({ version: 2, songs: { abcdefghijk: { videoId: 'abcdefghijk', title: 'Old song', validPlayCount: 4 } } }));
+    expect(loadUserProfile().songs.abcdefghijk.validPlayCount).toBe(4);
+    expect(JSON.parse(storage.getItem(INSIGHTS_STORAGE_KEY_V1)!).version).toBe(1);
+    storage.setItem(PROFILE_STORAGE_KEY_V2, JSON.stringify({ version: 2, songs: {} }));
+    expect(loadUserProfile().songs.abcdefghijk.validPlayCount).toBe(4);
+  });
+  it('validates and safely merges Insights backups without lowering counts', () => {
+    const base = loadUserProfile();
+    base.songs.song = { videoId: 'song', title: 'Song', channel: 'A', thumbnailUrl: '', durationSec: 100, source: 'youtube', validPlayCount: 4, reserveCount: 3, pinnedCache: false, cachedAt: null, lastPlayedAt: 4 };
+    expect(mergeUserInsightsImport({ version: 9, songs: {} }, base)).toBeNull();
+    const merged = mergeUserInsightsImport({ version: 1, songs: { song: { videoId: 'song', title: 'Song', validPlayCount: 1 }, another: { videoId: 'another', title: 'Another' } }, searches: [] }, base);
+    expect(merged?.songs.song.validPlayCount).toBe(4);
+    expect(merged?.songs.another.title).toBe('Another');
+  });
   beforeEach(() => {
     installMemoryLocalStorage();
   });

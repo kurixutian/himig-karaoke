@@ -3,6 +3,15 @@ import type { P2PMessage, StandaloneState } from './webKaraoke';
 import { ensureFirebaseReady } from './firebaseClient';
 
 const roomPath = (code: string) => `rooms/${code.toUpperCase()}`;
+export function isRoomFull(peerCount: number, maxGuests: number | null): boolean {
+  return maxGuests !== null && maxGuests > 0 && peerCount >= maxGuests;
+}
+export async function isRoomActive(code: string): Promise<boolean> {
+  try {
+    const { db } = await ensureFirebaseReady();
+    return (await get(child(ref(db, roomPath(code)), 'meta'))).exists();
+  } catch { return false; }
+}
 export function normalizeStandaloneState(raw: unknown, fallbackRoomCode: string): StandaloneState {
   const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const queueValue = value.queue;
@@ -21,6 +30,11 @@ export function normalizeStandaloneState(raw: unknown, fallbackRoomCode: string)
     durationSec: typeof value.durationSec === 'number' ? value.durationSec : 0,
     progressUpdatedAt: typeof value.progressUpdatedAt === 'number' ? value.progressUpdatedAt : undefined,
     history: Array.isArray(value.history) ? value.history : [],
+    playedKeys: Array.isArray(value.playedKeys) ? value.playedKeys.filter((x): x is string => typeof x === 'string') : [],
+    playedHistory: Array.isArray(value.playedHistory) ? value.playedHistory.filter((x): x is string => typeof x === 'string') : [],
+    allowMultipleReserves: Boolean(value.allowMultipleReserves),
+    maxSongsPerGuest: typeof value.maxSongsPerGuest === 'number' ? value.maxSongsPerGuest : null,
+    maxGuests: typeof value.maxGuests === 'number' ? value.maxGuests : null,
   } as StandaloneState;
 }
 const stripUndefined = (value: unknown): unknown => {
@@ -83,6 +97,12 @@ export class BrowserRemotePeer {
       const { db, uid } = await ensureFirebaseReady(); if (this.stopped) return;
       this.db = db; this.uid = uid; this.onPeerId?.(uid); const root = ref(db, roomPath(code));
       if (!(await get(child(root, 'meta'))).exists()) { this.onConnected(false, 'Room not found or offline'); return; }
+      const roomState = (await get(child(root, 'state'))).val() as { maxGuests?: unknown } | null;
+      const existingPeers = (await get(child(root, 'peers'))).val() as Record<string, unknown> | null;
+      const maxGuests = typeof roomState?.maxGuests === 'number' ? roomState.maxGuests : null;
+      if (isRoomFull(Object.keys(existingPeers ?? {}).filter((id) => id !== uid).length, maxGuests)) {
+        this.onConnected(false, 'Room is full'); return;
+      }
       const presence = child(root, `peers/${uid}`); await set(presence, { joinedAt: serverTimestamp() }); await onDisconnect(presence).remove();
       this.unsubs.push(onValue(ref(db, '.info/connected'), (s) => this.onConnected(s.val() === true, s.val() === true ? `Connected to room ${code}` : 'Reconnecting...')));
       this.unsubs.push(onValue(child(root, 'state'), (s) => { if (!s.exists()) { this.onConnected(false, 'Host closed the room'); return; } this.onMessage({ type: 'state', state: normalizeStandaloneState(s.val(), code) }); }));

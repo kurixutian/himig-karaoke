@@ -172,7 +172,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           showTune={showTune} localPitch={localPitch} availableRates={room.availableRates} theme={theme} amoled={amoled} profile={profile} videoRef={room.videoRef}
           onTabChange={setTab} onSingerNameChange={setSingerName} onJoinCodeInputChange={setJoinCodeInput}
           onJoinRoom={handleJoin} onRetryConnection={room.retryConnection} onSwitchToHost={room.hostNewRoom} onLeaveRoom={() => { room.leaveRoom(); setShowOnboarding(true); }}
-          onTogglePartyMode={room.setPartyMode} onThemeChange={setTheme} onAmoledChange={setAmoled} onProfileUpdated={setProfile}
+          onTogglePartyMode={room.setPartyMode} onGovernanceChange={room.setGovernance} onThemeChange={setTheme} onAmoledChange={setAmoled} onProfileUpdated={setProfile}
           onToggleFavorite={handleToggleFavorite} onTogglePin={handleTogglePin} onReserveCached={handleReserveStat}
           onPreview={setInsightPreview} onClearProfile={() => setProfile(clearUserProfile())}
           onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} onRemove={room.removeQueueItem}
@@ -184,7 +184,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           onNotify={room.flashToast} onNavigate={onNavigate}
         />
       )}
-      {room.actionToast && <div className="toast-banner info" role="status" aria-live="polite"><div>{room.actionToast}</div></div>}
+      {room.notifications.length > 0 && <div className="toast-stack" role="status" aria-live="polite">{room.notifications.map((toast) => <div className="toast-banner info" key={toast.id}>{toast.message}</div>)}</div>}
       {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
       {showScanner && (
         <Suspense fallback={null}>

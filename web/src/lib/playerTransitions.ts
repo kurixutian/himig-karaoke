@@ -5,7 +5,7 @@ export function parseIntroEnd(payload: unknown, currentSec: number): number | nu
   const segment = payload.find((item): item is SponsorSegment => {
     if (!item || typeof item !== 'object') return false;
     const value = item as SponsorSegment;
-    return value.category === 'intro' && Array.isArray(value.segment) && value.segment.length === 2
+    return (value.category === 'intro' || value.category === 'music_offtopic') && Array.isArray(value.segment) && value.segment.length === 2
       && value.segment.every((n) => typeof n === 'number' && Number.isFinite(n))
       && value.segment[0] <= currentSec + 2 && value.segment[1] > currentSec;
   });

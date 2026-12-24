@@ -106,7 +106,7 @@ export function TuneSheet({
 
         {!isLocal && (
           <div className="hint-box">
-            Live semitone pitch shifting needs direct audio access (Local files, Node host with ffmpeg, or the Android APK).
+            Live semitone pitch shifting needs direct audio access (local files or a Node host with ffmpeg).
           </div>
         )}
       </div>

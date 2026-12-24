@@ -13,6 +13,7 @@ interface RemotePlaybackBarProps {
   onOpenTune: () => void;
   onBrowse: () => void;
   onCommand: (cmd: KaraokeCommand) => void;
+  onExpand?: () => void;
 }
 
 export function RemotePlaybackBar({
@@ -25,6 +26,7 @@ export function RemotePlaybackBar({
   onOpenTune,
   onBrowse,
   onCommand,
+  onExpand,
 }: RemotePlaybackBarProps) {
   const pct = durationSec > 0 ? Math.min(100, Math.max(0, (positionSec / durationSec) * 100)) : 0;
 
@@ -37,7 +39,7 @@ export function RemotePlaybackBar({
       )}
       <div className="playback-inner">
         <div className="playback-row">
-          <div className="now-thumb">
+          <button type="button" className="now-thumb" aria-label="Expand now playing" onClick={onExpand}>
             {current?.thumbnailUrl ? (
               <img src={current.thumbnailUrl} alt="" decoding="async" />
             ) : current?.videoId ? (
@@ -45,7 +47,7 @@ export function RemotePlaybackBar({
             ) : (
               <IconMusic size={14} />
             )}
-          </div>
+          </button>
           <div className="track-meta">
             <div className="track-title" style={{ WebkitLineClamp: 1 }}>
               {current ? current.title : 'Ready to sing'}

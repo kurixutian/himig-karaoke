@@ -38,6 +38,7 @@ export function useStandalonePeers({
   onToast,
 }: UseStandalonePeersParams) {
   const hostPeerRef = useRef<BrowserHostPeer | null>(null);
+  const peerCountRef = useRef(0);
   const remotePeerRef = useRef<BrowserRemotePeer | null>(null);
   const cbRef = useRef({
     onHostMessage,
@@ -67,7 +68,11 @@ export function useStandalonePeers({
     const peer = new BrowserHostPeer(
       state.roomCode,
       (msg, peerId) => cbRef.current.onHostMessage(msg, peerId),
-      (count) => cbRef.current.onUpdateHostState((prev) => ({ ...prev, connectedPeers: count })),
+      (count) => {
+        if (count < peerCountRef.current) cbRef.current.onToast('A guest left the room.');
+        peerCountRef.current = count;
+        cbRef.current.onUpdateHostState((prev) => ({ ...prev, connectedPeers: count }));
+      },
       (ok, status) => cbRef.current.onStatus(ok, status),
       (peerId) => cbRef.current.onPeerOpen(peerId),
     );

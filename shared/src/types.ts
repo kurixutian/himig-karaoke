@@ -79,6 +79,9 @@ export interface QueueItem {
   isVideo: boolean;
   thumbnailUrl?: string;
   addedAt: number;
+  reservedByUid?: string;
+  reservedByName?: string;
+  reservedByAvatar?: string;
   resolveStatus: ResolveStatus;
   resolveError?: string;
   cached?: boolean;

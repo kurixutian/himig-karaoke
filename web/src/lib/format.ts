@@ -19,6 +19,8 @@ export function reactionLabel(kind: ReactionKind): string {
     case 'heart': return '❤️ Love';
     case 'fire': return '🔥 Fire';
     case 'encore': return '🎤 Encore';
+    case 'laugh': return '😂 Laugh';
+    case 'celebrate': return '🎉 Celebrate';
   }
 }
 

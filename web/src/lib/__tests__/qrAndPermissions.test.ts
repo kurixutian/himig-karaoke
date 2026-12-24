@@ -16,6 +16,7 @@ const makeTrack = (id: string, ownerClientId: string, extra?: Partial<Standalone
   subtitle: 'Karaoke',
   singerName: ownerClientId,
   ownerClientId,
+  reservedByUid: ownerClientId,
   videoId: 'abcdefghijk',
   isVideo: true,
   durationSec: 180,
@@ -65,7 +66,7 @@ describe('QR parsing and P2P permissions', () => {
     expect(applyHostIncomingMessage(state, { type: 'cmd', command: 'ended' }, 'host', rx).changed).toBe(true);
   });
 
-  it('allows guests to manage any track when partyMode is true and strips blob URLs on broadcast', () => {
+  it('keeps delete ownership in Party Mode and strips blob URLs on broadcast', () => {
     const state = {
       ...createInitialStandaloneState('K7M2P'),
       partyMode: true,
@@ -74,7 +75,8 @@ describe('QR parsing and P2P permissions', () => {
     };
     const rx = new Map<string, number>();
 
-    expect(applyHostIncomingMessage(state, { type: 'remove', id: 'q2' }, 'peerA', rx).nextState?.queue).toHaveLength(1);
+    expect(applyHostIncomingMessage(state, { type: 'remove', id: 'q2' }, 'peerA', rx).deniedReason).toBeTruthy();
+    expect(applyHostIncomingMessage(state, { type: 'remove', id: 'q2' }, 'host', rx).nextState?.queue).toHaveLength(1);
     expect(applyHostIncomingMessage(state, { type: 'cmd', command: 'skip' }, 'peerB', rx).changed).toBe(true);
 
     const safe = sanitizeStateForBroadcast(state);

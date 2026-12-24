@@ -286,3 +286,8 @@
 .sidebar-qr { height: 100%; display: grid; place-content: center; gap: 1rem; text-align: center; font-size: 2rem; }
 .sidebar-qr img { width: min(60vw, 260px); aspect-ratio: 1; background: white; padding: .5rem; border-radius: 14px; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fullscreen-host-sidebar { background: #17191d; } }
+.tv-reaction-stack { position: absolute; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
+.floating-emoji { position: absolute; bottom: 2%; left: 50%; animation: emoji-float 3.5s ease-out forwards; will-change: transform, opacity; }
+.floating-emoji span { font-size: clamp(1.4rem, 3vw, 2.7rem); text-shadow: 0 2px 12px rgba(0,0,0,.48); }
+@keyframes emoji-float { 0% { opacity: 0; transform: translate3d(-50%,0,0) scale(.82); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate3d(calc(-50% + 26px),-72vh,0) scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { .floating-emoji { animation-duration: .01ms; } }

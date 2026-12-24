@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MATERIAL_THEMES, type MaterialTheme } from '../../hooks/useTheme';
 import type { StandaloneRole } from '../../hooks/useStandaloneRoom';
 import { IconCheck, IconExternal, IconQr, IconUsers } from '../Icons';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
+import { isRoomActive } from '../../lib/p2pPeers';
 
 interface RoomHostPanelProps {
   roomCode: string;
@@ -13,6 +14,9 @@ interface RoomHostPanelProps {
   queueLength: number;
   hasCurrent: boolean;
   partyMode: boolean;
+  maxSongsPerGuest: number | null;
+  maxGuests: number | null;
+  allowMultipleReserves: boolean;
   qrDataUrl: string;
   joinCodeInput: string;
   theme: MaterialTheme;
@@ -21,6 +25,7 @@ interface RoomHostPanelProps {
   onJoinRoom: (code: string) => void;
   onRetryConnection?: () => void;
   onTogglePartyMode: (enabled: boolean) => void;
+  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
   onSwitchToHost: () => void;
   onLeaveRoom: () => void;
   onOpenScanner: () => void;
@@ -40,6 +45,9 @@ export function RoomHostPanel({
   queueLength,
   hasCurrent,
   partyMode,
+  maxSongsPerGuest,
+  maxGuests,
+  allowMultipleReserves,
   qrDataUrl,
   joinCodeInput,
   theme,
@@ -48,6 +56,7 @@ export function RoomHostPanel({
   onJoinRoom,
   onRetryConnection,
   onTogglePartyMode,
+  onGovernanceChange,
   onSwitchToHost,
   onLeaveRoom,
   onOpenScanner,
@@ -59,6 +68,16 @@ export function RoomHostPanel({
 }: RoomHostPanelProps) {
   const [copied, setCopied] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [lastRoom, setLastRoom] = useState('');
+  useEffect(() => {
+    if (role !== 'none') return;
+    let live = true;
+    try {
+      const code = localStorage.getItem('himig_last_room_v1')?.toUpperCase() ?? '';
+      if (code.length >= 4) void isRoomActive(code).then((active) => { if (live && active) setLastRoom(code); });
+    } catch { /* storage unavailable */ }
+    return () => { live = false; };
+  }, [role]);
 
   const needsLeaveConfirm = role === 'host' && (connectedPeers > 0 || queueLength > 0 || hasCurrent);
 
@@ -127,6 +146,7 @@ export function RoomHostPanel({
         </div>
 
         {role === 'host' && (
+          <>
           <div className="admin-row">
             <div>
               <strong>Party Mode</strong>
@@ -143,6 +163,16 @@ export function RoomHostPanel({
               {partyMode ? 'On' : 'Off'}
             </button>
           </div>
+          <label className="admin-row">Reserve limit per guest
+            <input type="number" min="1" max="20" value={maxSongsPerGuest ?? 5} disabled={maxSongsPerGuest === null} onChange={(e) => onGovernanceChange({ maxSongsPerGuest: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
+            <button type="button" aria-pressed={maxSongsPerGuest === null} onClick={() => onGovernanceChange({ maxSongsPerGuest: maxSongsPerGuest === null ? 5 : null })}>{maxSongsPerGuest === null ? 'Unlimited' : 'Limited'}</button>
+          </label>
+          <label className="admin-row">Max guests
+            <input type="number" min="1" max="99" value={maxGuests ?? 20} disabled={maxGuests === null} onChange={(e) => onGovernanceChange({ maxGuests: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })} />
+            <button type="button" aria-pressed={maxGuests === null} onClick={() => onGovernanceChange({ maxGuests: maxGuests === null ? 20 : null })}>{maxGuests === null ? 'Unlimited' : 'Limited'}</button>
+          </label>
+          <div className="admin-row"><span>Allow Multiple Reserves (max 2×)</span><button type="button" aria-pressed={allowMultipleReserves} onClick={() => onGovernanceChange({ allowMultipleReserves: !allowMultipleReserves })}>{allowMultipleReserves ? 'On' : 'Off'}</button></div>
+          </>
         )}
 
         {role === 'remote' && onRetryConnection && peerStatus !== 'Connected' && (
@@ -168,6 +198,7 @@ export function RoomHostPanel({
 
       <section className="card" aria-label="Join Another Room">
         <strong>Join Another Room</strong>
+        {lastRoom && <button type="button" className="primary" onClick={() => onJoinRoom(lastRoom)}>Rejoin Room {lastRoom}</button>}
         <div className="search-controls">
           <input
             type="text"
@@ -233,16 +264,6 @@ export function RoomHostPanel({
           <button type="button" onClick={onOpenSupport}>About &amp; Support</button>
         </div>
 
-        <a
-          href="https://github.com/kurixutian/himig-karaoke/releases/latest"
-          target="_blank"
-          rel="noreferrer"
-          style={{ textDecoration: 'none' }}
-        >
-          <button type="button" style={{ width: '100%' }}>
-            Download Android APK (GitHub Releases)
-          </button>
-        </a>
       </section>
 
       <ConfirmDialog
