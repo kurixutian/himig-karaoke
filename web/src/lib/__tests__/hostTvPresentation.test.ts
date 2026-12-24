@@ -6,15 +6,13 @@ describe('host TV presentation routing', () => {
     const navigate = vi.fn();
     openHostControls(navigate);
     expect(navigate).toHaveBeenCalledWith('/remote');
-    expect(hostTvPresentation('host', '/remote', null)).toEqual({
+    expect(hostTvPresentation('host', '/remote')).toEqual({
       showStage: false,
       showControls: true,
-      showFloatingPlayer: false,
     });
   });
 
-  it('keeps the floating player hidden until a current song exists', () => {
-    expect(hostTvPresentation('host', '/remote', null).showFloatingPlayer).toBe(false);
-    expect(hostTvPresentation('host', '/remote', { id: 'track', title: 'Song' } as never).showFloatingPlayer).toBe(true);
+  it('does not expose a floating player in host presentation', () => {
+    expect(hostTvPresentation('host', '/remote')).not.toHaveProperty('showFloatingPlayer');
   });
 });

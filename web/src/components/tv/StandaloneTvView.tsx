@@ -25,7 +25,6 @@ interface StandaloneTvViewProps {
   onCloseOverlays: () => void;
   onOpenScanner: () => void;
   onNavigate: (path: string) => void;
-  floating?: boolean;
   sidebarSearch?: ReactNode;
   sidebarQueue?: ReactNode;
   maxSongsPerGuest: number | null;
@@ -50,7 +49,6 @@ export function StandaloneTvView({
   onCloseOverlays,
   onOpenScanner,
   onNavigate,
-  floating = false,
   sidebarSearch,
   sidebarQueue,
   maxSongsPerGuest,
@@ -83,10 +81,8 @@ export function StandaloneTvView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [state.current, onCommand, onCloseOverlays]);
 
-  if (floating && !state.current) return null;
-
   return (
-    <div className={`tv-root ${floating ? 'tv-root-floating' : ''}`}>
+    <div className="tv-root">
       {state.current ? (
         <div className="tv-video-stage">
           <StandaloneStage
@@ -99,7 +95,6 @@ export function StandaloneTvView({
             seekSeq={state.seekSeq}
             seekTargetSec={state.seekTargetSec}
             initialPositionSec={state.positionSec ?? 0}
-            minimalDock={floating}
             videoRef={videoRef}
             onEnded={onEnded}
             onSkip={() => onCommand('skip')}
@@ -107,7 +102,7 @@ export function StandaloneTvView({
             onPlayingChange={onPlayingChange}
             onPlaybackProgress={onPlaybackProgress}
             onAvailableRates={onAvailableRates}
-            topExtra={floating ? undefined : (
+            topExtra={
               <>
                 <span className="himig-hud-badge" style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}>
                   Room {state.roomCode}
@@ -119,10 +114,10 @@ export function StandaloneTvView({
                   Controls
                 </button>
               </>
-            )}
+            }
           >
-            {!floating && <ReactionStack reactions={reactions} />}
-            {!floating && sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
+            <ReactionStack reactions={reactions} />
+            {sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
               <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
               <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
                 <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search &amp; Reserve</button>
@@ -135,11 +130,6 @@ export function StandaloneTvView({
               </div>
             </aside>}
           </StandaloneStage>
-          {floating && <div className="tv-dock-controls" aria-label="Floating player controls">
-            <button type="button" onClick={() => onNavigate('/tv')} aria-label="Expand back to Stage">Expand</button>
-            <button type="button" onClick={() => onCommand('toggle')} aria-label={state.isPlaying ? 'Pause' : 'Play'}>{state.isPlaying ? 'Pause' : 'Play'}</button>
-            <button type="button" onClick={() => onCommand('skip')} aria-label="Next song" disabled={state.queue.length === 0}>Next</button>
-          </div>}
         </div>
       ) : (
         <div className="tv-splash">

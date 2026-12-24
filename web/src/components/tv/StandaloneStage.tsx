@@ -24,7 +24,6 @@ interface StandaloneStageProps {
   seekSeq?: number;
   seekTargetSec?: number;
   initialPositionSec?: number;
-  minimalDock?: boolean;
   videoRef: MutableRefObject<HTMLVideoElement | null>;
   topExtra?: ReactNode;
   children?: ReactNode;
@@ -46,7 +45,6 @@ export function StandaloneStage({
   seekSeq,
   seekTargetSec,
   initialPositionSec = 0,
-  minimalDock = false,
   videoRef,
   topExtra,
   children,
@@ -311,7 +309,7 @@ export function StandaloneStage({
         {crossfadeEligible && nextTrack?.objectUrl && <video ref={nextVideoRef} src={nextTrack.objectUrl} preload="auto" playsInline aria-hidden="true" style={{ display: 'none' }} />}
       </div>
 
-      {!activeError && !minimalDock && (
+      {!activeError && (
         <CustomPlayerHud
           title={current.title}
           singerName={current.singerName}

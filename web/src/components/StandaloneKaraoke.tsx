@@ -59,7 +59,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const onTrackSkipped = useCallback((itemId: string) => trackerRef.current.markFailedOrSkipped(itemId), []);
   const onResetTracker = useCallback(() => trackerRef.current.reset(), []);
   const room = useStandaloneRoom({ basePrefix, singerName, onSongAdded, onNeedRoom, onTrackSkipped, onResetTracker });
-  const hostPresentation = hostTvPresentation(room.role, route, room.state.current);
+  const hostPresentation = hostTvPresentation(room.role, route);
 
   useEffect(() => {
     if (!room.queryCode) setShowOnboarding(true);
@@ -186,16 +186,6 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           onAvailableRates={room.setAvailableRates} onOpenScanner={() => setShowScanner(true)}
           onOpenOnboarding={() => setShowOnboarding(true)} onOpenSupport={() => { setSupportAutoPrompt(false); setShowSupport(true); }}
           onNotify={room.flashToast} onNavigate={onNavigate}
-        />
-      )}
-      {hostPresentation.showFloatingPlayer && (
-        <StandaloneTvView
-          state={room.state} qrUrl={room.qrUrl} qrDataUrl={room.qrDataUrl} peerStatus={room.peerStatus}
-          localPitch={localPitch} reactions={room.reactions} videoRef={room.videoRef}
-          onEnded={handleEnded} onPlayingChange={room.setHostPlaying} onPlaybackProgress={handleProgress}
-          onAvailableRates={room.setAvailableRates} onCommand={handleCommand}
-          onCloseOverlays={closeOverlays} onOpenScanner={() => setShowScanner(true)} onNavigate={onNavigate} floating
-          maxSongsPerGuest={room.state.maxSongsPerGuest ?? null} maxGuests={room.state.maxGuests ?? null} allowMultipleReserves={room.state.allowMultipleReserves ?? false} onGovernanceChange={room.setGovernance}
         />
       )}
       {room.notifications.length > 0 && <div className="toast-stack" role="status" aria-live="polite">{room.notifications.map((toast) => <div className="toast-banner info" key={toast.id}>{toast.message}</div>)}</div>}

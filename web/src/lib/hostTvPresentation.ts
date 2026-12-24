@@ -1,12 +1,10 @@
 import type { StandaloneRole } from '../hooks/useStandaloneRoom';
-import type { StandaloneTrack } from './webKaraoke';
 
-export function hostTvPresentation(role: StandaloneRole, route: string, current: StandaloneTrack | null) {
+export function hostTvPresentation(role: StandaloneRole, route: string) {
   const showStage = role === 'host' && route === '/tv';
   return {
     showStage,
     showControls: role === 'host' && route !== '/tv',
-    showFloatingPlayer: role === 'host' && route !== '/tv' && current !== null,
   };
 }
 
