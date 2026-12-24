@@ -15,6 +15,8 @@ import { OnboardingSheet, hasCompletedOnboarding, type RoomChoice } from './Onbo
 import { SongPreviewSheet } from './SongPreviewSheet';
 import { StandaloneRemoteView } from './remote/StandaloneRemoteView';
 import { StandaloneTvView } from './tv/StandaloneTvView';
+import { StandaloneSearch } from './StandaloneSearch';
+import { QueueList } from './QueueList';
 import type { PlaybackProgressInfo } from './tv/StandaloneStage';
 
 const QrScannerSheet = lazy(() => import('./QrScannerSheet').then((m) => ({ default: m.QrScannerSheet })));
@@ -152,13 +154,15 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
 
   return (
     <>
-      {route === '/tv' && room.role === 'host' ? (
+      {room.role === 'host' ? (
         <StandaloneTvView
           state={room.state} qrUrl={room.qrUrl} qrDataUrl={room.qrDataUrl} peerStatus={room.peerStatus}
           localPitch={localPitch} reactions={room.reactions} videoRef={room.videoRef}
           onEnded={handleEnded} onPlayingChange={room.setHostPlaying} onPlaybackProgress={handleProgress}
           onAvailableRates={room.setAvailableRates} onCommand={handleCommand}
-          onOpenSidebar={() => setShowSidebar(true)} onCloseOverlays={closeOverlays} onOpenScanner={() => setShowScanner(true)} onNavigate={onNavigate}
+          onCloseOverlays={closeOverlays} onOpenScanner={() => setShowScanner(true)} onNavigate={onNavigate} floating={route !== '/tv'}
+          sidebarSearch={<StandaloneSearch canPickLocalFiles profile={profile} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} />}
+          sidebarQueue={<QueueList items={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll canMoveOwn onRemove={room.removeQueueItem} onMove={room.moveQueueItem} />}
         />
       ) : (
         <StandaloneRemoteView
@@ -187,7 +191,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           <QrScannerSheet open={showScanner} onClose={() => setShowScanner(false)} onScanned={handleJoin} />
         </Suspense>
       )}
-      {showSidebar && (
+      {showSidebar && !(route === '/tv' && room.role === 'host') && (
         <Suspense fallback={null}>
           <SongSidebar open={showSidebar} onClose={() => setShowSidebar(false)} canPickLocalFiles={room.role === 'host'} profile={profile} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onTogglePin={handleTogglePin} onReserveCached={handleReserveStat} onPreview={setInsightPreview} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} queueItems={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll={room.canManageAll} canMoveOwn onRemoveQueueItem={room.removeQueueItem} onMoveQueueItem={room.moveQueueItem} />
         </Suspense>

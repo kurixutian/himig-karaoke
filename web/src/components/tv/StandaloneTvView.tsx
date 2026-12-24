@@ -1,4 +1,4 @@
-import { useEffect, type MutableRefObject } from 'react';
+import { useEffect, useState, type MutableRefObject, type ReactNode } from 'react';
 import type { ReactionEvent } from '@himig-karaoke/shared';
 import type { KaraokeCommand } from '../../adapters/karaokeTransport';
 import type { StandaloneState } from '../../lib/webKaraoke';
@@ -20,10 +20,12 @@ interface StandaloneTvViewProps {
   onPlaybackProgress: (info: PlaybackProgressInfo) => void;
   onAvailableRates: (rates: number[]) => void;
   onCommand: (cmd: KaraokeCommand) => void;
-  onOpenSidebar: () => void;
   onCloseOverlays: () => void;
   onOpenScanner: () => void;
   onNavigate: (path: string) => void;
+  floating?: boolean;
+  sidebarSearch?: ReactNode;
+  sidebarQueue?: ReactNode;
 }
 
 export function StandaloneTvView({
@@ -39,11 +41,15 @@ export function StandaloneTvView({
   onPlaybackProgress,
   onAvailableRates,
   onCommand,
-  onOpenSidebar,
   onCloseOverlays,
   onOpenScanner,
   onNavigate,
+  floating = false,
+  sidebarSearch,
+  sidebarQueue,
 }: StandaloneTvViewProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<'search' | 'queue' | 'qr'>('search');
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -59,6 +65,8 @@ export function StandaloneTvView({
         onCommand('skip');
       } else if ((e.key === 'ArrowLeft' || e.key === 'MediaTrackPrevious') && state.current) {
         onCommand('restart');
+      } else if (e.key.toLowerCase() === 's') {
+        setSidebarOpen((open) => !open);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -66,7 +74,7 @@ export function StandaloneTvView({
   }, [state.current, onCommand, onCloseOverlays]);
 
   return (
-    <div className="tv-root">
+    <div className={`tv-root ${floating ? 'tv-root-floating' : ''}`}>
       {state.current ? (
         <div className="tv-video-stage">
           <StandaloneStage
@@ -90,7 +98,7 @@ export function StandaloneTvView({
                 <span className="himig-hud-badge" style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}>
                   Room {state.roomCode}
                 </span>
-                <button type="button" className="himig-hud-btn" onClick={onOpenSidebar}>
+                <button type="button" className="himig-hud-btn" onClick={() => setSidebarOpen((open) => !open)}>
                   <IconMusic size={15} /> Songs
                 </button>
                 <button type="button" className="himig-hud-btn" onClick={() => onNavigate('/remote')}>
@@ -100,6 +108,17 @@ export function StandaloneTvView({
             }
           >
             <ReactionStack reactions={reactions} />
+            {sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
+              <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
+              <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
+                <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search &amp; Reserve</button>
+                <button type="button" aria-pressed={sidebarTab === 'queue'} onClick={() => setSidebarTab('queue')}>Queue</button>
+                <button type="button" aria-pressed={sidebarTab === 'qr'} onClick={() => setSidebarTab('qr')}>Room QR</button>
+              </nav>
+              <div className="fullscreen-sidebar-body">
+                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div>}
+              </div>
+            </aside>}
           </StandaloneStage>
         </div>
       ) : (
@@ -114,7 +133,7 @@ export function StandaloneTvView({
             </div>
             <p className={`tv-wifi-hint ${peerStatus.startsWith('P2P Ready') ? 'ready' : ''}`}>{peerStatus}</p>
             <div className="track-actions">
-              <button type="button" className="primary" onClick={onOpenSidebar}>
+              <button type="button" className="primary" onClick={() => setSidebarOpen((open) => !open)}>
                 <IconMusic size={16} /> Songs
               </button>
               <button type="button" onClick={() => onNavigate('/remote')}>

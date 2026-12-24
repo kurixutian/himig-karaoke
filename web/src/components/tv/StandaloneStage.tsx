@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 import { useYouTubePlayer } from '../../hooks/useYouTubePlayer';
 import type { StandaloneTrack } from '../../lib/webKaraoke';
 import { classifyYouTubeError } from '../../lib/youtubeApi';
 import { CustomPlayerHud } from '../player/CustomPlayerHud';
 import { EmbedErrorOverlay } from '../player/EmbedErrorOverlay';
+import { getSkipIntroTarget } from '../../lib/playerTransitions';
+import { fadeVolume } from '../../lib/playerTransitions';
 
 export interface PlaybackProgressInfo {
   trackId: string;
@@ -73,9 +75,15 @@ export function StandaloneStage({
   const [localCurrentSec, setLocalCurrentSec] = useState(0);
   const [localDurationSec, setLocalDurationSec] = useState(0);
   const [localError, setLocalError] = useState<ReturnType<typeof classifyYouTubeError> | null>(null);
+  const [skipIntroAvailable, setSkipIntroAvailable] = useState(false);
+  const [ambientGlow, setAmbientGlow] = useState(() => { try { return localStorage.getItem('himig_player_ambient_v1') !== 'off'; } catch { return true; } });
+  const trackStartedAtRef = useRef(Date.now());
 
   const isYouTube = current.source === 'youtube' && Boolean(current.videoId);
 
+  useEffect(() => {
+    setSkipIntroAvailable(Boolean(current.videoId && isYouTube));
+  }, [current.id, current.videoId, isYouTube]);
   const yt = useYouTubePlayer({
     containerRef: ytContainerRef,
     videoId: isYouTube ? `${current.videoId ?? ''}` : null,
@@ -104,7 +112,22 @@ export function StandaloneStage({
     setLocalNeedsTap(false);
     setLocalCurrentSec(0);
     setLocalDurationSec(0);
+    trackStartedAtRef.current = Date.now();
   }, [current.id]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const sec = isYouTube ? yt.currentSec : (videoRef.current?.currentTime ?? 0);
+      const dur = isYouTube ? yt.durationSec : (videoRef.current?.duration ?? 0);
+      const playing = isYouTube ? yt.isPlaying : Boolean(videoRef.current && !videoRef.current.paused);
+      const fadeIn = fadeVolume(0, 1, (Date.now() - trackStartedAtRef.current) / 450);
+      const fadeOut = playing && dur > 0 && dur - sec <= 3 ? Math.max(0, (dur - sec) / 3) : 1;
+      const actual = muted ? 0 : volume * Math.min(fadeIn, fadeOut);
+      if (isYouTube) yt.setVolume(actual);
+      else if (videoRef.current) videoRef.current.volume = actual;
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [current.id, isYouTube, muted, volume, videoRef, yt.currentSec, yt.durationSec, yt.isPlaying, yt.setVolume]);
 
   // Sync play/pause commands to active engine without fighting autoplay gesture gates.
   useEffect(() => {
@@ -185,6 +208,12 @@ export function StandaloneStage({
     }
   }, [isYouTube, yt.seekTo, videoRef]);
 
+  const skipIntro = () => {
+    if (!current.videoId) return;
+    void getSkipIntroTarget(current.videoId, isYouTube ? yt.currentSec : localCurrentSec, isYouTube ? yt.durationSec : localDurationSec)
+      .then((target) => { handleSeek(target); setSkipIntroAvailable(false); });
+  };
+
   const handleVolumeChange = useCallback((vol: number) => {
     setVolume(vol);
     if (vol > 0 && muted) setMuted(false);
@@ -207,7 +236,7 @@ export function StandaloneStage({
   const activeError = isYouTube ? yt.error : localError;
 
   return (
-    <div ref={stageRef} className="himig-stage">
+    <div ref={stageRef} className={`himig-stage ${ambientGlow ? 'ambient-glow-on' : ''}`} style={{ '--stage-thumbnail': current.thumbnailUrl ? `url("${current.thumbnailUrl}")` : 'none' } as CSSProperties}>
       <div className="himig-stage-media">
         {isYouTube ? (
           <div key={`${current.id}_${retryKey}`} ref={ytContainerRef} style={{ width: '100%', height: '100%' }} />
@@ -259,7 +288,6 @@ export function StandaloneStage({
           muted={muted}
           isFullscreen={isFullscreen}
           fullscreenSupported={fullscreenSupported}
-          topExtra={topExtra}
           onTogglePlay={() => {
             if (isYouTube && yt.needsUserTap) yt.play();
             else if (!isYouTube && localNeedsTap) videoRef.current?.play().catch(() => undefined);
@@ -271,6 +299,9 @@ export function StandaloneStage({
           onVolumeChange={handleVolumeChange}
           onToggleMute={handleToggleMute}
           onToggleFullscreen={handleToggleFullscreen}
+          showSkipIntro={skipIntroAvailable && (isYouTube ? yt.currentSec : localCurrentSec) < 60}
+          onSkipIntro={skipIntro}
+          topExtra={<>{topExtra}<button type="button" className="himig-hud-btn" aria-pressed={ambientGlow} aria-label={ambientGlow ? 'Disable ambient glow' : 'Enable ambient glow'} onClick={() => setAmbientGlow((enabled) => { const next = !enabled; try { localStorage.setItem('himig_player_ambient_v1', next ? 'on' : 'off'); } catch { /* ignore */ } return next; })}>Glow</button></>}
         />
       )}
 

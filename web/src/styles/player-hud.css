@@ -288,3 +288,20 @@
     transition: none;
   }
 }
+.himig-stage { position: relative; isolation: isolate; }
+.himig-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3rem;
+  background-image: var(--stage-thumbnail);
+  background-size: cover;
+  background-position: center;
+  filter: blur(42px) brightness(.32) saturate(.72);
+  opacity: 0;
+  transform: scale(1.08);
+  transition: opacity 240ms ease;
+  pointer-events: none;
+}
+.himig-stage.ambient-glow-on::before { opacity: .7; }
+
