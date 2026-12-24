@@ -4,7 +4,6 @@ import type { StandaloneTrack } from '../../lib/webKaraoke';
 import { classifyYouTubeError } from '../../lib/youtubeApi';
 import { CustomPlayerHud } from '../player/CustomPlayerHud';
 import { EmbedErrorOverlay } from '../player/EmbedErrorOverlay';
-import { getSkipIntroTarget } from '../../lib/playerTransitions';
 import { fadeVolume } from '../../lib/playerTransitions';
 
 export interface PlaybackProgressInfo {
@@ -81,15 +80,11 @@ export function StandaloneStage({
   const [localCurrentSec, setLocalCurrentSec] = useState(0);
   const [localDurationSec, setLocalDurationSec] = useState(0);
   const [localError, setLocalError] = useState<ReturnType<typeof classifyYouTubeError> | null>(null);
-  const [skipIntroAvailable, setSkipIntroAvailable] = useState(false);
   const [ambientGlow, setAmbientGlow] = useState(() => { try { return localStorage.getItem('himig_player_ambient_v1') !== 'off'; } catch { return true; } });
   const trackStartedAtRef = useRef(Date.now());
 
   const isYouTube = current.source === 'youtube' && Boolean(current.videoId);
 
-  useEffect(() => {
-    setSkipIntroAvailable(Boolean(current.videoId && isYouTube));
-  }, [current.id, current.videoId, isYouTube]);
   const yt = useYouTubePlayer({
     containerRef: ytContainerRef,
     videoId: isYouTube ? `${current.videoId ?? ''}` : null,
@@ -219,12 +214,6 @@ export function StandaloneStage({
     }
   }, [isYouTube, yt.seekTo, videoRef]);
 
-  const skipIntro = () => {
-    if (!current.videoId) return;
-    void getSkipIntroTarget(current.videoId, isYouTube ? yt.currentSec : localCurrentSec, isYouTube ? yt.durationSec : localDurationSec)
-      .then((target) => { handleSeek(target); setSkipIntroAvailable(false); });
-  };
-
   const handleVolumeChange = useCallback((vol: number) => {
     setVolume(vol);
     if (vol > 0 && muted) setMuted(false);
@@ -335,8 +324,6 @@ export function StandaloneStage({
           onVolumeChange={handleVolumeChange}
           onToggleMute={handleToggleMute}
           onToggleFullscreen={handleToggleFullscreen}
-          showSkipIntro={skipIntroAvailable && (isYouTube ? yt.currentSec : localCurrentSec) < 60}
-          onSkipIntro={skipIntro}
           topExtra={<>{topExtra}<button type="button" className="himig-hud-btn" aria-pressed={ambientGlow} aria-label={ambientGlow ? 'Disable ambient glow' : 'Enable ambient glow'} onClick={() => setAmbientGlow((enabled) => { const next = !enabled; try { localStorage.setItem('himig_player_ambient_v1', next ? 'on' : 'off'); } catch { /* ignore */ } return next; })}>Glow</button></>}
         />
       )}

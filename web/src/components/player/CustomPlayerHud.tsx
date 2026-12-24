@@ -35,8 +35,6 @@ interface CustomPlayerHudProps {
   onVolumeChange: (vol01: number) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
-  onSkipIntro?: () => void;
-  showSkipIntro?: boolean;
 }
 
 const AUTO_HIDE_MS = 3500;
@@ -63,8 +61,6 @@ export function CustomPlayerHud({
   onVolumeChange,
   onToggleMute,
   onToggleFullscreen,
-  onSkipIntro,
-  showSkipIntro = false,
 }: CustomPlayerHudProps) {
   const [visible, setVisible] = useState(true);
   const [draggingSec, setDraggingSec] = useState<number | null>(null);
@@ -146,7 +142,6 @@ export function CustomPlayerHud({
         </div>
 
         <div className="himig-hud-center">
-          {showSkipIntro && onSkipIntro && <button type="button" className="himig-hud-btn skip-intro-btn" onClick={onSkipIntro}>Skip Intro</button>}
           {needsUserTap ? (
             <button
               type="button"
