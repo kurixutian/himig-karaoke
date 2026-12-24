@@ -13,6 +13,7 @@ import {
 import { IconCheck, IconClose, IconExternal, IconHeart, IconHeartFilled, IconPlus, IconSearch } from './Icons';
 import { SongPreviewSheet } from './SongPreviewSheet';
 import { YouTubeFeed } from './YouTubeFeed';
+import { appendDeduplicated, karaokeSuggestions, rankKaraokeResults } from '../lib/karaokeRanking';
 
 interface StandaloneSearchProps {
   canPickLocalFiles: boolean;
@@ -56,6 +57,11 @@ export function StandaloneSearch({
   const [status, setStatus] = useState<string | null>(null);
   const [preview, setPreview] = useState<YouTubeResult | null>(null);
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+  const [liveSuggestions, setLiveSuggestions] = useState<string[]>([]);
+  const [suggestionIndex, setSuggestionIndex] = useState(-1);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [searchPage, setSearchPage] = useState(0);
+  const [noMoreResults, setNoMoreResults] = useState(false);
 
   const markAdded = (videoId: string) => {
     setAddedIds((prev) => ({ ...prev, [videoId]: true }));
@@ -98,7 +104,10 @@ export function StandaloneSearch({
     try {
       const effectiveQuery = applyVocalKeyModifier(raw, useKey);
       const res = await searchYouTubeBrowser(effectiveQuery, useKaraoke);
-      setResults(res.results);
+      const favoriteArtists = Object.values(profile.favorites).map((item) => item.channel);
+      const frequentTitles = Object.values(profile.songs).filter((item) => item.validPlayCount > 0).map((item) => item.title);
+      setResults(rankKaraokeResults(res.results, raw, favoriteArtists, frequentTitles));
+      setSearchPage(0); setNoMoreResults(res.results.length === 0);
       setFallbackUrl(res.fallbackUrl);
       setFilteredOutCount(useKaraoke ? res.filteredOutCount : 0);
       if (res.results.length === 0) {
@@ -113,6 +122,20 @@ export function StandaloneSearch({
     } finally {
       setLoading(false);
     }
+  };
+
+  const seeMore = async () => {
+    if (!searchedQuery || moreLoading || noMoreResults) return;
+    setMoreLoading(true);
+    const variants = karaokeSuggestions(searchedQuery);
+    const nextQuery = variants[(searchPage + 1) % variants.length] ?? `${searchedQuery} karaoke`;
+    try {
+      const res = await searchYouTubeBrowser(`${nextQuery} ${searchPage + 1}`, karaokeChip);
+      const next = appendDeduplicated(results, rankKaraokeResults(res.results, searchedQuery), (item) => item.videoId);
+      setNoMoreResults(next.length === results.length);
+      setResults(next); setSearchPage((page) => page + 1);
+    } catch { setNoMoreResults(true); }
+    finally { setMoreLoading(false); }
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -152,6 +175,27 @@ export function StandaloneSearch({
         .slice(0, 6)
     : [];
 
+  useEffect(() => {
+    const q = query.trim();
+    if (!searchFocused || q.length < 2) { setLiveSuggestions([]); return; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const fallback = karaokeSuggestions(q);
+      try {
+        const response = await fetch(`https://suggestqueries-clients6.youtube.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        if (!response.ok) throw new Error('Suggestion service unavailable');
+        const payload: unknown = await response.json();
+        const terms = Array.isArray(payload) && Array.isArray(payload[1]) ? payload[1].filter((x): x is string => typeof x === 'string').slice(0, 5) : [];
+        const clean = terms.flatMap((term) => karaokeSuggestions(term)).slice(0, 6);
+        setLiveSuggestions(clean.length ? [...new Set(clean)] : fallback);
+      } catch { if (!controller.signal.aborted) setLiveSuggestions(fallback); }
+    }, 220);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, searchFocused]);
+  const insightMatches = Object.values(profile.songs).filter((song) => query.trim() && song.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 4);
+  const suggestionRows = [...new Set([...liveSuggestions, ...insightMatches.map((song) => song.title), ...matchingSearches.map((s) => s.query)])].slice(0, 10);
+  const chooseSuggestion = (value: string) => { setQuery(value); setSearchFocused(false); setSuggestionIndex(-1); void executeSearch(value); };
+
   return (
     <div className="search-panel">
       <div className="search-autocomplete-wrap">
@@ -164,6 +208,14 @@ export function StandaloneSearch({
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
+            aria-expanded={searchFocused && suggestionRows.length > 0}
+            aria-controls="karaoke-suggestion-list"
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') { event.preventDefault(); setSuggestionIndex((i) => Math.min(i + 1, suggestionRows.length - 1)); }
+              else if (event.key === 'ArrowUp') { event.preventDefault(); setSuggestionIndex((i) => Math.max(0, i - 1)); }
+              else if (event.key === 'Enter' && suggestionIndex >= 0 && suggestionRows[suggestionIndex]) { event.preventDefault(); chooseSuggestion(suggestionRows[suggestionIndex]); }
+              else if (event.key === 'Escape') setSearchFocused(false);
+            }}
           />
           {(query.length > 0 || searchedQuery !== null) && (
             <button
@@ -180,35 +232,34 @@ export function StandaloneSearch({
           </button>
         </form>
 
-        {matchingSearches.length > 0 && (
-          <div className="search-dropdown" role="listbox" aria-label="Recent searches">
-            {matchingSearches.map((s) => (
-              <div className="search-dropdown-row" key={s.query}>
+        {searchFocused && suggestionRows.length > 0 && (
+          <div id="karaoke-suggestion-list" className="search-dropdown karaoke-suggestions" role="listbox" aria-label="Karaoke suggestions">
+            {suggestionRows.map((text, index) => {
+              const insight = insightMatches.some((song) => song.title === text);
+              const recent = matchingSearches.find((s) => s.query === text);
+              return <div className={`search-dropdown-row ${suggestionIndex === index ? 'active' : ''}`} key={`${text}-${index}`}>
                 <button
                   type="button"
                   className="search-dropdown-hit"
                   role="option"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    setQuery(s.query);
-                    setSearchFocused(false);
-                    void executeSearch(s.query);
-                  }}
+                  onClick={() => chooseSuggestion(text)}
                 >
                   <IconSearch size={15} />
-                  <span>{s.query}</span>
+                  <span>{text}{insight && <small>From your Insights</small>}</span>
                 </button>
-                <button
+                {recent && <button
                   type="button"
                   className="search-dropdown-del"
-                  aria-label={`Remove ${s.query} from search history`}
+                  aria-label={`Remove ${text} from search history`}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => onProfileUpdated(removeUserSearch(s.query))}
+                  onClick={() => onProfileUpdated(removeUserSearch(text))}
                 >
                   <IconClose size={14} />
-                </button>
-              </div>
-            ))}
+                </button>}
+              </div>;
+            })}
+            {matchingSearches.length > 0 && <button type="button" className="search-clear-recent" onMouseDown={(e) => e.preventDefault()} onClick={() => { for (const item of matchingSearches) onProfileUpdated(removeUserSearch(item.query)); }}>Clear recent searches</button>}
           </div>
         )}
       </div>
@@ -344,6 +395,7 @@ export function StandaloneSearch({
               </div>
             </div>
           )}
+          {results.length > 0 && <button type="button" className="see-more-btn" disabled={moreLoading || noMoreResults} onClick={() => void seeMore()}>{moreLoading ? 'Loading…' : noMoreResults ? 'No more results' : 'See More'}</button>}
         </>
       )}
 

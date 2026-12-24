@@ -11,6 +11,7 @@ import {
 } from '../lib/userProfile';
 import { filterBlockedVideos, isEmbedRiskChannel, resetPipedCooldowns, searchYouTubeBrowser } from '../lib/webYoutube';
 import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './Icons';
+import { appendDeduplicated, rankKaraokeResults } from '../lib/karaokeRanking';
 
 interface YouTubeFeedProps {
   profile: UserProfileData;
@@ -40,6 +41,9 @@ export function YouTubeFeed({
     filterBlockedVideos(profile.recCache?.items ?? []).filter((i) => !isEmbedRiskChannel(i.channel)),
   );
   const [loading, setLoading] = useState(false);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [morePage, setMorePage] = useState(0);
+  const [noMore, setNoMore] = useState(false);
   const insights = computeUserInsights(profile);
 
   useEffect(() => {
@@ -88,7 +92,10 @@ export function YouTubeFeed({
         const finalItems = isForYou
           ? [...merged].sort(() => Math.random() - 0.5).slice(0, 14)
           : merged.slice(0, 14);
-        setItems(finalItems);
+        const artists = Object.values(profile.favorites).map((f) => f.channel);
+        const frequent = insights.topSongs.map((song) => song.title);
+        setItems(rankKaraokeResults(finalItems, activeMood, artists, frequent));
+        setMorePage(0); setNoMore(finalItems.length === 0);
         if (isForYou && finalItems.length > 0) {
           onProfileUpdated(saveRecommendationCache(`mix:${seeds.join('|')}`, finalItems));
         }
@@ -102,6 +109,20 @@ export function YouTubeFeed({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeMood, refreshTick]);
+
+  const loadMore = async () => {
+    if (activeMood === 'Favorites' || moreLoading || noMore) return;
+    setMoreLoading(true);
+    const variant = REFRESH_VARIANTS[morePage % REFRESH_VARIANTS.length];
+    try {
+      const next = await searchYouTubeBrowser(`${activeMood} ${variant} ${morePage + 2}`, true);
+      const ranked = rankKaraokeResults(next.results, activeMood, Object.values(profile.favorites).map((f) => f.channel), insights.topSongs.map((song) => song.title));
+      const combined = appendDeduplicated(items, ranked, (item) => item.videoId);
+      setNoMore(combined.length === items.length);
+      setItems(combined); setMorePage((n) => n + 1);
+    } catch { setNoMore(true); }
+    finally { setMoreLoading(false); }
+  };
 
   const favoriteList = Object.values(profile.favorites);
   const displayedItems = activeMood === 'Favorites' ? favoriteList : items;
@@ -251,6 +272,7 @@ export function YouTubeFeed({
           </div>
         )
       )}
+      {activeMood !== 'Favorites' && items.length > 0 && <button type="button" className="see-more-btn" disabled={moreLoading || noMore} onClick={() => void loadMore()}>{moreLoading ? 'Loading…' : noMore ? 'No more results' : 'See More'}</button>}
     </>
   );
 }
