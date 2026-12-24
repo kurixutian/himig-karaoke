@@ -17,11 +17,7 @@ android/local.properties
 signing.properties
 
 # AI / agent & local audit files
-AGENTS.md
 CLAUDE.md
-GEMINI.md
-.agents/
-.claude/
 .gemini/
 .codex/
 .cursor/
