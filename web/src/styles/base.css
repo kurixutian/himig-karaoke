@@ -1,5 +1,8 @@
 :root,
 [data-theme='sage'] {
+  --matte-glass-bg: rgba(18, 20, 24, 0.76);
+  --matte-glass-border: rgba(255, 255, 255, 0.09);
+  --matte-glass-blur: 16px;
   --bg: #0f1411;
   --surface: #161d18;
   --surface-2: #1f2721;

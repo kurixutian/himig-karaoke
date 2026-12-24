@@ -3,11 +3,16 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--surface);
-  border-top: 1px solid var(--hairline);
+  background: var(--matte-glass-bg, rgba(18, 20, 24, .76));
+  border-top: 1px solid var(--matte-glass-border, rgba(255, 255, 255, .09));
+  -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  overflow: hidden;
   padding: 0.58rem 0.9rem calc(0.58rem + env(safe-area-inset-bottom, 0px));
   z-index: 40;
 }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .playback-bar { background: #17191d; } }
 
 .playback-inner {
   max-width: 640px;

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { IconClose, IconCoffee, IconExternal, IconHeart, IconStar } from './Icons';
+import { APP_VERSION, FACEBOOK_PROFILE_URL } from '../lib/appLinks';
 
 export const SUPPORT_MUTED_KEY = 'himig_karaoke_support_muted';
 export const SUPPORT_SONG_COUNT_KEY = 'himig_karaoke_songs_since_support';
@@ -50,6 +51,16 @@ export function SupportAboutSheet({
           Hi, I&apos;m Christian Lawrence Lim (kurixutian), an indie developer from Quezon City building
           Himig &amp; Himig Karaoke so friends can sing together anywhere — free, local-first, and ad-free.
         </p>
+        <div className="support-actions">
+          <a className="support-btn" href="https://github.com/kurixutian/himig-karaoke" target="_blank" rel="noreferrer">GitHub Repository <IconExternal size={14} /></a>
+          <a className="support-btn" href="https://github.com/kurixutian" target="_blank" rel="noreferrer">GitHub Profile <IconExternal size={14} /></a>
+          <a className="support-btn" href={FACEBOOK_PROFILE_URL} target="_blank" rel="noreferrer">Facebook Profile <IconExternal size={14} /></a>
+        </div>
+        <p className="support-note">Version {APP_VERSION} · Built with the Himig Karaoke community.</p>
+        <details className="support-note">
+          <summary>Ad blocker guide</summary>
+          <p>Brave: open Shields for this site and leave ads and trackers blocked. Desktop Edge/Firefox: install uBlock Origin from the browser’s official add-on store, then keep its default filter lists updated. Android TV: use a browser with built-in ad blocking (such as Brave where supported) and enable its Shields for this site. YouTube changes its ad delivery; blockers may not remove every ad.</p>
+        </details>
 
         <div className="support-actions">
           <a

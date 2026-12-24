@@ -45,7 +45,9 @@
 
 @media (min-width: 900px) {
   .remote-shell.has-stage {
-    max-width: 1180px;
+    max-width: 1440px;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
   }
   .remote-grid {
     display: grid;
@@ -57,6 +59,24 @@
     position: sticky;
     top: 0.75rem;
   }
+}
+
+@media (min-width: 1280px) {
+  .remote-shell.has-stage .remote-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(390px, .8fr);
+    gap: 1.25rem;
+  }
+  .remote-main-col { min-width: 0; }
+}
+
+.tab-bar button, .chip, .source-chips .chip {
+  -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  border: 1px solid var(--matte-glass-border, rgba(255,255,255,.09));
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tab-bar button, .chip, .source-chips .chip { background: #17191d; }
 }
 
 .remote-header {
@@ -267,10 +287,17 @@
 }
 
 .card {
-  background: var(--surface);
+  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.76));
+  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.09));
+  -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  backdrop-filter: blur(var(--matte-glass-blur, 16px));
   border-radius: var(--radius);
   padding: 0.9rem;
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card { background: #17191d; }
 }
