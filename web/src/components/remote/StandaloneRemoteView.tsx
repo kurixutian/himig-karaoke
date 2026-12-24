@@ -40,6 +40,7 @@ interface StandaloneRemoteViewProps {
   theme: MaterialTheme;
   amoled: boolean;
   profile: UserProfileData;
+  displayHostStage?: boolean;
   videoRef: MutableRefObject<HTMLVideoElement | null>;
   onTabChange: (tab: 'search' | 'queue' | 'history' | 'host') => void;
   onSingerNameChange: (name: string) => void;
@@ -84,7 +85,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
   const [expandedNowPlaying, setExpandedNowPlaying] = useState(false);
   const [shareQrOpen, setShareQrOpen] = useState(false);
   const [shareToast, setShareToast] = useState('');
-  const showHostStage = p.role === 'host' && Boolean(p.state.current);
+  const showHostStage = p.role === 'host' && Boolean(p.state.current) && p.displayHostStage !== false;
   const showQuickStrip = p.tab === 'search' || p.tab === 'queue';
 
   return (

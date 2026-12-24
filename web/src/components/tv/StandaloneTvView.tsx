@@ -7,6 +7,7 @@ import { ReactionStack } from '../ReactionStack';
 import { StandaloneStage, type PlaybackProgressInfo } from './StandaloneStage';
 import { TvClock } from './TvClock';
 import { RoomGovernanceControls } from '../remote/RoomGovernanceControls';
+import { openHostControls } from '../../lib/hostTvPresentation';
 
 interface StandaloneTvViewProps {
   state: StandaloneState;
@@ -82,6 +83,8 @@ export function StandaloneTvView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [state.current, onCommand, onCloseOverlays]);
 
+  if (floating && !state.current) return null;
+
   return (
     <div className={`tv-root ${floating ? 'tv-root-floating' : ''}`}>
       {state.current ? (
@@ -96,6 +99,7 @@ export function StandaloneTvView({
             seekSeq={state.seekSeq}
             seekTargetSec={state.seekTargetSec}
             initialPositionSec={state.positionSec ?? 0}
+            minimalDock={floating}
             videoRef={videoRef}
             onEnded={onEnded}
             onSkip={() => onCommand('skip')}
@@ -103,7 +107,7 @@ export function StandaloneTvView({
             onPlayingChange={onPlayingChange}
             onPlaybackProgress={onPlaybackProgress}
             onAvailableRates={onAvailableRates}
-            topExtra={
+            topExtra={floating ? undefined : (
               <>
                 <span className="himig-hud-badge" style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}>
                   Room {state.roomCode}
@@ -111,14 +115,14 @@ export function StandaloneTvView({
                 <button type="button" className="himig-hud-btn" onClick={() => setSidebarOpen((open) => !open)}>
                   <IconMusic size={15} /> Songs
                 </button>
-                <button type="button" className="himig-hud-btn" onClick={() => onNavigate('/remote')}>
+                <button type="button" className="himig-hud-btn" onClick={() => openHostControls(onNavigate)}>
                   Controls
                 </button>
               </>
-            }
+            )}
           >
-            <ReactionStack reactions={reactions} />
-            {sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
+            {!floating && <ReactionStack reactions={reactions} />}
+            {!floating && sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
               <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
               <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
                 <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search &amp; Reserve</button>
@@ -131,6 +135,11 @@ export function StandaloneTvView({
               </div>
             </aside>}
           </StandaloneStage>
+          {floating && <div className="tv-dock-controls" aria-label="Floating player controls">
+            <button type="button" onClick={() => onNavigate('/tv')} aria-label="Expand back to Stage">Expand</button>
+            <button type="button" onClick={() => onCommand('toggle')} aria-label={state.isPlaying ? 'Pause' : 'Play'}>{state.isPlaying ? 'Pause' : 'Play'}</button>
+            <button type="button" onClick={() => onCommand('skip')} aria-label="Next song" disabled={state.queue.length === 0}>Next</button>
+          </div>}
         </div>
       ) : (
         <div className="tv-splash">
@@ -144,10 +153,10 @@ export function StandaloneTvView({
             </div>
             <p className={`tv-wifi-hint ${peerStatus.startsWith('P2P Ready') ? 'ready' : ''}`}>{peerStatus}</p>
             <div className="track-actions">
-              <button type="button" className="primary" onClick={() => setSidebarOpen((open) => !open)}>
+              <button type="button" className="primary" onClick={() => onNavigate('/remote')}>
                 <IconMusic size={16} /> Songs
               </button>
-              <button type="button" onClick={() => onNavigate('/remote')}>
+              <button type="button" onClick={() => openHostControls(onNavigate)}>
                 Controls
               </button>
               <button type="button" onClick={onOpenScanner}>
