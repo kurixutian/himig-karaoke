@@ -283,7 +283,39 @@
 .now-playing-reactions { display: flex; justify-content: center; gap: .5rem; margin-top: 1rem; }
 .now-playing-reactions button { min-width: 48px; min-height: 48px; font-size: 1.4rem; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .phase4-overlay { background: rgba(0,0,0,.88); } .phase4-sheet { background: #17191d; } }
-.toast-stack { position: fixed; z-index: 140; left: 50%; bottom: calc(5rem + env(safe-area-inset-bottom,0px)); transform: translateX(-50%); width: min(92vw,420px); display: flex; flex-direction: column-reverse; gap: .45rem; pointer-events: none; }
-.toast-stack .toast-banner { width: 100%; border: 1px solid var(--matte-glass-border,rgba(255,255,255,.09)); background: var(--matte-glass-bg,rgba(18,20,24,.86)); -webkit-backdrop-filter: blur(var(--matte-glass-blur,16px)); backdrop-filter: blur(var(--matte-glass-blur,16px)); animation: toast-rise 180ms ease-out; }
+.toast-stack {
+  position: fixed;
+  z-index: 140;
+  left: 50%;
+  bottom: calc(4.85rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+.toast-stack .toast-banner {
+  position: static;
+  transform: none;
+  left: auto;
+  bottom: auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.88));
+  -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  animation: toast-rise 180ms ease-out;
+  pointer-events: none;
+}
 @keyframes toast-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .toast-stack .toast-banner { background: #17191d; } }

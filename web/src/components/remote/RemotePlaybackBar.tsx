@@ -6,6 +6,7 @@ import { IconMusic, IconPause, IconPlay, IconRestart, IconSearch, IconSkip, Icon
 interface RemotePlaybackBarProps {
   current: StandaloneTrack | null;
   roomCode: string;
+  activeTab?: 'search' | 'queue' | 'history' | 'host';
   isPlaying: boolean;
   positionSec: number;
   durationSec: number;
@@ -19,6 +20,7 @@ interface RemotePlaybackBarProps {
 export function RemotePlaybackBar({
   current,
   roomCode,
+  activeTab,
   isPlaying,
   positionSec,
   durationSec,
@@ -65,7 +67,7 @@ export function RemotePlaybackBar({
               <>
                 <button
                   type="button"
-                  className={`icon-btn ${tuneOpen ? 'tonal' : ''}`}
+                  className={`icon-btn playback-secondary-action ${tuneOpen ? 'tonal' : ''}`}
                   aria-label="Tempo and pitch"
                   title="Tempo & Key"
                   onClick={onOpenTune}
@@ -74,7 +76,7 @@ export function RemotePlaybackBar({
                 </button>
                 <button
                   type="button"
-                  className="icon-btn"
+                  className="icon-btn playback-secondary-action"
                   aria-label="Restart"
                   onClick={() => onCommand('restart')}
                 >
@@ -91,22 +93,22 @@ export function RemotePlaybackBar({
                 <button
                   type="button"
                   className="primary"
-                  style={{ minHeight: 44, padding: '0 0.9rem', fontSize: '0.84rem' }}
+                  style={{ minHeight: 42, padding: '0 0.85rem', fontSize: '0.84rem' }}
                   onClick={() => onCommand('skip')}
                 >
                   <IconSkip size={15} /> Next
                 </button>
               </>
-            ) : (
+            ) : activeTab !== 'search' ? (
               <button
                 type="button"
                 className="primary"
-                style={{ minHeight: 44, padding: '0 1rem', fontSize: '0.84rem' }}
+                style={{ minHeight: 42, padding: '0 0.95rem', fontSize: '0.84rem' }}
                 onClick={onBrowse}
               >
                 <IconSearch size={15} /> Browse
               </button>
-            )}
+            ) : null}
           </div>
         </div>
       </div>

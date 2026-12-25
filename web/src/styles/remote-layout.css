@@ -254,19 +254,20 @@
 
 .quick-strip {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
 }
 
 .singer-pill {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  background: var(--surface);
+  gap: 0.4rem;
+  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.76));
+  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
   border-radius: 999px;
-  padding: 0.25rem 0.35rem 0.25rem 0.7rem;
-  flex: 1;
+  padding: 0.18rem 0.35rem 0.18rem 0.35rem;
+  width: 100%;
   min-width: 0;
 }
 
@@ -278,7 +279,8 @@
 .singer-pill input {
   background: transparent;
   border: none;
-  padding: 0.32rem 0.3rem;
+  min-height: 36px;
+  padding: 0.25rem 0.4rem;
   font-size: 0.88rem;
   font-weight: 600;
   min-width: 0;
@@ -291,18 +293,27 @@
 .reaction-bar {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  justify-content: space-between;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.reaction-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .reaction-bar button {
-  min-width: 44px;
-  min-height: 44px;
-  width: 44px;
-  height: 44px;
+  flex: 1 0 42px;
+  min-width: 42px;
+  min-height: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
+  font-size: 1.15rem;
+  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.76));
+  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  color: var(--text);
 }
 
 .reaction-bar button:hover:not(:disabled) {

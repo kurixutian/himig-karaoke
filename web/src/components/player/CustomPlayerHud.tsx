@@ -116,16 +116,6 @@ export function CustomPlayerHud({
         onFocusCapture={reveal}
       >
         <div className="himig-hud-top">
-          <div className="himig-hud-meta">
-            <div className="himig-hud-title">{title}</div>
-            <div className="himig-hud-sub">
-              <span>{singerName}</span>
-              {tempo !== 1 && <span className="himig-hud-badge">{tempo}×</span>}
-              {pitch !== 0 && (
-                <span className="himig-hud-badge">{pitch > 0 ? `+${pitch}` : pitch} key</span>
-              )}
-            </div>
-          </div>
           <div className="himig-hud-top-actions">
             {topExtra}
             {fullscreenSupported && (
@@ -138,6 +128,16 @@ export function CustomPlayerHud({
                 {isFullscreen ? <IconMinimize size={18} /> : <IconMaximize size={18} />}
               </button>
             )}
+          </div>
+          <div className="himig-hud-meta">
+            <div className="himig-hud-title">{title}</div>
+            <div className="himig-hud-sub">
+              <span>{singerName}</span>
+              {tempo !== 1 && <span className="himig-hud-badge">{tempo}×</span>}
+              {pitch !== 0 && (
+                <span className="himig-hud-badge">{pitch > 0 ? `+${pitch}` : pitch} key</span>
+              )}
+            </div>
           </div>
         </div>
 

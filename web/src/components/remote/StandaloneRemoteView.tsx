@@ -336,7 +336,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
       </div>
 
       <RemotePlaybackBar
-        current={p.state.current} roomCode={p.state.roomCode} isPlaying={p.state.isPlaying}
+        current={p.state.current} roomCode={p.state.roomCode} activeTab={p.tab} isPlaying={p.state.isPlaying}
         positionSec={p.state.positionSec ?? 0} durationSec={p.state.durationSec ?? 0}
         tuneOpen={p.showTune} onOpenTune={() => p.onSetTuneOpen(true)} onBrowse={() => p.onTabChange('search')}
         onCommand={p.onCommand}
@@ -350,6 +350,12 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         <h2>{p.state.current?.title ?? 'Ready to sing'}</h2>
         <p>{p.state.current?.reservedByAvatar ? `${ANIMAL_AVATARS.find((a) => a.id === p.state.current?.reservedByAvatar)?.emoji ?? '🎤'} ` : ''}{p.state.current?.reservedByName ?? p.state.current?.singerName ?? 'No song playing'}</p>
         <div className="now-playing-progress"><div style={{ width: `${p.state.durationSec ? Math.min(100, (p.state.positionSec ?? 0) / p.state.durationSec * 100) : 0}%` }} /></div>
+        {p.state.current && (
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+            <button type="button" className="btn-secondary" onClick={() => p.onCommand('restart')}>Restart</button>
+            <button type="button" className="btn-secondary" onClick={() => { setExpandedNowPlaying(false); p.onSetTuneOpen(true); }}>Tempo &amp; Key</button>
+          </div>
+        )}
         <strong>{p.state.queue[0] ? `Up next: ${p.state.queue[0].title}` : 'Queue is clear'}</strong>
         <div className="now-playing-reactions">{(['fire','clap','heart','laugh','encore','celebrate'] as const).map((kind) => <button key={kind} type="button" onClick={() => p.onSendReaction(kind)}>{({ clap:'👏', heart:'❤️', fire:'🔥', encore:'🎤', laugh:'😂', celebrate:'🎉' })[kind]}</button>)}</div>
         <span className="sr-only">Guest playback is muted; audio plays on the host stage.</span>

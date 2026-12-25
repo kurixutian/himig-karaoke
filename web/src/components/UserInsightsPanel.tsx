@@ -72,11 +72,11 @@ export function UserInsightsPanel({
           <div className="bento-label">On Repeat (3×+)</div>
         </div>
       </div>
-      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button type="button" onClick={exportBackup}>Export Insights</button>
-        <label className="button">Merge JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'merge'); event.currentTarget.value = ''; }} /></label>
-        <label className="button">Replace JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'replace'); event.currentTarget.value = ''; }} /></label>
-        {importMessage && <span role="status">{importMessage}</span>}
+      <div className="card" style={{ display: 'flex', flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" className="btn-secondary" onClick={exportBackup}>Export Insights</button>
+        <label className="btn-secondary">Merge JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'merge'); event.currentTarget.value = ''; }} /></label>
+        <label className="btn-secondary">Replace JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'replace'); event.currentTarget.value = ''; }} /></label>
+        {importMessage && <span className="pill-badge ok" role="status">{importMessage}</span>}
       </div>
 
       <FavoritesCachedSection
