@@ -27,8 +27,8 @@ export function useFocusTrap(
     const container = containerRef.current;
 
     if (container && !container.contains(document.activeElement)) {
-      const first = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      first?.focus();
+      if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
+      container.focus({ preventScroll: true });
     }
 
     const onKeyDown = (e: KeyboardEvent) => {

@@ -80,7 +80,7 @@ export function FavoritesCachedSection({
   };
 
   return (
-    <div className="card" style={{ padding: '0.7rem 0.85rem' }}>
+    <div className="section-block">
       <div className="feed-section-head">
         <div className="seg-switch" role="tablist" aria-label="Favorites or Cached">
           <button

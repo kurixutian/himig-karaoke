@@ -60,7 +60,7 @@ export function OnboardingSheet({
 
   return (
     <div className="preview-backdrop" style={{ alignItems: 'center', zIndex: 100 }} role="dialog" aria-modal="true" aria-label="Welcome to Himig Karaoke">
-      <div ref={sheetRef} className="preview-sheet" style={{ maxWidth: 420, padding: '1.35rem', textAlign: 'center', gap: '1rem' }}>
+      <div ref={sheetRef} className="preview-sheet onboard-sheet" tabIndex={-1}>
         {step === 0 && (
           <>
             <div style={{ display: 'flex', justifyContent: 'center' }}>
@@ -130,17 +130,19 @@ export function OnboardingSheet({
                 Rejoin Room {rejoinRoomCode}
               </button>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
-              <button type="button" className="primary" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish('host')}>
+            <div className="onboard-choice-grid">
+              <button type="button" className="onboard-choice-card featured" onClick={() => finish('host')}>
                 <IconMonitor size={20} />
-                <span>Host a room</span>
+                <span className="onboard-choice-title">Host a room</span>
+                <span className="onboard-choice-sub">Show QR code &amp; play stage</span>
               </button>
-              <button type="button" className="tonal" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => setJoining(true)}>
+              <button type="button" className="onboard-choice-card" onClick={() => setJoining(true)}>
                 <IconUsers size={20} />
-                <span>Join a room</span>
+                <span className="onboard-choice-title">Join a room</span>
+                <span className="onboard-choice-sub">Enter code to reserve songs</span>
               </button>
             </div>
-            <button type="button" style={{ width: '100%' }} onClick={() => finish('scan')}>
+            <button type="button" className="btn-secondary" style={{ width: '100%' }} onClick={() => finish('scan')}>
               <IconQr size={16} /> Scan QR code to join
             </button>
           </>
@@ -180,35 +182,34 @@ export function OnboardingSheet({
           </form>
         )}
 
-        <div className="onboard-dots">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className={`onboard-dot ${step === i ? 'active' : ''}`} />
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-          {joining ? (
-            <button type="button" className="ghost" onClick={() => setJoining(false)}>
-              Back
-            </button>
-          ) : !requireChoice ? (
-            <button type="button" className="ghost" onClick={() => finish('host')}>
-              Skip
-            </button>
-          ) : (
-            <span />
-          )}
-          {step < 2 ? (
-            <button type="button" className="primary" onClick={() => setStep(step === 0 ? 1 : 2)}>
-              Next
-            </button>
-          ) : !joining ? (
-            <button type="button" className="ghost" onClick={() => setStep(1)}>
-              Name &amp; Theme
-            </button>
-          ) : (
-            <span />
-          )}
+        <div className="onboard-footer">
+          <div className="onboard-footer-left">
+            {joining ? (
+              <button type="button" className="ghost" onClick={() => setJoining(false)}>
+                Back
+              </button>
+            ) : !requireChoice ? (
+              <button type="button" className="ghost" onClick={() => finish('host')}>
+                Skip
+              </button>
+            ) : null}
+          </div>
+          <div className="onboard-dots">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`onboard-dot ${step === i ? 'active' : ''}`} />
+            ))}
+          </div>
+          <div className="onboard-footer-right">
+            {step < 2 ? (
+              <button type="button" className="primary" onClick={() => setStep(step === 0 ? 1 : 2)}>
+                Next
+              </button>
+            ) : !joining ? (
+              <button type="button" className="ghost" style={{ fontSize: '0.8rem', padding: '0.45rem 0.65rem' }} onClick={() => setStep(1)}>
+                Name &amp; Theme
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>

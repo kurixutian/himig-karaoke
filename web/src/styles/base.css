@@ -115,7 +115,7 @@ body,
   min-height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Google Sans', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   accent-color: var(--primary);
 }
@@ -214,8 +214,15 @@ button.icon-btn {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 1.5px solid var(--primary);
   outline-offset: 2px;
+}
+
+.preview-sheet:focus,
+.preview-sheet:focus-visible,
+.song-sidebar:focus,
+.song-sidebar:focus-visible {
+  outline: none;
 }
 
 input[type='text'],

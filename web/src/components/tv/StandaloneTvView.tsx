@@ -140,8 +140,10 @@ export function StandaloneTvView({
             <TvClock />
             <div className="tv-code-block">
               <div className="tv-code-label">Scan QR or enter room code</div>
-              <div className="tv-room-code">{state.roomCode}</div>
-              <div className="tv-url-line">{qrUrl.split('?')[0]}</div>
+              <div className="tv-code-row">
+                <div className="tv-room-code">{state.roomCode}</div>
+                <div className="tv-url-line">{qrUrl.split('?')[0].replace(/^https?:\/\//, '')}</div>
+              </div>
             </div>
             <p className={`tv-wifi-hint ${peerStatus.startsWith('P2P Ready') ? 'ready' : ''}`}>{peerStatus}</p>
             <div className="track-actions">

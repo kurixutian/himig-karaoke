@@ -230,7 +230,7 @@ export function YouTubeFeed({
       </div>
 
       {displayedItems.length > 0 ? (
-        <div className="card" style={{ padding: '0.25rem 0.7rem' }}>
+        <div className="song-list-surface">
           <div className="yt-compact-list">
             {displayedItems.map((r) => {
               const isAdded = Boolean(addedIds[r.videoId]);

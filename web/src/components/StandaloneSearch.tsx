@@ -370,7 +370,7 @@ export function StandaloneSearch({
           )}
 
           {results.length > 0 && (
-            <div className="card" style={{ padding: '0.35rem 0.75rem' }}>
+            <div className="song-list-surface">
               <div className="result-list">
                 {results.map((r) => {
                   const isAdded = Boolean(addedIds[r.videoId]);

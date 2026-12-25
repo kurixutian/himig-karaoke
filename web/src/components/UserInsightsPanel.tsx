@@ -72,7 +72,7 @@ export function UserInsightsPanel({
           <div className="bento-label">On Repeat (3×+)</div>
         </div>
       </div>
-      <div className="card" style={{ display: 'flex', flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="section-block" style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button type="button" className="btn-secondary" onClick={exportBackup}>Export Insights</button>
         <label className="btn-secondary">Merge JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'merge'); event.currentTarget.value = ''; }} /></label>
         <label className="btn-secondary">Replace JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'replace'); event.currentTarget.value = ''; }} /></label>
@@ -92,7 +92,7 @@ export function UserInsightsPanel({
       />
 
       {insights.onRepeat.length > 0 && (
-        <div className="card" style={{ padding: '0.65rem 0.85rem' }}>
+        <div className="section-block">
           <div className="feed-section-head">
             <h3>Your On Repeat</h3>
             <span>3+ times</span>
@@ -138,7 +138,7 @@ export function UserInsightsPanel({
       )}
 
       {insights.topSearches.length > 0 && (
-        <div className="card">
+        <div className="section-block">
           <div className="feed-section-head">
             <h3>Top Searches</h3>
             <span>Only on your device</span>
@@ -153,7 +153,7 @@ export function UserInsightsPanel({
         </div>
       )}
 
-      <div className="card" style={{ padding: '0.65rem 0.85rem' }}>
+      <div className="section-block">
         <div className="feed-section-head">
           <h3>Recent</h3>
           <button type="button" className="ghost" style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }} onClick={() => setConfirmClear(true)}>
