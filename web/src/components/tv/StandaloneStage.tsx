@@ -121,11 +121,14 @@ export function StandaloneStage({
     crossfadeRef.current = null;
   }, [current.id, nextTrack?.id]);
 
+  const ytPlaybackRef = useRef({ currentSec: 0, durationSec: 0, isPlaying: false });
+  ytPlaybackRef.current = { currentSec: yt.currentSec, durationSec: yt.durationSec, isPlaying: yt.isPlaying };
+
   useEffect(() => {
     const id = window.setInterval(() => {
-      const sec = isYouTube ? yt.currentSec : (videoRef.current?.currentTime ?? 0);
-      const dur = isYouTube ? yt.durationSec : (videoRef.current?.duration ?? 0);
-      const playing = isYouTube ? yt.isPlaying : Boolean(videoRef.current && !videoRef.current.paused);
+      const sec = isYouTube ? ytPlaybackRef.current.currentSec : (videoRef.current?.currentTime ?? 0);
+      const dur = isYouTube ? ytPlaybackRef.current.durationSec : (videoRef.current?.duration ?? 0);
+      const playing = isYouTube ? ytPlaybackRef.current.isPlaying : Boolean(videoRef.current && !videoRef.current.paused);
       const fadeIn = fadeVolume(0, 1, (Date.now() - trackStartedAtRef.current) / 450);
       const fadeOut = !crossfadeEligible && playing && dur > 0 && dur - sec <= 3 ? Math.max(0, (dur - sec) / 3) : 1;
       const actual = muted ? 0 : volume * Math.min(fadeIn, fadeOut);
@@ -133,7 +136,7 @@ export function StandaloneStage({
       else if (videoRef.current) videoRef.current.volume = actual;
     }, 200);
     return () => window.clearInterval(id);
-  }, [current.id, isYouTube, muted, volume, videoRef, crossfadeEligible, yt.currentSec, yt.durationSec, yt.isPlaying, yt.setVolume]);
+  }, [current.id, isYouTube, muted, volume, videoRef, crossfadeEligible, yt.setVolume]);
 
   // Sync play/pause commands to active engine without fighting autoplay gesture gates.
   useEffect(() => {

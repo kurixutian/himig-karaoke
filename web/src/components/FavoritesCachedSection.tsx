@@ -17,8 +17,12 @@ import {
 import { IconHeartFilled, IconPin, IconPinFilled, IconPlus, IconSearch, IconTrash } from './Icons';
 import { ConfirmDialog } from './shared/ConfirmDialog';
 
+import { getSongBadges } from '../lib/karaokeRanking';
+
 interface FavoritesCachedSectionProps {
   profile: UserProfileData;
+  activeTracks?: Array<{ videoId?: string; title: string }>;
+  playedTracks?: Array<{ videoId?: string; title: string }>;
   onPreview: (track: YouTubeResult) => void;
   onReserve: (track: YouTubeResult) => void;
   onReserveCached?: (stat: UserSongStat) => void;
@@ -33,6 +37,8 @@ function formatMb(bytes: number): string {
 
 export function FavoritesCachedSection({
   profile,
+  activeTracks = [],
+  playedTracks = [],
   onPreview,
   onReserve,
   onReserveCached,
@@ -132,7 +138,9 @@ export function FavoritesCachedSection({
           <div className="hint-box">Tap the heart on any song to save it to your Favorites.</div>
         ) : (
           <div className="result-list">
-            {filteredFavs.map((track) => (
+            {filteredFavs.map((track) => {
+              const badges = getSongBadges(track, activeTracks, playedTracks);
+              return (
               <div className="song-row" key={track.videoId}>
                 <button type="button" className="song-hit" onClick={() => onPreview(track)}>
                   <div className="song-thumb" style={{ width: 78, height: 44 }}>
@@ -142,6 +150,7 @@ export function FavoritesCachedSection({
                   <div className="track-meta">
                     <div className="track-title" style={{ WebkitLineClamp: 1 }}>{track.title}</div>
                     <div className="track-sub">{track.channel}</div>
+                    {badges.map((badge) => <span className="pill-badge" key={badge}>{badge}</span>)}
                   </div>
                 </button>
                 <button type="button" className="fav-btn active" aria-label={`Remove ${track.title} from favorites`} onClick={() => onToggleFavorite(track)}>
@@ -151,17 +160,19 @@ export function FavoritesCachedSection({
                   <IconPlus size={16} />
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : filteredCached.length === 0 ? (
         <div className="hint-box">
-          Songs played 3 times (or pinned) appear here automatically. Local files save for offline replay; YouTube tracks cache full MP4s on Node/APK hosts.
+          Songs played 3 times (or pinned) appear here automatically. Local files save for offline replay.
         </div>
       ) : (
         <div className="result-list">
           {filteredCached.map((stat) => {
             const asYt: YouTubeResult = { id: `yt_${stat.videoId}`, videoId: stat.videoId, source: 'youtube', title: stat.title, channel: stat.channel, durationSec: stat.durationSec, thumbnailUrl: stat.thumbnailUrl };
+            const badges = getSongBadges({ videoId: stat.videoId, title: stat.title }, activeTracks, playedTracks);
             return (
               <div className="song-row" key={stat.videoId}>
                 <button
@@ -180,6 +191,7 @@ export function FavoritesCachedSection({
                         {stat.source === 'local' && stat.localCacheKey ? 'Offline' : 'Quick Launch'}
                       </span>
                       {stat.pinnedCache && <span className="pill-badge">Pinned</span>}
+                      {badges.map((badge) => <span className="pill-badge" key={badge}>{badge}</span>)}
                     </div>
                   </div>
                 </button>

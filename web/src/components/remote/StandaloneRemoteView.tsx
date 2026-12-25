@@ -5,7 +5,8 @@ import type { MaterialTheme } from '../../hooks/useTheme';
 import type { StandaloneRole } from '../../hooks/useStandaloneRoom';
 import { saveSingerName } from '../../lib/storage';
 import { formatDuration } from '../../lib/format';
-import { ANIMAL_AVATARS } from '../../lib/userIdentity';
+import { historyToPlayedRefs } from '../../lib/karaokeRanking';
+import { ANIMAL_AVATARS, loadUserIdentity, saveUserIdentity } from '../../lib/userIdentity';
 import type { UserProfileData, UserSongStat } from '../../lib/userProfile';
 import { toQueueItem, type StandaloneState } from '../../lib/webKaraoke';
 import { IconDown, IconMic, IconMonitor, IconQr, IconUp } from '../Icons';
@@ -42,6 +43,7 @@ interface StandaloneRemoteViewProps {
   amoled: boolean;
   profile: UserProfileData;
   displayHostStage?: boolean;
+  rejoinRoomCode?: string;
   videoRef: MutableRefObject<HTMLVideoElement | null>;
   onTabChange: (tab: 'search' | 'queue' | 'history' | 'host') => void;
   onSingerNameChange: (name: string) => void;
@@ -76,6 +78,7 @@ interface StandaloneRemoteViewProps {
   onOpenScanner: () => void;
   onOpenOnboarding: () => void;
   onOpenSupport: () => void;
+  onOpenAdBlocker?: () => void;
   onNotify: (msg: string) => void;
   onNavigate: (path: string) => void;
 }
@@ -86,8 +89,14 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
   const [expandedNowPlaying, setExpandedNowPlaying] = useState(false);
   const [shareQrOpen, setShareQrOpen] = useState(false);
   const [shareToast, setShareToast] = useState('');
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [avatarId, setAvatarId] = useState(() => loadUserIdentity().avatarId);
   const showHostStage = p.role === 'host' && Boolean(p.state.current) && p.displayHostStage !== false;
   const showQuickStrip = p.tab === 'search' || p.tab === 'queue';
+  const activeTracks = [p.state.current, ...p.state.queue].filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const playedTracks = historyToPlayedRefs(p.state.history);
+  const canDeleteAll = p.role === 'host';
+  const myAvatarEmoji = ANIMAL_AVATARS.find((a) => a.id === avatarId)?.emoji ?? '🎤';
   const progressPct = p.state.durationSec ? Math.min(100, Math.max(0, ((p.state.positionSec ?? 0) / p.state.durationSec) * 100)) : 0;
 
   return (
@@ -211,20 +220,32 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         <div className="remote-main-col">
           {showQuickStrip && (
             <div className="quick-strip">
-              <label className="singer-pill" htmlFor="st-singer">
-                <IconMic size={15} />
+              <div className="singer-pill">
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label="Change animal avatar"
+                  title="Change avatar"
+                  style={{ minWidth: 32, minHeight: 32, padding: '0 0.25rem', fontSize: '1.1rem' }}
+                  onClick={() => setAvatarPickerOpen(true)}
+                >
+                  {myAvatarEmoji}
+                </button>
                 <input
                   id="st-singer"
                   type="text"
                   maxLength={32}
+                  aria-label="Your singer name"
                   placeholder="Your name"
                   value={p.singerName}
                   onChange={(e) => {
-                    p.onSingerNameChange(e.target.value);
-                    saveSingerName(e.target.value);
+                    const nextName = e.target.value;
+                    p.onSingerNameChange(nextName);
+                    saveSingerName(nextName);
+                    saveUserIdentity({ displayName: nextName, avatarId });
                   }}
                 />
-              </label>
+              </div>
               {p.state.current && (
                 <div className="reaction-bar">
                   <button type="button" className={p.reactionCooldown ? 'reaction-cooldown' : ''} disabled={p.reactionCooldown} aria-label="Applause" onClick={() => p.onSendReaction('clap')}>👏</button>
@@ -246,31 +267,44 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
           </nav>
 
           {p.tab === 'search' && (
-            <StandaloneSearch
-              canPickLocalFiles={p.role === 'host'}
-              roomNowPlayingTitle={p.state.current?.title ?? null}
-              pendingSearchQuery={pendingSearchQuery}
-              onConsumePendingSearch={() => setPendingSearchQuery(null)}
-              profile={p.profile}
-              activeTracks={[p.state.current, ...p.state.queue].filter((x): x is NonNullable<typeof x> => Boolean(x))}
-              playedTracks={p.state.history.filter((h) => !h.skipped && !h.failed).map((h) => ({ title: h.title }))}
-              onProfileUpdated={p.onProfileUpdated}
-              onToggleFavorite={p.onToggleFavorite}
-              onAddYouTube={p.onAddYouTube}
-              onAddLocalFiles={p.onAddLocalFiles}
-            />
+            <>
+              {p.role === 'none' && p.rejoinRoomCode && (
+                <div className="card" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                  <div>
+                    <strong>Last room is still online</strong>
+                    <div className="track-sub">Room {p.rejoinRoomCode}</div>
+                  </div>
+                  <button type="button" className="primary" onClick={() => p.onJoinRoom(p.rejoinRoomCode!)}>
+                    Rejoin Room {p.rejoinRoomCode}
+                  </button>
+                </div>
+              )}
+              <StandaloneSearch
+                canPickLocalFiles={p.role === 'host'}
+                roomNowPlayingTitle={p.state.current?.title ?? null}
+                pendingSearchQuery={pendingSearchQuery}
+                onConsumePendingSearch={() => setPendingSearchQuery(null)}
+                profile={p.profile}
+                activeTracks={activeTracks}
+                playedTracks={playedTracks}
+                onProfileUpdated={p.onProfileUpdated}
+                onToggleFavorite={p.onToggleFavorite}
+                onAddYouTube={p.onAddYouTube}
+                onAddLocalFiles={p.onAddLocalFiles}
+              />
+            </>
           )}
 
           {p.tab === 'queue' && (
-            <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
+            <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
           )}
 
           {p.tab === 'history' && (
             <Suspense fallback={null}>
               <UserInsightsPanel
                 profile={p.profile}
-                activeTracks={[p.state.current, ...p.state.queue].filter((x): x is NonNullable<typeof x> => Boolean(x))}
-                playedTracks={p.state.history.filter((h) => !h.skipped && !h.failed).map((h) => ({ title: h.title }))}
+                activeTracks={activeTracks}
+                playedTracks={playedTracks}
                 onPreview={p.onPreview}
                 onReserve={(r) => p.onAddYouTube(r.videoId, r.title, r.channel, false, r.thumbnailUrl, r.durationSec)}
                 onReserveCached={p.onReserveCached}
@@ -290,15 +324,15 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             <RoomHostPanel
               roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus}
               connectedPeers={p.state.connectedPeers} queueLength={p.state.queue.length} hasCurrent={Boolean(p.state.current)}
-              partyMode={p.state.partyMode} maxSongsPerGuest={p.state.maxSongsPerGuest ?? null} maxGuests={p.state.maxGuests ?? null} allowMultipleReserves={p.state.allowMultipleReserves ?? false} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} theme={p.theme} amoled={p.amoled}
+              partyMode={p.state.partyMode} maxSongsPerGuest={p.state.maxSongsPerGuest ?? null} maxGuests={p.state.maxGuests ?? null} allowMultipleReserves={p.state.allowMultipleReserves ?? false} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} rejoinRoomCode={p.rejoinRoomCode} theme={p.theme} amoled={p.amoled}
               onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode} onGovernanceChange={p.onGovernanceChange}
               onSwitchToHost={p.onSwitchToHost} onLeaveRoom={p.onLeaveRoom} onOpenScanner={p.onOpenScanner}
-              onOpenOnboarding={p.onOpenOnboarding} onOpenSupport={p.onOpenSupport} onThemeChange={p.onThemeChange}
+              onOpenOnboarding={p.onOpenOnboarding} onOpenSupport={p.onOpenSupport} onOpenAdBlocker={p.onOpenAdBlocker} onThemeChange={p.onThemeChange}
               onAmoledChange={p.onAmoledChange} onNotify={p.onNotify}
             />
           )}
         </div>
-        <aside className="remote-persistent-queue card" aria-label="Persistent queue"><h2>Up Next · {p.state.queue.length}</h2><QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} /></aside>
+        <aside className="remote-persistent-queue card" aria-label="Persistent queue"><h2>Up Next · {p.state.queue.length}</h2><QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} /></aside>
       </div>
 
       <RemotePlaybackBar
@@ -327,6 +361,29 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(p.qrUrl); setShareToast('Invite link copied'); } catch { setShareToast(p.qrUrl); } }}>Copy Invite Link</button>
         <button type="button" onClick={async () => { if (navigator.share) { try { await navigator.share({ title: 'Join my Himig Karaoke room', url: p.qrUrl, text: `Room ${p.state.roomCode}` }); } catch { /* dismissed */ } } else { try { await navigator.clipboard.writeText(p.qrUrl); setShareToast('Invite link copied'); } catch { setShareToast(p.qrUrl); } } }}>Share invite</button>
         {shareToast && <p role="status">{shareToast}</p>}
+      </section></div>}
+
+      {avatarPickerOpen && <div className="phase4-overlay" role="dialog" aria-modal="true" aria-label="Choose avatar" onClick={() => setAvatarPickerOpen(false)}><section className="phase4-sheet" style={{ maxWidth: 380, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="phase4-close" onClick={() => setAvatarPickerOpen(false)} aria-label="Close">×</button>
+        <h2>Choose your avatar</h2>
+        <div aria-label="Animal avatars" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, marginTop: '0.75rem' }}>
+          {ANIMAL_AVATARS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              aria-label={a.label}
+              aria-pressed={avatarId === a.id}
+              style={{ fontSize: 24, padding: '0.45rem', border: avatarId === a.id ? '2px solid var(--primary)' : undefined }}
+              onClick={() => {
+                setAvatarId(a.id);
+                saveUserIdentity({ displayName: p.singerName, avatarId: a.id });
+                setAvatarPickerOpen(false);
+              }}
+            >
+              {a.emoji}
+            </button>
+          ))}
+        </div>
       </section></div>}
 
       <TuneSheet

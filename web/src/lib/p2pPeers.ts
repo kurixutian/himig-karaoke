@@ -19,11 +19,15 @@ export async function isRoomActive(code: string): Promise<boolean> {
     return (await get(child(ref(db, roomPath(code)), 'meta'))).exists();
   } catch { return false; }
 }
+function toNormalizedArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value.filter(Boolean);
+  if (value && typeof value === 'object') return Object.values(value).filter(Boolean);
+  return [];
+}
+
 export function normalizeStandaloneState(raw: unknown, fallbackRoomCode: string): StandaloneState {
   const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
-  const queueValue = value.queue;
-  const queue = Array.isArray(queueValue) ? queueValue.filter(Boolean)
-    : queueValue && typeof queueValue === 'object' ? Object.values(queueValue).filter(Boolean) : [];
+  const queue = toNormalizedArray(value.queue);
   return {
     ...value,
     roomCode: typeof value.roomCode === 'string' ? value.roomCode : fallbackRoomCode,
@@ -36,9 +40,9 @@ export function normalizeStandaloneState(raw: unknown, fallbackRoomCode: string)
     positionSec: typeof value.positionSec === 'number' ? value.positionSec : 0,
     durationSec: typeof value.durationSec === 'number' ? value.durationSec : 0,
     progressUpdatedAt: typeof value.progressUpdatedAt === 'number' ? value.progressUpdatedAt : undefined,
-    history: Array.isArray(value.history) ? value.history : [],
-    playedKeys: Array.isArray(value.playedKeys) ? value.playedKeys.filter((x): x is string => typeof x === 'string') : [],
-    playedHistory: Array.isArray(value.playedHistory) ? value.playedHistory.filter((x): x is string => typeof x === 'string') : [],
+    history: toNormalizedArray(value.history),
+    playedKeys: toNormalizedArray(value.playedKeys).filter((x): x is string => typeof x === 'string'),
+    playedHistory: toNormalizedArray(value.playedHistory).filter((x): x is string => typeof x === 'string'),
     allowMultipleReserves: Boolean(value.allowMultipleReserves),
     maxSongsPerGuest: typeof value.maxSongsPerGuest === 'number' ? value.maxSongsPerGuest : null,
     maxGuests: typeof value.maxGuests === 'number' ? value.maxGuests : null,
@@ -110,7 +114,21 @@ export class BrowserRemotePeer {
       if (!canJoinBeforePresence(Object.keys(existingPeers ?? {}), uid, maxGuests)) {
         this.onConnected(false, 'Room is full'); return;
       }
-      const presence = child(root, `peers/${uid}`); await set(presence, { joinedAt: serverTimestamp() }); await onDisconnect(presence).remove();
+      const presence = child(root, `peers/${uid}`); await set(presence, { joinedAt: serverTimestamp() });
+      if (maxGuests !== null && maxGuests > 0) {
+        const afterPeers = ((await get(child(root, 'peers'))).val() as Record<string, { joinedAt?: number }> | null) ?? {};
+        const ranked = Object.entries(afterPeers).sort(([aId, aVal], [bId, bVal]) => {
+          const aTime = typeof aVal?.joinedAt === 'number' ? aVal.joinedAt : Number.MAX_SAFE_INTEGER;
+          const bTime = typeof bVal?.joinedAt === 'number' ? bVal.joinedAt : Number.MAX_SAFE_INTEGER;
+          return aTime - bTime || aId.localeCompare(bId);
+        });
+        const myRank = ranked.findIndex(([id]) => id === uid);
+        if (myRank >= maxGuests) {
+          await remove(presence);
+          this.onConnected(false, 'Room is full'); return;
+        }
+      }
+      await onDisconnect(presence).remove();
       this.unsubs.push(onValue(ref(db, '.info/connected'), (s) => this.onConnected(s.val() === true, s.val() === true ? `Connected to room ${code}` : 'Reconnecting...')));
       this.unsubs.push(onValue(child(root, 'state'), (s) => { if (!s.exists()) { this.onConnected(false, 'Host closed the room'); return; } this.onMessage({ type: 'state', state: normalizeStandaloneState(s.val(), code) }); }));
       this.unsubs.push(onChildAdded(child(root, 'reactions'), (s) => { const v = s.val(); if (v?.createdAt && v.createdAt < this.joinTime) return; this.onMessage({ type: 'reaction', reaction: v }); }));

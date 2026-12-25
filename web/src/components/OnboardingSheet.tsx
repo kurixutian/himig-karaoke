@@ -29,6 +29,7 @@ interface OnboardingSheetProps {
   initialName: string;
   initialStep?: 0 | 1 | 2;
   requireChoice?: boolean;
+  rejoinRoomCode?: string;
   theme: MaterialTheme;
   onThemeChange: (t: MaterialTheme) => void;
   onFinish: (singerName: string, choice: RoomChoice, roomCode?: string) => void;
@@ -38,6 +39,7 @@ export function OnboardingSheet({
   initialName,
   initialStep = 0,
   requireChoice = false,
+  rejoinRoomCode = '',
   theme,
   onThemeChange,
   onFinish,
@@ -118,6 +120,16 @@ export function OnboardingSheet({
                 Host shows the QR code and room code immediately. Join opens the code box and QR scanner.
               </p>
             </div>
+            {rejoinRoomCode && (
+              <button
+                type="button"
+                className="primary"
+                style={{ width: '100%' }}
+                onClick={() => finish('join', rejoinRoomCode)}
+              >
+                Rejoin Room {rejoinRoomCode}
+              </button>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
               <button type="button" className="primary" style={{ padding: '0.9rem 0.5rem', flexDirection: 'column', borderRadius: 16 }} onClick={() => finish('host')}>
                 <IconMonitor size={20} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { YouTubeResult } from '@himig-karaoke/shared';
-import { appendDeduplicated, getLocalArtistAffinity, getSongBadges, karaokeSuggestions, rankKaraokeResults, scoreKaraokeResult } from '../karaokeRanking';
+import { appendDeduplicated, getLocalArtistAffinity, getSongBadges, historyToPlayedRefs, karaokeSuggestions, rankKaraokeResults, scoreKaraokeResult } from '../karaokeRanking';
 
 const item = (videoId: string, title: string, durationSec: number | null, channel = 'Artist'): YouTubeResult => ({ id: videoId, videoId, source: 'youtube', title, durationSec, channel, thumbnailUrl: '' });
 
@@ -32,6 +32,12 @@ describe('karaoke ranking and pagination', () => {
   it('matches Reserved and Played by normalized video ID or normalized title', () => {
     expect(getSongBadges(item('Abc12345678', 'Different song', 180), [{ videoId: 'abc12345678', title: 'Other' }], [])).toEqual(['Reserved']);
     expect(getSongBadges(item('newId123456', '  My   Song! ', 180), [], [{ title: 'my-song' }])).toEqual(['Played']);
+    const refs = historyToPlayedRefs([
+      { trackId: 'yt_Abc12345678', title: 'Sung Song', skipped: false, failed: false },
+      { trackId: 'yt_Skipped1234', title: 'Skipped', skipped: true, failed: false },
+    ]);
+    expect(refs).toEqual([{ videoId: 'Abc12345678', title: 'Sung Song' }]);
+    expect(getSongBadges(item('abc12345678', 'Renamed Version', 180), [], refs)).toEqual(['Played']);
   });
   it('weights artists from local Insights play counts and favorites', () => {
     const profile = { songs: { s: { channel: 'Affinity Artist', validPlayCount: 3 } }, favorites: {} } as never;

@@ -124,8 +124,12 @@ export function YouTubeFeed({
     if (activeMood === 'Favorites' || moreLoading || noMore) return;
     setMoreLoading(true);
     const variant = REFRESH_VARIANTS[morePage % REFRESH_VARIANTS.length];
+    const fallbackQuery =
+      activeMood === 'For You'
+        ? (getRecommendationSeeds(profile, 1, roomNowPlayingTitle)[0] ?? 'OPM karaoke hits')
+        : `${activeMood} ${variant} ${morePage + 2}`;
     try {
-      const next = await searchYouTubeBrowser(nextPageToken ? activeMood : `${activeMood} ${variant} ${morePage + 2}`, true, nextPageToken);
+      const next = await searchYouTubeBrowser(nextPageToken ? (activeMood === 'For You' ? (profile.recCache?.seedQuery.split('|')[0]?.replace(/^mix:/, '') || fallbackQuery) : activeMood) : fallbackQuery, true, nextPageToken);
       const ranked = rankKaraokeResults(next.results, activeMood, Object.values(profile.favorites).map((f) => f.channel), insights.topSongs.map((song) => song.title), getLocalArtistAffinity(profile));
       const combined = appendDeduplicated(items, ranked, (item) => item.videoId);
       setNoMore(combined.length === items.length);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canJoinBeforePresence, getRejoinableRoomCode, isRoomFull } from '../p2pPeers';
+import { canJoinBeforePresence, getRejoinableRoomCode, isRoomFull, normalizeStandaloneState } from '../p2pPeers';
 
 describe('guest capacity pre-check', () => {
   it('rejects at capacity and accepts below capacity or unlimited rooms', () => {
@@ -16,5 +16,18 @@ describe('guest capacity pre-check', () => {
     await expect(getRejoinableRoomCode(' abcde ', active)).resolves.toBe('ABCDE');
     await expect(getRejoinableRoomCode('ABCD', async () => false)).resolves.toBe('');
     expect(active).toHaveBeenCalledWith('ABCDE');
+  });
+  it('normalizes Firebase object-maps for history, playedKeys, and playedHistory', () => {
+    const normalized = normalizeStandaloneState({
+      roomCode: 'ABCDE',
+      queue: { '0': { id: 'q1' } },
+      history: { '0': { trackId: 'yt_12345678901', title: 'Done' } },
+      playedKeys: { '0': 'v:12345678901', '1': 42 },
+      playedHistory: { '0': 'song one' },
+    }, 'FALLBACK');
+    expect(normalized.queue).toHaveLength(1);
+    expect(normalized.history).toHaveLength(1);
+    expect(normalized.playedKeys).toEqual(['v:12345678901']);
+    expect(normalized.playedHistory).toEqual(['song one']);
   });
 });

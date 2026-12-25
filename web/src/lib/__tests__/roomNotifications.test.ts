@@ -17,9 +17,11 @@ describe('room notification guards', () => {
     expect(capVisibleReactions(Array.from({ length: 30 }, (_, i) => i))).toHaveLength(25);
     expect(capVisibleReactions(Array.from({ length: 30 }, (_, i) => i))[0]).toBe(5);
   });
-  it('alerts the guest only when their queued song becomes current', () => {
-    expect(isNextTrackForGuest([{ id: 'a', ownerClientId: 'u1' }], 'a', 'u1')).toBe(true);
-    expect(isNextTrackForGuest([{ id: 'a', ownerClientId: 'u2' }], 'a', 'u1')).toBe(false);
-    expect(isNextTrackForGuest([{ id: 'a', ownerClientId: 'u1' }], null, 'u1')).toBe(false);
+  it('alerts the guest when their song enters queue[0] (next in line)', () => {
+    expect(isNextTrackForGuest([], [{ id: 'a', ownerClientId: 'u1', reservedByUid: 'u1' }], 'u1')).toBe(true);
+    expect(isNextTrackForGuest([{ id: 'x', ownerClientId: 'u2' }], [{ id: 'a', ownerClientId: 'u1', reservedByUid: 'u1' }], 'u1')).toBe(true);
+    expect(isNextTrackForGuest([{ id: 'a', ownerClientId: 'u1' }], [{ id: 'a', ownerClientId: 'u1' }], 'u1')).toBe(false);
+    expect(isNextTrackForGuest([], [{ id: 'a', ownerClientId: 'u2', reservedByUid: 'u2' }], 'u1')).toBe(false);
+    expect(isNextTrackForGuest([{ id: 'a', ownerClientId: 'u1' }], [], 'u1')).toBe(false);
   });
 });

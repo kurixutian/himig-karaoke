@@ -16,6 +16,9 @@ export function RoomGovernanceControls({ maxSongsPerGuest, maxGuests, allowMulti
         <input type="number" min="1" max="99" value={maxGuests ?? 20} disabled={maxGuests === null} onChange={(e) => onChange({ maxGuests: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })} />
         <button type="button" aria-pressed={maxGuests === null} onClick={() => onChange({ maxGuests: maxGuests === null ? 20 : null })}>{maxGuests === null ? 'Unlimited' : 'Limited'}</button>
       </label>
+      <p className="track-sub" style={{ margin: '-0.25rem 0 0.25rem', whiteSpace: 'normal' }}>
+        Note: Firebase Spark Plan supports up to 100 simultaneous connections across the room.
+      </p>
       <div className="admin-row"><span>Allow Multiple Reserves (max 2×)</span><button type="button" aria-pressed={allowMultipleReserves} onClick={() => onChange({ allowMultipleReserves: !allowMultipleReserves })}>{allowMultipleReserves ? 'On' : 'Off'}</button></div>
     </>
   );

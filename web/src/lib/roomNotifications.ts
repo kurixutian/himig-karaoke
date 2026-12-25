@@ -12,8 +12,14 @@ export function capVisibleReactions<T>(items: T[], limit = MAX_VISIBLE_REACTIONS
   return items.slice(-limit);
 }
 
-export function isNextTrackForGuest(previousQueue: Array<{ id: string; ownerClientId: string }>, nextCurrentId: string | null, guestUid: string): boolean {
-  if (!nextCurrentId) return false;
-  const previousFirst = previousQueue[0];
-  return previousFirst?.id === nextCurrentId && previousFirst.ownerClientId === guestUid;
+export function isNextTrackForGuest(
+  previousQueue: Array<{ id: string; ownerClientId: string; reservedByUid?: string }>,
+  nextQueue: Array<{ id: string; ownerClientId: string; reservedByUid?: string }>,
+  guestUid: string,
+): boolean {
+  const nextFirst = nextQueue[0];
+  if (!nextFirst) return false;
+  const owner = nextFirst.reservedByUid ?? nextFirst.ownerClientId;
+  if (owner !== guestUid) return false;
+  return previousQueue[0]?.id !== nextFirst.id;
 }

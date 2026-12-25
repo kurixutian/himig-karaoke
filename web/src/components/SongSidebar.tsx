@@ -12,6 +12,8 @@ interface SongSidebarProps {
   onClose: () => void;
   canPickLocalFiles: boolean;
   profile: UserProfileData;
+  activeTracks?: Array<{ videoId?: string; title: string }>;
+  playedTracks?: Array<{ videoId?: string; title: string }>;
   onProfileUpdated: (next: UserProfileData) => void;
   onToggleFavorite: (track: YouTubeResult) => void;
   onTogglePin?: (track: { videoId: string; title: string; channel: string; thumbnailUrl?: string; durationSec?: number | null; source?: 'youtube' | 'local' }) => void;
@@ -29,6 +31,7 @@ interface SongSidebarProps {
   queueItems: QueueItem[];
   currentClientId?: string;
   canManageAll?: boolean;
+  canDeleteAll?: boolean;
   canMoveOwn?: boolean;
   onRemoveQueueItem: (id: string) => Promise<void>;
   onMoveQueueItem: (id: string, dir: -1 | 1) => Promise<void>;
@@ -39,6 +42,8 @@ export function SongSidebar({
   onClose,
   canPickLocalFiles,
   profile,
+  activeTracks = [],
+  playedTracks = [],
   onProfileUpdated,
   onToggleFavorite,
   onTogglePin,
@@ -49,6 +54,7 @@ export function SongSidebar({
   queueItems,
   currentClientId = 'host',
   canManageAll = true,
+  canDeleteAll,
   canMoveOwn = false,
   onRemoveQueueItem,
   onMoveQueueItem,
@@ -95,6 +101,8 @@ export function SongSidebar({
             <StandaloneSearch
               canPickLocalFiles={canPickLocalFiles}
               profile={profile}
+              activeTracks={activeTracks as never}
+              playedTracks={playedTracks}
               onProfileUpdated={onProfileUpdated}
               onToggleFavorite={onToggleFavorite}
               onAddYouTube={onAddYouTube}
@@ -105,6 +113,8 @@ export function SongSidebar({
           {tab === 'saved' && (
             <FavoritesCachedSection
               profile={profile}
+              activeTracks={activeTracks}
+              playedTracks={playedTracks}
               onPreview={onPreview}
               onReserve={(r) =>
                 onAddYouTube(r.videoId, r.title, r.channel, false, r.thumbnailUrl, r.durationSec)
@@ -121,6 +131,7 @@ export function SongSidebar({
               items={queueItems}
               currentClientId={currentClientId}
               canManageAll={canManageAll}
+              canDeleteAll={canDeleteAll}
               canMoveOwn={canMoveOwn}
               onRemove={onRemoveQueueItem}
               onMove={onMoveQueueItem}

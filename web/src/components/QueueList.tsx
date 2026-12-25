@@ -3,10 +3,20 @@ import { formatDuration } from '../lib/format';
 import { IconDown, IconMusic, IconTrash, IconUp } from './Icons';
 import { ANIMAL_AVATARS } from '../lib/userIdentity';
 
+export function canDeleteQueueItem(
+  item: Pick<QueueItem, 'ownerClientId' | 'reservedByUid'>,
+  currentClientId: string,
+  canDeleteAll: boolean,
+): boolean {
+  const owner = item.reservedByUid ?? item.ownerClientId;
+  return canDeleteAll || owner === currentClientId;
+}
+
 interface QueueListProps {
   items: QueueItem[];
   currentClientId: string;
   canManageAll: boolean;
+  canDeleteAll?: boolean;
   canMoveOwn?: boolean;
   onRemove: (itemId: string) => Promise<void>;
   onMove: (itemId: string, direction: -1 | 1) => Promise<void>;
@@ -16,6 +26,7 @@ export function QueueList({
   items,
   currentClientId,
   canManageAll,
+  canDeleteAll,
   canMoveOwn = false,
   onRemove,
   onMove,
@@ -24,12 +35,16 @@ export function QueueList({
     return <div className="hint-box">Queue is empty. Pick a song from Search.</div>;
   }
 
+  const allowDeleteAll = canDeleteAll ?? canManageAll;
+
   return (
     <div className="card" style={{ padding: '0.35rem 0.75rem' }}>
       <div className="queue-list">
         {items.map((item, idx) => {
-          const isOwn = item.ownerClientId === currentClientId;
-          const canEdit = isOwn || canManageAll;
+          const owner = item.reservedByUid ?? item.ownerClientId;
+          const isOwn = owner === currentClientId;
+          const canMove = canManageAll || (canMoveOwn && isOwn);
+          const canDelete = canDeleteQueueItem(item, currentClientId, allowDeleteAll);
           return (
             <div className="song-row" key={item.itemId}>
               <div className="song-thumb" style={{ width: 64, height: 40 }}>
@@ -50,9 +65,9 @@ export function QueueList({
                   {item.resolveStatus === 'failed' ? ' · Unavailable' : ''}
                 </div>
               </div>
-              {canEdit && (
+              {(canMove || canDelete) && (
                 <div className="track-actions">
-                  {(canManageAll || (canMoveOwn && isOwn)) && (
+                  {canMove && (
                     <>
                       <button
                         type="button"
@@ -74,14 +89,16 @@ export function QueueList({
                       </button>
                     </>
                   )}
-                  <button
-                    type="button"
-                    className="icon-btn danger"
-                    aria-label="Remove"
-                    onClick={() => void onRemove(item.itemId)}
-                  >
-                    <IconTrash size={15} />
-                  </button>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      aria-label="Remove"
+                      onClick={() => void onRemove(item.itemId)}
+                    >
+                      <IconTrash size={15} />
+                    </button>
+                  )}
                 </div>
               )}
             </div>

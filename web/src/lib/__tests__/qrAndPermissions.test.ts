@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { REACTION_MIN_INTERVAL_MS } from '@himig-karaoke/shared';
+import { canDeleteQueueItem } from '../../components/QueueList';
 import { extractRoomCodeFromQr } from '../../components/QrScannerSheet';
-import { applyHostIncomingMessage } from '../hostRoomActions';
+import { applyHostIncomingMessage, checkReserveAllowed } from '../hostRoomActions';
 import {
   REACTION_COOLDOWN_MS,
   createInitialStandaloneState,
@@ -75,13 +76,29 @@ describe('QR parsing and P2P permissions', () => {
     };
     const rx = new Map<string, number>();
 
-    expect(applyHostIncomingMessage(state, { type: 'remove', id: 'q2' }, 'peerA', rx).deniedReason).toBeTruthy();
+    expect(applyHostIncomingMessage(state, { type: 'remove', id: 'q2' }, 'peerA', rx).deniedReason).toBe('You can only remove songs you reserved.');
+    expect(canDeleteQueueItem({ ownerClientId: 'peerB', reservedByUid: 'peerB' }, 'peerA', false)).toBe(false);
+    expect(canDeleteQueueItem({ ownerClientId: 'peerA', reservedByUid: 'peerA' }, 'peerA', false)).toBe(true);
+    expect(canDeleteQueueItem({ ownerClientId: 'peerB', reservedByUid: 'peerB' }, 'host', true)).toBe(true);
     expect(applyHostIncomingMessage(state, { type: 'remove', id: 'q2' }, 'host', rx).nextState?.queue).toHaveLength(1);
     expect(applyHostIncomingMessage(state, { type: 'cmd', command: 'skip' }, 'peerB', rx).changed).toBe(true);
 
     const safe = sanitizeStateForBroadcast(state);
     expect(safe.current?.objectUrl).toBeUndefined();
     expect(safe.queue[1].objectUrl).toBeUndefined();
+  });
+
+  it('enforces anti-repeat for host and counts current track in guest reserve limit', () => {
+    const state = {
+      ...createInitialStandaloneState('K7M2P'),
+      maxSongsPerGuest: 1,
+      allowMultipleReserves: false,
+      current: makeTrack('cur', 'peerA', { videoId: 'dup12345678', title: 'Unique Song' }),
+      queue: [],
+    };
+    expect(checkReserveAllowed(state, 'dup12345678', 'Other Title', 'host')).toBeTruthy();
+    expect(checkReserveAllowed(state, 'new12345678', 'Fresh Song', 'peerA')).toContain('reserve limit');
+    expect(checkReserveAllowed({ ...state, allowMultipleReserves: true }, 'dup12345678', 'Unique Song', 'host')).toBeNull();
   });
 
   it('rate-limits guest reactions using the 1500ms cooldown', () => {

@@ -20,6 +20,7 @@ interface RoomHostPanelProps {
   allowMultipleReserves: boolean;
   qrDataUrl: string;
   joinCodeInput: string;
+  rejoinRoomCode?: string;
   theme: MaterialTheme;
   amoled: boolean;
   onJoinCodeInputChange: (val: string) => void;
@@ -32,6 +33,7 @@ interface RoomHostPanelProps {
   onOpenScanner: () => void;
   onOpenOnboarding: () => void;
   onOpenSupport: () => void;
+  onOpenAdBlocker?: () => void;
   onThemeChange: (theme: MaterialTheme) => void;
   onAmoledChange: (enabled: boolean) => void;
   onNotify: (msg: string) => void;
@@ -51,6 +53,7 @@ export function RoomHostPanel({
   allowMultipleReserves,
   qrDataUrl,
   joinCodeInput,
+  rejoinRoomCode,
   theme,
   amoled,
   onJoinCodeInputChange,
@@ -63,6 +66,7 @@ export function RoomHostPanel({
   onOpenScanner,
   onOpenOnboarding,
   onOpenSupport,
+  onOpenAdBlocker,
   onThemeChange,
   onAmoledChange,
   onNotify,
@@ -71,14 +75,15 @@ export function RoomHostPanel({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [lastRoom, setLastRoom] = useState('');
   useEffect(() => {
-    if (role !== 'none') return;
+    if (role !== 'none' || rejoinRoomCode !== undefined) return;
     let live = true;
     try {
       const stored = localStorage.getItem('himig_last_room_v1');
       void getRejoinableRoomCode(stored, isRoomActive).then((code) => { if (live) setLastRoom(code); });
     } catch { /* storage unavailable */ }
     return () => { live = false; };
-  }, [role]);
+  }, [role, rejoinRoomCode]);
+  const activeRejoinCode = rejoinRoomCode ?? lastRoom;
 
   const needsLeaveConfirm = role === 'host' && (connectedPeers > 0 || queueLength > 0 || hasCurrent);
 
@@ -191,7 +196,7 @@ export function RoomHostPanel({
 
       <section className="card" aria-label="Join Another Room">
         <strong>Join Another Room</strong>
-        {lastRoom && <button type="button" className="primary" onClick={() => onJoinRoom(lastRoom)}>Rejoin Room {lastRoom}</button>}
+        {activeRejoinCode && <button type="button" className="primary" onClick={() => onJoinRoom(activeRejoinCode)}>Rejoin Room {activeRejoinCode}</button>}
         <div className="search-controls">
           <input
             type="text"
@@ -256,6 +261,9 @@ export function RoomHostPanel({
           <button type="button" onClick={onOpenOnboarding}>First-Time Guide</button>
           <button type="button" onClick={onOpenSupport}>About &amp; Support</button>
         </div>
+        {onOpenAdBlocker && (
+          <button type="button" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>
+        )}
 
       </section>
 

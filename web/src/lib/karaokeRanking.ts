@@ -25,6 +25,17 @@ export function normalizeSongIdentity(videoId: string | undefined, title: string
   return id ? `v:${id}` : `t:${title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ')}`;
 }
 
+export function historyToPlayedRefs(
+  history: Array<{ trackId?: string; title: string; skipped?: boolean; failed?: boolean }>,
+): Array<{ videoId?: string; title: string }> {
+  return history
+    .filter((h) => !h.skipped && !h.failed)
+    .map((h) => ({
+      videoId: h.trackId?.startsWith('yt_') ? h.trackId.slice(3) : undefined,
+      title: h.title,
+    }));
+}
+
 export function getSongBadges(track: { videoId?: string; title: string }, active: Array<{ videoId?: string; title: string }>, played: Array<{ videoId?: string; title: string }>): ('Reserved' | 'Played')[] {
   const titleKey = normalizeSongIdentity(undefined, track.title);
   const matches = (item: { videoId?: string; title: string }) =>

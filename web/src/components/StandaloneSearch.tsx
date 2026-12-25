@@ -139,7 +139,10 @@ export function StandaloneSearch({
     const nextQuery = variants[(searchPage + 1) % variants.length] ?? `${searchedQuery} karaoke`;
     try {
       const res = await searchYouTubeBrowser(searchCursor ? searchedQuery : `${nextQuery} ${searchPage + 1}`, karaokeChip, searchCursor);
-      const next = appendDeduplicated(results, rankKaraokeResults(res.results, searchedQuery), (item) => item.videoId);
+      const favoriteArtists = Object.values(profile.favorites).map((item) => item.channel);
+      const frequentTitles = Object.values(profile.songs).filter((item) => item.validPlayCount > 0).map((item) => item.title);
+      const ranked = rankKaraokeResults(res.results, searchedQuery, favoriteArtists, frequentTitles, getLocalArtistAffinity(profile));
+      const next = appendDeduplicated(results, ranked, (item) => item.videoId);
       setNoMoreResults(next.length === results.length);
       setSearchCursor(res.nextPageToken);
       setResults(next); setSearchPage((page) => page + 1);
@@ -372,7 +375,7 @@ export function StandaloneSearch({
                 {results.map((r) => {
                   const isAdded = Boolean(addedIds[r.videoId]);
                   const fav = isUserFavorite(profile, r.videoId);
-                  const badges = getSongBadges(r, activeTracks, Object.values(profile.songs).filter((s) => s.validPlayCount > 0));
+                  const badges = getSongBadges(r, activeTracks, playedTracks);
                   return (
                     <div className="song-row" key={r.id}>
                       <button type="button" className="song-hit" onClick={() => setPreview(r)} title="Tap to preview before reserving">

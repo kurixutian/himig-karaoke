@@ -11,6 +11,7 @@ import {
   recordUserValidPlay,
   saveRecommendationCache,
   toggleUserPinnedCache,
+  clearUserProfile,
   mergeUserInsightsImport,
 } from '../userProfile';
 
@@ -43,13 +44,34 @@ describe('userProfile v2 migration & 3x-play cache', () => {
     storage.setItem(PROFILE_STORAGE_KEY_V2, JSON.stringify({ version: 2, songs: {} }));
     expect(loadUserProfile().songs.abcdefghijk.validPlayCount).toBe(4);
   });
-  it('validates and safely merges Insights backups without lowering counts', () => {
+  it('validates favorites, preserves local pinnedCache on merge, supports replace, and clears insights key', () => {
     const base = loadUserProfile();
-    base.songs.song = { videoId: 'song', title: 'Song', channel: 'A', thumbnailUrl: '', durationSec: 100, source: 'youtube', validPlayCount: 4, reserveCount: 3, pinnedCache: false, cachedAt: null, lastPlayedAt: 4 };
+    base.songs.song = { videoId: 'song', title: 'Song', channel: 'A', thumbnailUrl: '', durationSec: 100, source: 'youtube', validPlayCount: 4, reserveCount: 3, pinnedCache: true, cachedAt: 999, localCacheKey: 'loc_1', lastPlayedAt: 4 };
     expect(mergeUserInsightsImport({ version: 9, songs: {} }, base)).toBeNull();
-    const merged = mergeUserInsightsImport({ version: 1, songs: { song: { videoId: 'song', title: 'Song', validPlayCount: 1 }, another: { videoId: 'another', title: 'Another' } }, searches: [] }, base);
+    const merged = mergeUserInsightsImport({
+      version: 1,
+      songs: { song: { videoId: 'song', title: 'Song', validPlayCount: 1, pinnedCache: false, cachedAt: null }, another: { videoId: 'another', title: 'Another' } },
+      favorites: { bad: { foo: 'bar' }, good1234567: { videoId: 'good1234567', title: 'Valid Fav', channel: 'Ch' } },
+      searches: [],
+    }, base, 'merge');
     expect(merged?.songs.song.validPlayCount).toBe(4);
+    expect(merged?.songs.song.pinnedCache).toBe(true);
+    expect(merged?.songs.song.cachedAt).toBe(999);
+    expect(merged?.songs.song.localCacheKey).toBe('loc_1');
     expect(merged?.songs.another.title).toBe('Another');
+    expect(Object.keys(merged?.favorites ?? {})).toEqual(['good1234567']);
+
+    const replaced = mergeUserInsightsImport({
+      version: 1,
+      songs: { only: { videoId: 'only', title: 'Only Song', validPlayCount: 2 } },
+      favorites: {},
+      searches: [],
+    }, base, 'replace');
+    expect(Object.keys(replaced?.songs ?? {})).toEqual(['only']);
+
+    localStorage.setItem(INSIGHTS_STORAGE_KEY_V1, JSON.stringify({ version: 1, songs: {} }));
+    clearUserProfile();
+    expect(localStorage.getItem(INSIGHTS_STORAGE_KEY_V1)).toBeNull();
   });
   beforeEach(() => {
     installMemoryLocalStorage();

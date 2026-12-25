@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactionEvent, ReactionKind } from '@himig-karaoke/shared';
 import type { AddYouTubeInput, KaraokeCommand, KaraokeTransport } from '../adapters/karaokeTransport';
-import { addTrackToHostState, advanceHostState, applyHostIncomingMessage } from '../lib/hostRoomActions';
+import { addTrackToHostState, advanceHostState, applyHostIncomingMessage, checkReserveAllowed } from '../lib/hostRoomActions';
 import { renderQrDataUrl } from '../lib/qr';
 import { getOfflineBlob } from '../lib/offlineMediaCache';
 import {
@@ -116,9 +116,8 @@ export function useStandaloneRoom(params: {
     broadcastState(next);
   }, [broadcastState]);
 
-  const onPeerOpen = useCallback((joinedPeerId: string) => {
+  const onPeerOpen = useCallback((_joinedPeerId: string) => {
     flashToast('A guest joined the room.');
-    peersRef.current.sendTo(joinedPeerId, { type: 'state', state: sanitizeStateForBroadcast(stateRef.current) });
   }, [flashToast]);
 
   const handleIncomingHostMsg = useCallback((msg: P2PMessage, senderPeerId = 'host') => {
@@ -185,7 +184,7 @@ export function useStandaloneRoom(params: {
     role, state, connectAttempt, onHostMessage: handleIncomingHostMsg, onPeerOpen, onUpdateHostState: updateHostState,
     onRemoteState: (next) => {
       const normalized = normalizeStandaloneState(next, stateRef.current.roomCode);
-      if (isNextTrackForGuest(stateRef.current.queue, normalized.current?.id ?? null, peerId)) flashToast("You're up next!");
+      if (isNextTrackForGuest(stateRef.current.queue, normalized.queue, peerId)) flashToast("You're up next!");
       stateRef.current = normalized;
       setState(normalized);
     }, onRemoteProgress, onReaction: showReaction, onPeerId: setPeerId, onStatus, onToast: flashToast,
@@ -213,6 +212,8 @@ export function useStandaloneRoom(params: {
       if (sent) onSongAdded({ ...input, thumbnailUrl: thumb });
       return sent;
     }
+    const denied = checkReserveAllowed(stateRef.current, input.videoId, input.title, 'host');
+    if (denied) { flashToast(denied); return false; }
     onSongAdded({ ...input, thumbnailUrl: thumb });
     const pos = !stateRef.current.current ? 0 : input.playNext ? 1 : stateRef.current.queue.length + 1;
     updateHostState((prev) => addTrackToHostState(prev, { id: randomId('q'), source: 'youtube', title: input.title, subtitle: input.channel, singerName, ownerClientId: 'host', reservedByUid: 'host', reservedByName: singerName, reservedByAvatar: loadUserIdentity().avatarId, videoId: input.videoId, thumbnailUrl: thumb, isVideo: true, durationSec: null, addedAt: Date.now() }, input.playNext));

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { AdBlockerGuideModal } from './AdBlockerGuideModal';
 import { IconClose, IconCoffee, IconExternal, IconHeart, IconStar } from './Icons';
 import { APP_VERSION, FACEBOOK_PROFILE_URL } from '../lib/appLinks';
 
@@ -101,7 +102,7 @@ export function SupportAboutSheet({
           </button>
         </div>
       </div>
-      {guideOpen && <div className="preview-backdrop support-guide-backdrop" role="dialog" aria-modal="true" aria-label="Ad-Blocker Guide" onClick={() => setGuideOpen(false)}><div className="preview-sheet support-sheet" onClick={(e) => e.stopPropagation()}><div className="preview-head"><strong>Ad-Blocker Guide</strong><button type="button" className="icon-btn" onClick={() => setGuideOpen(false)} aria-label="Close guide"><IconClose size={18} /></button></div><p>Brave: enable Shields for this site. Desktop Edge or Firefox: install uBlock Origin from the browser’s official add-on store and keep its default lists updated. Android TV: choose a browser with built-in blocking where available. YouTube may still show some ads.</p></div></div>}
+      <AdBlockerGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

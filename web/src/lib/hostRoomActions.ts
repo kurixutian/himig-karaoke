@@ -68,6 +68,29 @@ export function addTrackToHostState(
   return { ...prev, queue };
 }
 
+export function checkReserveAllowed(
+  prev: StandaloneState,
+  videoId: string,
+  title: string,
+  peerId: string,
+): string | null {
+  const normalized = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const active = [prev.current, ...prev.queue].filter((t): t is StandaloneTrack => Boolean(t));
+  const matches = active.filter(
+    (t) =>
+      (Boolean(videoId) && t.videoId?.toLowerCase().trim() === videoId.toLowerCase().trim()) ||
+      normalized(t.title) === normalized(title),
+  ).length;
+  if (matches && !prev.allowMultipleReserves) return 'That song is already reserved.';
+  if (matches >= 2) return 'A song can only be reserved twice.';
+  const perGuest = prev.maxSongsPerGuest;
+  if (peerId !== 'host' && perGuest) {
+    const ownActive = active.filter((t) => (t.reservedByUid ?? t.ownerClientId) === peerId).length;
+    if (ownActive >= perGuest) return 'Your room reserve limit has been reached.';
+  }
+  return null;
+}
+
 export function applyHostIncomingMessage(
   prev: StandaloneState,
   msg: P2PMessage,
@@ -77,13 +100,8 @@ export function applyHostIncomingMessage(
 ): HostActionResult {
   switch (msg.type) {
     case 'add_yt': {
-      const normalized = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
-      const active = [prev.current, ...prev.queue].filter(Boolean);
-      const matches = active.filter((t) => t?.videoId?.toLowerCase().trim() === msg.videoId.toLowerCase().trim() || normalized(t?.title ?? '') === normalized(msg.title)).length;
-      if (matches && !prev.allowMultipleReserves) return { deniedReason: 'That song is already reserved.' };
-      if (matches >= 2) return { deniedReason: 'A song can only be reserved twice.' };
-      const perGuest = prev.maxSongsPerGuest;
-      if (peerId !== 'host' && perGuest && prev.queue.filter((t) => t.ownerClientId === peerId).length >= perGuest) return { deniedReason: 'Your room reserve limit has been reached.' };
+      const denied = checkReserveAllowed(prev, msg.videoId, msg.title, peerId);
+      if (denied) return { deniedReason: denied };
       const track: StandaloneTrack = {
         id: randomId('q'),
         source: 'youtube',
@@ -106,7 +124,7 @@ export function applyHostIncomingMessage(
       const target = prev.queue.find((i) => i.id === msg.id);
       if (!target) return { changed: false };
       if (peerId !== 'host' && target.reservedByUid !== peerId) {
-        return { deniedReason: 'You can only remove your own songs (unless Party Mode is on).' };
+        return { deniedReason: 'You can only remove songs you reserved.' };
       }
       return {
         nextState: { ...prev, queue: prev.queue.filter((i) => i.id !== msg.id) },

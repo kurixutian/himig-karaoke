@@ -177,28 +177,95 @@ export function exportUserInsights(profile: UserProfileData): string {
   return JSON.stringify({ version: 1, songs: profile.songs, favorites: profile.favorites, searches: profile.searches, recentPlays: profile.recentPlays }, null, 2);
 }
 
-export function mergeUserInsightsImport(raw: unknown, current: UserProfileData): UserProfileData | null {
+function normalizeFavorites(raw: unknown): Record<string, YouTubeResult> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, YouTubeResult> = {};
+  for (const v of Object.values(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object') continue;
+    const item = v as Record<string, unknown>;
+    const videoId = typeof item.videoId === 'string' && item.videoId.trim() ? item.videoId.trim() : '';
+    const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : '';
+    if (!videoId || !title) continue;
+    out[videoId] = {
+      id: typeof item.id === 'string' && item.id.trim() ? item.id : `yt_${videoId}`,
+      videoId,
+      source: 'youtube',
+      title,
+      channel: typeof item.channel === 'string' && item.channel.trim() ? item.channel : 'YouTube',
+      durationSec: typeof item.durationSec === 'number' && Number.isFinite(item.durationSec) && item.durationSec > 0 ? item.durationSec : null,
+      thumbnailUrl: typeof item.thumbnailUrl === 'string' && item.thumbnailUrl ? item.thumbnailUrl : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    };
+  }
+  return out;
+}
+
+export function mergeUserInsightsImport(
+  raw: unknown,
+  current: UserProfileData,
+  mode: 'merge' | 'replace' = 'merge',
+): UserProfileData | null {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as Record<string, unknown>;
   if (value.version !== 1 || !value.songs || typeof value.songs !== 'object') return null;
   const incoming = normalizeSongs(value.songs);
+  const incomingFavorites = normalizeFavorites(value.favorites);
+  const incomingSearches: UserSearchEntry[] = [];
+  if (Array.isArray(value.searches)) {
+    for (const item of value.searches) {
+      if (!item || typeof item !== 'object') continue;
+      const s = item as UserSearchEntry;
+      if (typeof s.query !== 'string' || !s.query.trim() || typeof s.count !== 'number' || !Number.isFinite(s.count)) continue;
+      incomingSearches.push({ query: s.query.slice(0, 64), count: Math.max(1, s.count), lastSearchedAt: typeof s.lastSearchedAt === 'number' ? s.lastSearchedAt : 0 });
+    }
+  }
+  const incomingRecent = Array.isArray(value.recentPlays)
+    ? value.recentPlays.filter((x): x is UserProfileData['recentPlays'][number] => Boolean(x && typeof x === 'object' && typeof (x as { videoId?: unknown }).videoId === 'string' && typeof (x as { playedAt?: unknown }).playedAt === 'number'))
+    : [];
+
+  if (mode === 'replace') {
+    return {
+      ...current,
+      songs: incoming,
+      favorites: incomingFavorites,
+      searches: incomingSearches.slice(0, 100),
+      recentPlays: incomingRecent.sort((a, b) => b.playedAt - a.playedAt).slice(0, 100),
+    };
+  }
+
   const songs = { ...current.songs };
   for (const [id, song] of Object.entries(incoming)) {
     const old = songs[id];
-    songs[id] = old ? { ...old, ...song, validPlayCount: Math.max(old.validPlayCount, song.validPlayCount), reserveCount: Math.max(old.reserveCount, song.reserveCount), lastPlayedAt: Math.max(old.lastPlayedAt, song.lastPlayedAt) } : song;
+    songs[id] = old
+      ? {
+          ...old,
+          ...song,
+          validPlayCount: Math.max(old.validPlayCount, song.validPlayCount),
+          reserveCount: Math.max(old.reserveCount, song.reserveCount),
+          lastPlayedAt: Math.max(old.lastPlayedAt, song.lastPlayedAt),
+          pinnedCache: old.pinnedCache || song.pinnedCache,
+          cachedAt: old.cachedAt ?? song.cachedAt,
+          localCacheKey: old.localCacheKey ?? song.localCacheKey,
+        }
+      : song;
   }
-  const favorites = { ...current.favorites, ...(value.favorites && typeof value.favorites === 'object' ? value.favorites as UserProfileData['favorites'] : {}) };
+  const favorites = { ...current.favorites, ...incomingFavorites };
   const searches = [...current.searches];
-  if (Array.isArray(value.searches)) for (const item of value.searches) {
-    if (!item || typeof item !== 'object') continue;
-    const s = item as UserSearchEntry;
-    if (typeof s.query !== 'string' || typeof s.count !== 'number') continue;
+  for (const s of incomingSearches) {
     const existing = searches.find((x) => x.query.toLowerCase() === s.query.toLowerCase());
-    if (existing) { existing.count = Math.max(existing.count, s.count); existing.lastSearchedAt = Math.max(existing.lastSearchedAt, s.lastSearchedAt || 0); }
-    else searches.push({ query: s.query.slice(0, 64), count: s.count, lastSearchedAt: s.lastSearchedAt || 0 });
+    if (existing) {
+      existing.count = Math.max(existing.count, s.count);
+      existing.lastSearchedAt = Math.max(existing.lastSearchedAt, s.lastSearchedAt);
+    } else {
+      searches.push(s);
+    }
   }
-  const recent = Array.isArray(value.recentPlays) ? value.recentPlays.filter((x): x is UserProfileData['recentPlays'][number] => Boolean(x && typeof x === 'object' && typeof (x as { videoId?: unknown }).videoId === 'string' && typeof (x as { playedAt?: unknown }).playedAt === 'number')) : [];
-  return { ...current, songs, favorites, searches: searches.slice(0, 100), recentPlays: [...current.recentPlays, ...recent].sort((a, b) => b.playedAt - a.playedAt).slice(0, 100) };
+  return {
+    ...current,
+    songs,
+    favorites,
+    searches: searches.slice(0, 100),
+    recentPlays: [...current.recentPlays, ...incomingRecent].sort((a, b) => b.playedAt - a.playedAt).slice(0, 100),
+  };
 }
 
 export function toggleUserFavorite(track: YouTubeResult): UserProfileData {
@@ -354,7 +421,11 @@ export function saveRecommendationCache(seedQuery: string, items: YouTubeResult[
 
 export function clearUserProfile(): UserProfileData {
   const blank = emptyProfile();
-  try { localStorage.removeItem(PROFILE_STORAGE_KEY_V2); localStorage.removeItem(PROFILE_STORAGE_KEY_V1); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(INSIGHTS_STORAGE_KEY_V1);
+    localStorage.removeItem(PROFILE_STORAGE_KEY_V2);
+    localStorage.removeItem(PROFILE_STORAGE_KEY_V1);
+  } catch { /* ignore */ }
   return blank;
 }
 

@@ -24,6 +24,7 @@ interface StandaloneTvViewProps {
   onCommand: (cmd: KaraokeCommand) => void;
   onCloseOverlays: () => void;
   onOpenScanner: () => void;
+  onOpenAdBlocker?: () => void;
   onNavigate: (path: string) => void;
   sidebarSearch?: ReactNode;
   sidebarQueue?: ReactNode;
@@ -48,6 +49,7 @@ export function StandaloneTvView({
   onCommand,
   onCloseOverlays,
   onOpenScanner,
+  onOpenAdBlocker,
   onNavigate,
   sidebarSearch,
   sidebarQueue,
@@ -126,7 +128,7 @@ export function StandaloneTvView({
                 <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Room Governance</button>
               </nav>
               <div className="fullscreen-sidebar-body">
-                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="card" aria-label="Room Governance"><h2>Room Governance</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} /></section>}
+                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="card" aria-label="Room Governance"><h2>Room Governance</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
               </div>
             </aside>}
           </StandaloneStage>
@@ -152,6 +154,11 @@ export function StandaloneTvView({
               <button type="button" onClick={onOpenScanner}>
                 <IconQr size={16} /> Scan QR
               </button>
+              {onOpenAdBlocker && (
+                <button type="button" onClick={onOpenAdBlocker}>
+                  Ad-Blocker Guide
+                </button>
+              )}
             </div>
           </div>
           <div className="tv-qr-panel">

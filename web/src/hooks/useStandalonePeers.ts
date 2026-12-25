@@ -65,6 +65,7 @@ export function useStandalonePeers({
 
   useEffect(() => {
     if (role !== 'host' || !state.roomCode) return;
+    peerCountRef.current = 0;
     const peer = new BrowserHostPeer(
       state.roomCode,
       (msg, peerId) => cbRef.current.onHostMessage(msg, peerId),
@@ -79,6 +80,7 @@ export function useStandalonePeers({
     hostPeerRef.current = peer;
     peer.start();
     return () => {
+      peerCountRef.current = 0;
       peer.stop();
       hostPeerRef.current = null;
     };

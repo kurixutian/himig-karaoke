@@ -19,6 +19,10 @@ import { StandaloneSearch } from './StandaloneSearch';
 import { QueueList } from './QueueList';
 import type { PlaybackProgressInfo } from './tv/StandaloneStage';
 import { hostTvPresentation } from '../lib/hostTvPresentation';
+import { historyToPlayedRefs } from '../lib/karaokeRanking';
+import { getRejoinableRoomCode, isRoomActive } from '../lib/p2pPeers';
+
+const AdBlockerGuideModal = lazy(() => import('./AdBlockerGuideModal').then((m) => ({ default: m.AdBlockerGuideModal })));
 
 const QrScannerSheet = lazy(() => import('./QrScannerSheet').then((m) => ({ default: m.QrScannerSheet })));
 const SongSidebar = lazy(() => import('./SongSidebar').then((m) => ({ default: m.SongSidebar })));
@@ -46,10 +50,12 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
   const [showScanner, setShowScanner] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [showAdBlocker, setShowAdBlocker] = useState(false);
   const [supportAutoPrompt, setSupportAutoPrompt] = useState(false);
   const [showTune, setShowTune] = useState(false);
   const [localPitch, setLocalPitch] = useState(0);
   const [insightPreview, setInsightPreview] = useState<YouTubeResult | null>(null);
+  const [rejoinRoomCode, setRejoinRoomCode] = useState('');
   const trackerRef = useRef(new ValidPlayTracker());
 
   const onSongAdded = useCallback((r: { videoId: string; title: string; channel: string; thumbnailUrl?: string; durationSec?: number | null }) => {
@@ -65,6 +71,19 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     if (!room.queryCode) setShowOnboarding(true);
     if (room.queryCode) setJoinCodeInput(room.queryCode);
   }, [room.queryCode]);
+
+  useEffect(() => {
+    if (room.role !== 'none') { setRejoinRoomCode(''); return; }
+    let live = true;
+    try {
+      const stored = localStorage.getItem('himig_last_room_v1');
+      void getRejoinableRoomCode(stored, isRoomActive).then((code) => { if (live) setRejoinRoomCode(code); });
+    } catch { /* storage unavailable */ }
+    return () => { live = false; };
+  }, [room.role]);
+
+  const activeTracks = [room.state.current, ...room.state.queue].filter((x): x is StandaloneTrack => Boolean(x));
+  const playedTracks = historyToPlayedRefs(room.state.history);
 
   const promoteLocalToOffline = useCallback((track: StandaloneTrack) => {
     if (track.source !== 'local') return;
@@ -151,6 +170,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
     setShowSidebar(false);
     setShowScanner(false);
     setShowSupport(false);
+    setShowAdBlocker(false);
     setInsightPreview(null);
   }, []);
 
@@ -162,15 +182,15 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           localPitch={localPitch} reactions={room.reactions} videoRef={room.videoRef}
           onEnded={handleEnded} onPlayingChange={room.setHostPlaying} onPlaybackProgress={handleProgress}
           onAvailableRates={room.setAvailableRates} onCommand={handleCommand}
-          onCloseOverlays={closeOverlays} onOpenScanner={() => setShowScanner(true)} onNavigate={onNavigate}
+          onCloseOverlays={closeOverlays} onOpenScanner={() => setShowScanner(true)} onOpenAdBlocker={() => setShowAdBlocker(true)} onNavigate={onNavigate}
           maxSongsPerGuest={room.state.maxSongsPerGuest ?? null} maxGuests={room.state.maxGuests ?? null} allowMultipleReserves={room.state.allowMultipleReserves ?? false} onGovernanceChange={room.setGovernance}
-          sidebarSearch={<StandaloneSearch canPickLocalFiles profile={profile} activeTracks={[room.state.current, ...room.state.queue].filter((x): x is StandaloneTrack => Boolean(x))} playedTracks={room.state.history.filter((h) => !h.skipped && !h.failed).map((h) => ({ title: h.title }))} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} />}
-          sidebarQueue={<QueueList items={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll canMoveOwn onRemove={room.removeQueueItem} onMove={room.moveQueueItem} />}
+          sidebarSearch={<StandaloneSearch canPickLocalFiles profile={profile} activeTracks={activeTracks} playedTracks={playedTracks} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} />}
+          sidebarQueue={<QueueList items={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll canDeleteAll canMoveOwn onRemove={room.removeQueueItem} onMove={room.moveQueueItem} />}
         />
       ) : (
         <StandaloneRemoteView
           role={room.role} state={room.state} currentClientId={room.currentClientId} canManageAll={room.canManageAll}
-          displayHostStage={false}
+          displayHostStage={false} rejoinRoomCode={rejoinRoomCode}
           tab={tab} singerName={singerName} peerConnected={room.peerConnected} peerStatus={room.peerStatus}
           reactionCooldown={room.reactionCooldown} reactions={room.reactions} qrDataUrl={room.qrDataUrl} qrUrl={room.qrUrl} joinCodeInput={joinCodeInput}
           showTune={showTune} localPitch={localPitch} availableRates={room.availableRates} theme={theme} amoled={amoled} profile={profile} videoRef={room.videoRef}
@@ -185,11 +205,12 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           onPlayingChange={room.setHostPlaying} onPlaybackProgress={handleProgress}
           onAvailableRates={room.setAvailableRates} onOpenScanner={() => setShowScanner(true)}
           onOpenOnboarding={() => setShowOnboarding(true)} onOpenSupport={() => { setSupportAutoPrompt(false); setShowSupport(true); }}
+          onOpenAdBlocker={() => setShowAdBlocker(true)}
           onNotify={room.flashToast} onNavigate={onNavigate}
         />
       )}
       {room.notifications.length > 0 && <div className="toast-stack" role="status" aria-live="polite">{room.notifications.map((toast) => <div className="toast-banner info" key={toast.id}>{toast.message}</div>)}</div>}
-      {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
+      {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} rejoinRoomCode={rejoinRoomCode} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
       {showScanner && (
         <Suspense fallback={null}>
           <QrScannerSheet open={showScanner} onClose={() => setShowScanner(false)} onScanned={handleJoin} />
@@ -197,13 +218,18 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       )}
       {showSidebar && !(route === '/tv' && room.role === 'host') && (
         <Suspense fallback={null}>
-          <SongSidebar open={showSidebar} onClose={() => setShowSidebar(false)} canPickLocalFiles={room.role === 'host'} profile={profile} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onTogglePin={handleTogglePin} onReserveCached={handleReserveStat} onPreview={setInsightPreview} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} queueItems={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll={room.canManageAll} canMoveOwn onRemoveQueueItem={room.removeQueueItem} onMoveQueueItem={room.moveQueueItem} />
+          <SongSidebar open={showSidebar} onClose={() => setShowSidebar(false)} canPickLocalFiles={room.role === 'host'} profile={profile} activeTracks={activeTracks} playedTracks={playedTracks} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onTogglePin={handleTogglePin} onReserveCached={handleReserveStat} onPreview={setInsightPreview} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} queueItems={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll={room.canManageAll} canDeleteAll={room.role === 'host'} canMoveOwn onRemoveQueueItem={room.removeQueueItem} onMoveQueueItem={room.moveQueueItem} />
         </Suspense>
       )}
       <SongPreviewSheet track={insightPreview} canPlayNext isFavorite={insightPreview ? isUserFavorite(profile, insightPreview.videoId) : false} isPinned={insightPreview ? Boolean(profile.songs[insightPreview.videoId]?.pinnedCache) : false} onToggleFavorite={handleToggleFavorite} onTogglePin={handleTogglePin} onClose={() => setInsightPreview(null)} onReserve={(r, playNext) => handleAddYouTube(r.videoId, r.title, r.channel, playNext, r.thumbnailUrl, r.durationSec)} />
       {route !== '/tv' && showSupport && (
         <Suspense fallback={null}>
           <SupportAboutSheet open={showSupport} isAutoPrompt={supportAutoPrompt} onClose={() => setShowSupport(false)} onMuteAutoPrompt={() => { try { localStorage.setItem(SUPPORT_MUTED_KEY, '1'); } catch { /* ignore */ } setShowSupport(false); }} />
+        </Suspense>
+      )}
+      {showAdBlocker && (
+        <Suspense fallback={null}>
+          <AdBlockerGuideModal open={showAdBlocker} onClose={() => setShowAdBlocker(false)} />
         </Suspense>
       )}
     </>

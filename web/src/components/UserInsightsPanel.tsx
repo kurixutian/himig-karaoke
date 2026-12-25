@@ -42,12 +42,13 @@ export function UserInsightsPanel({
     const url = URL.createObjectURL(blob); const link = document.createElement('a');
     link.href = url; link.download = 'himig-insights.json'; link.click(); URL.revokeObjectURL(url);
   };
-  const importBackup = async (file?: File) => {
+  const importBackup = async (file: File | undefined, mode: 'merge' | 'replace') => {
     if (!file) return;
     try {
-      const next = mergeUserInsightsImport(JSON.parse(await file.text()), profile);
+      const next = mergeUserInsightsImport(JSON.parse(await file.text()), profile, mode);
       if (!next) throw new Error('Unsupported or invalid backup file.');
-      saveUserProfile(next); onProfileUpdated?.(next); setImportMessage('Insights merged successfully.');
+      saveUserProfile(next); onProfileUpdated?.(next);
+      setImportMessage(mode === 'replace' ? 'Insights replaced from backup.' : 'Insights merged successfully.');
     } catch (error) { setImportMessage(error instanceof Error ? error.message : 'Could not import backup.'); }
   };
 
@@ -71,14 +72,17 @@ export function UserInsightsPanel({
           <div className="bento-label">On Repeat (3×+)</div>
         </div>
       </div>
-      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button type="button" onClick={exportBackup}>Export Insights</button>
-        <label className="button">Import Insights<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} /></label>
+        <label className="button">Merge JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'merge'); event.currentTarget.value = ''; }} /></label>
+        <label className="button">Replace JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'replace'); event.currentTarget.value = ''; }} /></label>
         {importMessage && <span role="status">{importMessage}</span>}
       </div>
 
       <FavoritesCachedSection
         profile={profile}
+        activeTracks={activeTracks}
+        playedTracks={playedTracks}
         onPreview={onPreview}
         onReserve={onReserve}
         onReserveCached={onReserveCached}
