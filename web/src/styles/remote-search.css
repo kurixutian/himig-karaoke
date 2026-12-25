@@ -48,8 +48,6 @@
   top: calc(100% + 0.35rem);
   left: 0;
   right: 0;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 0.25rem 0;
   z-index: 35;

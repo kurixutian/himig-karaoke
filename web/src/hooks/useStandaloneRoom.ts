@@ -13,7 +13,7 @@ import { interpolateStandaloneProgress } from '../lib/webKaraoke';
 import { normalizeStandaloneState } from '../lib/p2pPeers';
 import { useLocalBlobs } from './useLocalBlobs';
 import { useStandalonePeers } from './useStandalonePeers';
-import { allowReaction, capVisibleReactions, GUEST_REACTION_COOLDOWN_MS, isNextTrackForGuest } from '../lib/roomNotifications';
+import { allowReaction, capVisibleReactions, GUEST_REACTION_COOLDOWN_MS, isNextTrackForGuest, REACTION_DISPLAY_DURATION_MS } from '../lib/roomNotifications';
 import { loadUserIdentity } from '../lib/userIdentity';
 
 export type StandaloneRole = 'none' | 'host' | 'remote';
@@ -90,7 +90,7 @@ export function useStandaloneRoom(params: {
 
   const showReaction = useCallback((r: ReactionEvent) => {
     setReactions((prev) => capVisibleReactions([...prev, r]));
-    schedule(() => setReactions((prev) => prev.filter((x) => x.id !== r.id)), 2900);
+    schedule(() => setReactions((prev) => prev.filter((x) => x.id !== r.id)), REACTION_DISPLAY_DURATION_MS);
   }, [schedule]);
 
   const onStatus = useCallback((ok: boolean, status: string) => {

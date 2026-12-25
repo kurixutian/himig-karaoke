@@ -1,5 +1,8 @@
+import { REACTION_MIN_INTERVAL_MS } from '@himig-karaoke/shared';
+
 export const MAX_VISIBLE_REACTIONS = 25;
-export const GUEST_REACTION_COOLDOWN_MS = 1200;
+export const GUEST_REACTION_COOLDOWN_MS = REACTION_MIN_INTERVAL_MS;
+export const REACTION_DISPLAY_DURATION_MS = 3600;
 
 export function allowReaction(lastSentAt: number, now = Date.now(), cooldownMs = GUEST_REACTION_COOLDOWN_MS): boolean {
   return now - lastSentAt >= cooldownMs;

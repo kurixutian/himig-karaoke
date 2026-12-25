@@ -31,13 +31,10 @@
 
 .tv-reaction-stack {
   position: fixed;
-  right: 1.25rem;
-  bottom: 5.5rem;
-  width: 150px;
-  height: 280px;
+  inset: 0;
   z-index: 60;
   pointer-events: none;
-  overflow: visible;
+  overflow: hidden;
 }
 
 @keyframes meetFloat {
@@ -61,8 +58,7 @@
 
 .meet-reaction-bubble {
   position: absolute;
-  bottom: 0;
-  right: 0;
+  bottom: 2%;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -74,6 +70,11 @@
   font-weight: 650;
   white-space: nowrap;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.meet-reaction-bubble:not(.floating-emoji) {
+  right: 1.25rem;
+  bottom: 5.5rem;
   animation: meetFloat 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 

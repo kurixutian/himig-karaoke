@@ -22,6 +22,14 @@
   gap: 0.4rem;
 }
 
+@media (min-width: 900px) {
+  .playback-inner { max-width: 1280px; }
+}
+
+@media (min-width: 1280px) {
+  .playback-inner { max-width: 1440px; }
+}
+
 .playback-row {
   display: flex;
   align-items: center;

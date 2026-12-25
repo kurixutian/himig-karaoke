@@ -1,11 +1,19 @@
+import { REACTION_MIN_INTERVAL_MS } from '@himig-karaoke/shared';
 import { describe, expect, it } from 'vitest';
-import { allowReaction, capVisibleReactions, GUEST_REACTION_COOLDOWN_MS, isNextTrackForGuest } from '../roomNotifications';
+import {
+  allowReaction,
+  capVisibleReactions,
+  GUEST_REACTION_COOLDOWN_MS,
+  isNextTrackForGuest,
+  REACTION_DISPLAY_DURATION_MS,
+} from '../roomNotifications';
 
 describe('room notification guards', () => {
-  it('enforces guest reaction cooldown and caps floating reactions', () => {
-    expect(allowReaction(1000, 2199)).toBe(false);
-    expect(allowReaction(1000, 2200)).toBe(true);
-    expect(GUEST_REACTION_COOLDOWN_MS).toBe(1200);
+  it('enforces guest reaction cooldown aligned with host and keeps DOM nodes alive for the full 3.5s animation', () => {
+    expect(GUEST_REACTION_COOLDOWN_MS).toBe(REACTION_MIN_INTERVAL_MS);
+    expect(REACTION_DISPLAY_DURATION_MS).toBeGreaterThanOrEqual(3500);
+    expect(allowReaction(1000, 1000 + REACTION_MIN_INTERVAL_MS - 1)).toBe(false);
+    expect(allowReaction(1000, 1000 + REACTION_MIN_INTERVAL_MS)).toBe(true);
     expect(capVisibleReactions(Array.from({ length: 30 }, (_, i) => i))).toHaveLength(25);
     expect(capVisibleReactions(Array.from({ length: 30 }, (_, i) => i))[0]).toBe(5);
   });

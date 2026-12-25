@@ -4,6 +4,7 @@ import type { KaraokeCommand } from '../../adapters/karaokeTransport';
 import type { MaterialTheme } from '../../hooks/useTheme';
 import type { StandaloneRole } from '../../hooks/useStandaloneRoom';
 import { saveSingerName } from '../../lib/storage';
+import { formatDuration } from '../../lib/format';
 import { ANIMAL_AVATARS } from '../../lib/userIdentity';
 import type { UserProfileData, UserSongStat } from '../../lib/userProfile';
 import { toQueueItem, type StandaloneState } from '../../lib/webKaraoke';
@@ -87,9 +88,10 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
   const [shareToast, setShareToast] = useState('');
   const showHostStage = p.role === 'host' && Boolean(p.state.current) && p.displayHostStage !== false;
   const showQuickStrip = p.tab === 'search' || p.tab === 'queue';
+  const progressPct = p.state.durationSec ? Math.min(100, Math.max(0, ((p.state.positionSec ?? 0) / p.state.durationSec) * 100)) : 0;
 
   return (
-    <div className={`remote-shell ${showHostStage ? 'has-stage' : ''}`}>
+    <div className={`remote-shell ${showHostStage ? 'has-stage' : 'widescreen'}`}>
       <header className="remote-header">
         <div className="remote-brand">
           <span className="brand-mark"><img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Himig Karaoke" /></span>
@@ -119,7 +121,52 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         </div>
       </header>
 
-      <div className={showHostStage ? 'remote-grid' : 'remote-single'}>
+      <div className={showHostStage ? 'remote-grid' : 'remote-grid remote-grid-no-stage'}>
+        {!showHostStage && (
+          <aside className="remote-summary-col card" aria-label="Room and now playing summary">
+            <div className="admin-row" style={{ paddingTop: 0 }}>
+              <strong>{p.role === 'none' ? 'No Active Room' : `Room ${p.state.roomCode}`}</strong>
+              <span className={`pill-badge ${p.peerConnected ? 'ok' : ''}`}>
+                {p.role === 'host' ? `${p.state.connectedPeers} linked` : p.peerConnected ? 'Live' : p.role === 'none' ? 'Idle' : 'Offline'}
+              </span>
+            </div>
+            <div className="remote-summary-art">
+              {p.state.current?.thumbnailUrl ? (
+                <img src={p.state.current.thumbnailUrl} alt="" decoding="async" />
+              ) : (
+                <IconMic size={28} />
+              )}
+            </div>
+            <div className="track-meta">
+              <div className="track-title">{p.state.current?.title ?? 'Ready to sing'}</div>
+              <div className="track-sub">
+                {p.state.current
+                  ? `${p.state.current.reservedByAvatar ? `${ANIMAL_AVATARS.find((a) => a.id === p.state.current?.reservedByAvatar)?.emoji ?? '🎤'} ` : ''}${p.state.current.reservedByName ?? p.state.current.singerName}`
+                  : 'Pick a song from Search to begin.'}
+              </div>
+            </div>
+            {p.state.current && (p.state.durationSec ?? 0) > 0 && (
+              <>
+                <div className="remote-summary-progress" aria-hidden="true">
+                  <div style={{ width: `${progressPct}%` }} />
+                </div>
+                <div className="track-sub tabular">
+                  {formatDuration(p.state.positionSec ?? 0)} / {formatDuration(p.state.durationSec ?? 0)}
+                </div>
+              </>
+            )}
+            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => p.onNavigate('/tv')} style={{ flex: 1 }}>
+                <IconMonitor size={15} /> Stage
+              </button>
+              {p.role === 'remote' && (
+                <button type="button" className="tonal" onClick={() => setShareQrOpen(true)} style={{ flex: 1 }}>
+                  <IconQr size={15} /> Share QR
+                </button>
+              )}
+            </div>
+          </aside>
+        )}
         {showHostStage && p.state.current && (
           <div className="remote-stage-col">
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -251,7 +298,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             />
           )}
         </div>
-        {showHostStage && <aside className="remote-persistent-queue card" aria-label="Persistent queue"><h2>Up Next · {p.state.queue.length}</h2><QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} /></aside>}
+        <aside className="remote-persistent-queue card" aria-label="Persistent queue"><h2>Up Next · {p.state.queue.length}</h2><QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} /></aside>
       </div>
 
       <RemotePlaybackBar

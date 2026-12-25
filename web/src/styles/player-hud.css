@@ -305,3 +305,43 @@
 }
 .himig-stage.ambient-glow-on::before { opacity: .7; }
 
+@media (max-width: 700px) {
+  .himig-hud-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+    padding: calc(0.5rem + env(safe-area-inset-top)) 0.55rem 1rem;
+  }
+
+  .himig-hud-meta { width: 100%; flex: none; }
+  .himig-hud-title { font-size: 0.86rem; }
+
+  .himig-hud-top-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.3rem;
+  }
+
+  .himig-hud-top-actions .himig-hud-btn {
+    min-height: 40px;
+    padding-inline: 0.55rem;
+    font-size: 0.72rem;
+  }
+
+  .himig-hud-center { gap: 0.55rem; }
+  .himig-hud-center .himig-hud-btn { min-width: 42px; min-height: 42px; padding-inline: 0.5rem; }
+  .himig-hud-play { min-width: 54px; min-height: 54px; }
+
+  .himig-hud-bottom {
+    gap: 0.25rem;
+    padding: 0.9rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
+  }
+
+  .himig-scrubber-row { gap: 0.25rem; }
+  .himig-time { min-width: 34px; font-size: 0.68rem; }
+  .himig-hud-controls { gap: 0.3rem; }
+  .himig-hud-group { gap: 0.25rem; }
+  .himig-hud-controls .himig-hud-btn { min-width: 40px; min-height: 40px; padding-inline: 0.45rem; }
+}
+
