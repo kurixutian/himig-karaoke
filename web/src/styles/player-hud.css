@@ -59,8 +59,8 @@
   flex-direction: column;
   align-items: stretch;
   gap: 0.45rem;
-  padding: calc(0.65rem + env(safe-area-inset-top, 0px)) 0.85rem 1.8rem;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.48) 65%, transparent 100%);
+  padding: calc(0.65rem + env(safe-area-inset-top, 0px)) 1rem 2.2rem;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.72) 65%, transparent 100%);
 }
 
 .himig-hud.visible .himig-hud-top,
@@ -174,8 +174,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  padding: 2rem 0.85rem calc(0.8rem + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.62) 65%, transparent 100%);
+  padding: 2.2rem 1.05rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.72) 65%, transparent 100%);
 }
 
 .himig-scrubber-row {
@@ -351,5 +351,69 @@
   .himig-hud-controls { gap: 0.3rem; }
   .himig-hud-group { gap: 0.25rem; }
   .himig-hud-controls .himig-hud-btn { min-width: 40px; min-height: 40px; padding-inline: 0.45rem; }
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .himig-stage {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #000;
+  }
+
+  .himig-hud-shield {
+    display: none;
+  }
+
+  .himig-hud {
+    display: contents;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .himig-hud-top {
+    order: 1;
+    position: relative;
+    z-index: 16;
+    background: #000;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: calc(0.6rem + env(safe-area-inset-top, 0px)) 0.75rem 0.7rem;
+    pointer-events: auto;
+  }
+
+  .himig-stage-media {
+    order: 2;
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    flex: 0 0 auto;
+    margin-block: auto;
+    background: #000;
+  }
+
+  .himig-hud-center {
+    order: 3;
+    position: relative;
+    z-index: 16;
+    padding: 0.85rem 0.75rem 0.25rem;
+    background: #000;
+    pointer-events: auto;
+  }
+
+  .himig-hud-center button {
+    pointer-events: auto;
+  }
+
+  .himig-hud-bottom {
+    order: 4;
+    position: relative;
+    z-index: 16;
+    background: #000;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 0.65rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    pointer-events: auto;
+  }
 }
 

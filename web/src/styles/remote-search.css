@@ -1,7 +1,7 @@
 .search-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.45rem;
 }
 
 .search-bar-wrap {
@@ -131,8 +131,9 @@
 }
 
 .chip {
-  padding: 0.32rem 0.7rem;
-  font-size: 0.78rem;
+  padding: 0.28rem 0.64rem;
+  min-height: 32px;
+  font-size: 0.76rem;
   font-weight: 600;
   border-radius: 999px;
   background: var(--surface);
@@ -324,10 +325,10 @@
 
 .chip-scroll {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.35rem;
   overflow-x: auto;
-  padding-right: 28px;
-  padding-bottom: 0.2rem;
+  padding-right: 34px;
+  padding-bottom: 0.1rem;
   scrollbar-width: none;
 }
 

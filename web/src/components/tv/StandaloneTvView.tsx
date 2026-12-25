@@ -120,15 +120,18 @@ export function StandaloneTvView({
           >
             <ReactionStack reactions={reactions} />
             {sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
-              <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
+              <div className="fullscreen-sidebar-head">
+                <strong>Room Menu</strong>
+                <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
+              </div>
               <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
-                <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search &amp; Reserve</button>
+                <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search</button>
                 <button type="button" aria-pressed={sidebarTab === 'queue'} onClick={() => setSidebarTab('queue')}>Queue</button>
-                <button type="button" aria-pressed={sidebarTab === 'qr'} onClick={() => setSidebarTab('qr')}>Room QR</button>
-                <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Room Governance</button>
+                <button type="button" aria-pressed={sidebarTab === 'qr'} onClick={() => setSidebarTab('qr')}>QR</button>
+                <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Rules</button>
               </nav>
               <div className="fullscreen-sidebar-body">
-                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="card" aria-label="Room Governance"><h2>Room Governance</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
+                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="card" aria-label="Room Governance"><h2>Room Governance</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
               </div>
             </aside>}
           </StandaloneStage>
@@ -146,7 +149,7 @@ export function StandaloneTvView({
               </div>
             </div>
             <p className={`tv-wifi-hint ${peerStatus.startsWith('P2P Ready') ? 'ready' : ''}`}>{peerStatus}</p>
-            <div className="track-actions">
+            <div className="tv-lobby-actions">
               <button type="button" className="primary" onClick={() => onNavigate('/remote')}>
                 <IconMusic size={16} /> Songs
               </button>
@@ -158,7 +161,7 @@ export function StandaloneTvView({
               </button>
               {onOpenAdBlocker && (
                 <button type="button" onClick={onOpenAdBlocker}>
-                  Ad-Blocker Guide
+                  Ad-Blocker
                 </button>
               )}
             </div>

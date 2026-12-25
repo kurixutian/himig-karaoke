@@ -46,6 +46,13 @@
 .remote-summary-col,
 .remote-persistent-queue { display: none; }
 
+@media (max-width: 899px) {
+  .remote-summary-col,
+  .remote-persistent-queue {
+    display: none !important;
+  }
+}
+
 .remote-summary-art {
   width: 100%;
   aspect-ratio: 16 / 9;
