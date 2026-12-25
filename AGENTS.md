@@ -13,7 +13,7 @@ Read the relevant skill before touching that area of the code. They are binding 
 | Skill | Applies when |
 | --- | --- |
 | [`.agents/skills/himig-rtdb-safety/SKILL.md`](.agents/skills/himig-rtdb-safety/SKILL.md) | Any Firebase RTDB read/write, snapshot handling, listener, timer, or `onDisconnect` / sync logic |
-| [`.agents/skills/himig-frosted-ui/SKILL.md`](.agents/skills/himig-frosted-ui/SKILL.md) | Any UI work in `web/`: styling, components, modals, layouts, CSS tokens, bundle size |
+| [`.agents/skills/himig-frosted-ui/SKILL.md`](.agents/skills/himig-frosted-ui/SKILL.md) | **Mandatory design system** for any UI work in `web/`: matte frosted glass tiers, typography, anti-overlap HUD/miniplayer/badge/toast rules, styled inputs, mobile/desktop self-audit checklist, and bundle budget |
 | [`.agents/skills/himig-data-and-git/SKILL.md`](.agents/skills/himig-data-and-git/SKILL.md) | Any localStorage/IndexedDB persistence work — and **always** before any commit |
 
 ## Hard Rules
