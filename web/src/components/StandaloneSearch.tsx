@@ -212,7 +212,6 @@ export function StandaloneSearch({
     <div className="search-panel">
       <div className="search-autocomplete-wrap">
         <form className="search-bar-wrap" onSubmit={handleSubmit}>
-          <IconSearch size={18} />
           <input
             type="search"
             placeholder="Search song, artist, or URL"
@@ -239,9 +238,7 @@ export function StandaloneSearch({
               <IconClose size={16} />
             </button>
           )}
-          <button type="submit" className="search-submit-btn" disabled={loading}>
-            {loading ? '...' : 'Search'}
-          </button>
+          <button type="submit" className="search-submit-btn" disabled={loading} aria-label={loading ? 'Searching' : 'Search'} title="Search"><IconSearch size={16} /></button>
         </form>
 
         {searchFocused && suggestionRows.length > 0 && (

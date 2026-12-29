@@ -52,9 +52,7 @@ export function RoomGovernanceControls({ maxSongsPerGuest, maxGuests, allowMulti
           </button>
         </div>
       </div>
-      <p className="track-sub" style={{ margin: '-0.15rem 0 0.25rem', whiteSpace: 'normal', lineHeight: 1.35 }}>
-        Note: Firebase Spark Plan supports up to 100 simultaneous connections across the room.
-      </p>
+      <p className="gov-footnote">Supports up to 100 guests in a room.</p>
       <div className="gov-row">
         <span className="gov-label">Allow Multiple Reserves (max 2×)</span>
         <div className="gov-controls">

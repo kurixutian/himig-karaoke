@@ -127,14 +127,14 @@ export function RoomHostPanel({
             </span>
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-            {role === 'host' ? `${connectedPeers} guest(s) connected` : peerStatus}
+            {role === 'host' ? (connectedPeers === 0 ? 'Solo' : `${connectedPeers} in room`) : peerStatus}
           </div>
           <div className="host-room-actions">
-            <button type="button" style={{ minHeight: 36, padding: '0 0.8rem', fontSize: '0.82rem' }} onClick={() => void handleCopyCode()}>
+            <button type="button" style={{ minHeight: 36, padding: '0 0.95rem', fontSize: '0.82rem' }} onClick={() => void handleCopyCode()}>
               {copied ? <IconCheck size={14} /> : null}
               {copied ? 'Copied' : 'Copy Code'}
             </button>
-            <button type="button" style={{ minHeight: 36, padding: '0 0.8rem', fontSize: '0.82rem' }} onClick={() => void handleShareInvite()}>
+            <button type="button" style={{ minHeight: 36, padding: '0 0.95rem', fontSize: '0.82rem' }} onClick={() => void handleShareInvite()}>
               <IconExternal size={14} /> Share Invite
             </button>
           </div>
@@ -148,8 +148,8 @@ export function RoomHostPanel({
       </section>
 
       {role === 'host' && (
-        <section className="host-section-group" aria-label="Room Governance and Limits">
-          <span className="micro-label">Room Governance &amp; Limits</span>
+        <section className="host-section-group" aria-label="Room Rules">
+          <span className="micro-label">Room Rules</span>
           <div className="host-panel-list">
             <div className="admin-row">
               <div>
@@ -176,8 +176,8 @@ export function RoomHostPanel({
         </section>
       )}
 
-      <section className="host-section-group" aria-label="Join Another Room">
-        <span className="micro-label">Join Another Room</span>
+      <section className="host-section-group" aria-label="Switch Room">
+        <span className="micro-label">Switch Room</span>
         <div className="host-panel-list">
           <div style={{ padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {activeRejoinCode && (
@@ -214,8 +214,8 @@ export function RoomHostPanel({
         </div>
       </section>
 
-      <section className="host-section-group" aria-label="Appearance and Preferences">
-        <span className="micro-label">Appearance &amp; Preferences</span>
+      <section className="host-section-group" aria-label="Appearance">
+        <span className="micro-label">Appearance</span>
         <div className="host-panel-list">
           <div style={{ padding: '0.75rem 0.85rem' }}>
             <div className="theme-segmented" role="group" aria-label="Color theme">

@@ -21,23 +21,30 @@ Binding UI/UX design system for all `web/` work in Himig Karaoke. Aesthetic targ
 - Use uppercase **micro-labels** (`11px`, `0.08em` tracking, muted opacity) sparingly for true section eyebrows and room metadata.
 - Use `font-variant-numeric: tabular-nums` on **every** clock, timer, playback duration, room code, play count, queue index, and stat metric so digits never jitter.
 
-### Color & Surface System (3 Neutral Obsidian Tiers)
-1. **Tier 0 — Deep Canvas:** neutral obsidian `#09090b` (Pure AMOLED mode `#000000`) with `color-scheme: dark` set on `:root` so native scrollbars and form controls match.
-2. **Tier 1 — Elevated Matte Surface:** solid charcoal `#121216` for resting panels, bento stats, modals, and sheets. Use translucent matte frosted glass `rgba(20, 20, 24, 0.78)` with centralized `backdrop-filter: blur(16px)` (+ `-webkit-` prefix) **ONLY** on sticky headers, bottom dock, dropdowns, overlays, and sheets/modals (`maxBF <= 4`, **`0` inside scrolling lists**).
-3. **Tier 2 — Stepped Interactive Surface:** `#1a1a20` / `#23232b` for inputs, tonal buttons, segmented controls, and hover/active states.
-- **TV / legacy fallback:** always provide `@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))` mapping frosted surfaces to opaque `#121216` with the same layout and borders.
-- **Borders:** ultra-subtle `1px` hairlines (`rgba(255, 255, 255, 0.06–0.08)`) — never chunky grey boxes.
+### Color & Surface System (Borderless Consumer-Media Tonal Elevation)
+1. **Tier 0 — Deep Canvas:** neutral obsidian `#09090b` (Pure AMOLED mode `#000000`) with `color-scheme: dark` set on `:root` so native scrollbars and form controls match. Pair with a **static, zero-jank ambient radial wash** (`--ambient-glow`, zero animation, zero `backdrop-filter`) behind the top hero/header and idle spotlight so the canvas feels alive rather than flat `#09090b`.
+2. **Tier 1 — Elevated Matte Surface:** solid charcoal `#121216` for resting panels, spotlight cards, modals, and sheets. Use translucent matte frosted glass `rgba(20, 20, 24, 0.78)` with centralized `backdrop-filter: blur(16px)` (+ `-webkit-` prefix) **ONLY** on sticky headers, bottom dock, dropdowns, overlays, and sheets/modals (`maxBF <= 4`, **`0` inside scrolling lists**).
+3. **Tier 2 — Borderless Soft Tonal Fills:** use `--fill-soft` (`rgba(255, 255, 255, 0.06)`) and `--fill-soft-hover` (`rgba(255, 255, 255, 0.11)`) for secondary buttons, filter chips, icon buttons, search pills, and segmented controls — **no default `1px` wireframe borders** around buttons, chips, cards, or utility rectangles.
+- **TV / legacy fallback:** always provide `@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))` mapping frosted surfaces to opaque `#121216` with the same layout and edges.
+- **Hairline dividers only:** reserve ultra-subtle `1px` hairlines (`rgba(255, 255, 255, 0.06)`) strictly for section separation, song/settings row dividers, and modal/dock/sidebar outer edges.
 - **Text hierarchy:** `#f5f5f7` primary, `#9898a2` secondary, `#63636e` muted.
-- **Accent discipline:** default theme **Obsidian** uses Studio Mint `#6ee7b7` **sparingly** (single primary CTA per view, active tab underline, active toggle switch, subtle progress sweep). Alternate themes (`Sage`, `Sky`, `Lavender`, `Sand`) share the exact same neutral charcoal matte surfaces and swap only accent tokens.
+- **Accent discipline:** default theme **Obsidian** uses Studio Mint `#6ee7b7` **sparingly** (single primary CTA per view, active tab underline, active toggle switch, overlay reserve CTA, subtle progress sweep). Alternate themes (`Sage`, `Sky`, `Lavender`, `Sand`) share the exact same neutral charcoal matte surfaces and swap only accent and `--ambient-glow` tokens.
+- **Consumer-media shapes & editorial tone:**
+  - Use **circular (`999px`) buttons** for media and icon controls (`Play/Pause`, `Next`, `Restart`, `+` Reserve, Heart, Reactions, Header Scan/Stage icons) and **full-pill (`999px`) shapes** for utility actions (`Copy Code`, `Share Invite`, `Unlimited`, `Join`), filter chips, and segmented controls.
+  - Keep **artwork-first shelves** (`On Repeat`) rich and borderless with 16:9 thumbnails, bottom dark gradient scrims, and circular overlay `+` reserve buttons.
+  - Replace bordered 2×2 KPI stat boxes with borderless **Editorial Summary Strips** (`tabular-nums` values separated by vertical hairlines).
+  - Tuck low-frequency utility consoles (like JSON **Backup & Restore**) inside clean collapsible disclosures at the bottom — never under hero stats.
+  - Use **warm consumer copy** (`Room Rules`, `Switch Room`, `Appearance`, `Solo` / `{n} in room`, `"Pick a studio theme for your session."`, quiet 1-line capacity footnotes) rather than clinical SaaS/admin wording.
 - **Never:**
+  - **No POS/SaaS wireframe borders** on buttons, chips, cards, or inputs, and no square 8px admin utility buttons for media controls.
   - **No muddy olive-green canvas** and no random single bright-green stat tile.
   - **No box-itis / card-inside-card nesting:** no outer bordered wrapper cards around Home/Search/Queue song lists; let edge-to-edge hairline rows carry the layout.
-  - **No liquid glass, chunky double focus rings, or animated glow loops:** static low-opacity atmospheric radial glow is allowed on the idle TV Lobby (zero animation / zero `backdrop-filter`, Cortex-A53 budget TV discipline).
+  - **No liquid glass, chunky double focus rings, or animated glow loops:** static low-opacity atmospheric radial glow is allowed on the idle TV Lobby and top remote wash (zero animation / zero `backdrop-filter`, Cortex-A53 budget TV discipline).
 
 ### Input & Control Discipline
-- **Never leave raw unstyled browser inputs.** Every `<input>`, `<select>`, and `<textarea>` explicitly inherits dark recessed surface (`#0d0d11`), `1px` hairline border, `10px` radius, `color`, `caret-color`, and matching control height.
-- Use GPU-composited native `.toggle-switch` controls (`transform: translateX(...)`) for boolean preferences (Party Mode, Allow Multiple Reserves, Pure AMOLED Black).
-- Keep the search field unified: recessed borderless-feeling dark input container with a calm neutral internal **Search** button (never a loud competing bright-green pill).
+- **Never leave raw unstyled browser inputs.** Every `<input>`, `<select>`, and `<textarea>` explicitly inherits dark borderless recessed fill (`rgba(255, 255, 255, 0.06)`, `#131318` in AMOLED), `12px` radius (`999px` for pills/number pills), `color`, `caret-color`, and matching control height.
+- Use borderless GPU-composited native `.toggle-switch` controls (`transform: translateX(...)`) for boolean preferences (Party Mode, Allow Multiple Reserves, Pure AMOLED Black).
+- Keep the search field a **single borderless filled pill** (`border-radius: 999px`) with one subtle inline circular search icon submit button (never a boxy input + detached text `Search` rectangle).
 
 ---
 

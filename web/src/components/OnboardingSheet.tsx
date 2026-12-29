@@ -71,7 +71,7 @@ export function OnboardingSheet({
             <div>
               <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.45rem', letterSpacing: '-0.02em' }}>Welcome to Himig Karaoke</h2>
               <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.45 }}>
-                Pick a Material You palette for your session.
+                Pick a studio theme for your session.
               </p>
             </div>
             <div className="theme-swatches" style={{ justifyContent: 'center' }}>

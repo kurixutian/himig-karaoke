@@ -108,13 +108,13 @@
 .himig-hud-room-pill {
   min-height: 44px;
   padding: 0 0.75rem;
-  border-radius: 10px;
-  background: rgba(18, 18, 22, 0.84);
+  border-radius: 999px;
+  background: rgba(18, 18, 22, 0.80);
   color: #f5f5f7;
   display: inline-flex;
   align-items: center;
   font-size: 0.78rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: none;
 }
 
 .himig-hud-top-actions {
@@ -142,17 +142,16 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 0.75rem;
-  border-radius: 10px;
-  background: rgba(18, 18, 22, 0.84);
+  border-radius: 999px;
+  background: rgba(18, 18, 22, 0.80);
   color: #f5f5f7;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: none;
   font-size: 0.8rem;
   font-weight: 650;
 }
 
 .himig-hud-btn:hover:not(:disabled) {
-  background: rgba(35, 35, 43, 0.92);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(38, 38, 48, 0.92);
 }
 
 .himig-hud-play {
@@ -193,8 +192,8 @@
 
 .himig-hud-controls-capsule {
   background: rgba(16, 16, 20, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 14px;
+  border: none;
+  border-radius: 18px;
   padding: 0.45rem 0.65rem;
   display: flex;
   flex-direction: column;
@@ -308,12 +307,23 @@
 .himig-error-actions button:not(.primary) {
   background: #18181f;
   color: #f5f5f7;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 10px;
+  border: none;
+  border-radius: 999px;
 }
 
 .himig-error-actions button.primary {
-  border-radius: 10px;
+  border: none;
+  border-radius: 999px;
+}
+
+@media (min-width: 768px) {
+  .tv-video-stage.host-sidebar-open .fullscreen-host-sidebar {
+    width: min(440px, 42vw);
+  }
+  .tv-video-stage.host-sidebar-open .himig-error-overlay {
+    right: min(440px, 42vw);
+    padding: 4.5rem 1.25rem 1.25rem;
+  }
 }
 
 .playback-progress-track {

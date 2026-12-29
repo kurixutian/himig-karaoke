@@ -181,25 +181,27 @@ export function YouTubeFeed({
               const isAdded = Boolean(addedIds[song.videoId]);
               return (
                 <div className="repeat-card" key={song.videoId}>
-                  <button type="button" className="repeat-card-hit" onClick={() => onPreview(asResult)}>
-                    <div className="repeat-thumb">
-                      <img src={song.thumbnailUrl} alt="" loading="lazy" decoding="async" />
-                      <span className="repeat-badge">{song.validPlayCount}×</span>
-                    </div>
-                  </button>
-                  <div className="repeat-meta">
-                    <div className="track-meta">
-                      <div className="track-title" style={{ fontSize: '0.8rem' }}>{song.title}</div>
-                    </div>
+                  <div className="repeat-thumb-wrap">
+                    <button type="button" className="repeat-card-hit" onClick={() => onPreview(asResult)} aria-label={`Preview ${song.title}`}>
+                      <div className="repeat-thumb">
+                        <img src={song.thumbnailUrl} alt="" loading="lazy" decoding="async" />
+                        <div className="repeat-scrim" aria-hidden="true" />
+                        <span className="repeat-badge">{song.validPlayCount}×</span>
+                      </div>
+                    </button>
                     <button
                       type="button"
-                      className={`reserve-btn ${isAdded ? 'done' : ''}`}
+                      className={`repeat-overlay-btn ${isAdded ? 'done' : ''}`}
                       aria-label={`Reserve ${song.title}`}
                       onClick={() => onReserve(asResult, false)}
                     >
-                      {isAdded ? <IconCheck size={15} /> : <IconPlus size={15} />}
+                      {isAdded ? <IconCheck size={16} /> : <IconPlus size={16} />}
                     </button>
                   </div>
+                  <button type="button" className="repeat-meta-hit" onClick={() => onPreview(asResult)}>
+                    <div className="track-title" style={{ fontSize: '0.84rem' }}>{song.title}</div>
+                    <div className="track-sub" style={{ fontSize: '0.73rem' }}>{song.channel}</div>
+                  </button>
                 </div>
               );
             })}

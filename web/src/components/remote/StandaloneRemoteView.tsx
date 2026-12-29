@@ -101,6 +101,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
 
   return (
     <div className={`remote-shell ${showHostStage ? 'has-stage' : 'widescreen'}`}>
+      <div className="remote-ambient-wash" aria-hidden="true" />
       <header className="remote-header">
         <div className="remote-brand">
           <span className="brand-mark"><img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Himig Karaoke" /></span>
@@ -110,7 +111,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               <span className={`status-dot ${p.peerConnected ? 'online' : ''}`} />
               {p.role === 'none'
                 ? 'Not in a room'
-                : `${p.state.roomCode} · ${p.role === 'remote' ? (p.peerConnected ? 'Connected' : p.peerStatus) : `${p.state.connectedPeers} linked`}`}
+                : `${p.state.roomCode} · ${p.role === 'remote' ? (p.peerConnected ? 'Connected' : p.peerStatus) : p.state.connectedPeers === 0 ? 'Solo' : `${p.state.connectedPeers} in room`}`}
             </span>
           </div>
         </div>
@@ -136,7 +137,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             <div className="admin-row" style={{ paddingTop: 0 }}>
               <strong>{p.role === 'none' ? 'No Active Room' : `Room ${p.state.roomCode}`}</strong>
               <span className={`pill-badge ${p.peerConnected ? 'ok' : ''}`}>
-                {p.role === 'host' ? `${p.state.connectedPeers} linked` : p.peerConnected ? 'Live' : p.role === 'none' ? 'Idle' : 'Offline'}
+                {p.role === 'host' ? (p.state.connectedPeers === 0 ? 'Solo' : `${p.state.connectedPeers} in room`) : p.peerConnected ? 'Live' : p.role === 'none' ? 'Idle' : 'Offline'}
               </span>
             </div>
             <div className="remote-summary-art">
@@ -296,6 +297,15 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
 
           {p.tab === 'queue' && (
             <>
+              {!p.state.current && (
+                <section className="queue-spotlight queue-spotlight-idle" aria-label="Now playing">
+                  <div className="queue-spotlight-title">Ready to sing</div>
+                  <div className="track-sub">Pick a track from Home to start the stage.</div>
+                  <button type="button" className="primary" onClick={() => p.onTabChange('search')}>
+                    Browse Songs
+                  </button>
+                </section>
+              )}
               {p.state.current && (
                 <section className="queue-spotlight" aria-label="Now playing">
                   <span className="micro-label" style={{ color: 'var(--primary)' }}>Now Playing</span>
@@ -353,11 +363,13 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
                   </div>
                 </section>
               )}
-              <div className="feed-section-head">
-                <h3>Up Next</h3>
-                <span className="tabular">{p.state.queue.length} song{p.state.queue.length === 1 ? '' : 's'}</span>
+              <div className="queue-tab-inline-list">
+                <div className="feed-section-head">
+                  <h3>Up Next</h3>
+                  <span className="tabular">{p.state.queue.length} song{p.state.queue.length === 1 ? '' : 's'}</span>
+                </div>
+                <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
               </div>
-              <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
             </>
           )}
 

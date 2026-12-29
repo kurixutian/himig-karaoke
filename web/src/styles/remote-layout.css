@@ -1,10 +1,28 @@
 .remote-shell {
+  position: relative;
+  isolation: isolate;
   max-width: 640px;
   margin: 0 auto;
   padding: 0 0.9rem 6.2rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.remote-ambient-wash {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 260px;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(ellipse 80% 90% at 50% -10%, var(--ambient-glow, rgba(110, 231, 183, 0.10)) 0%, transparent 72%);
+}
+
+.remote-grid {
+  position: relative;
+  z-index: 1;
 }
 
 .remote-single,
@@ -123,6 +141,9 @@
     max-height: calc(100vh - 8.5rem);
     overflow-y: auto;
   }
+  .queue-tab-inline-list {
+    display: none;
+  }
 }
 
 @media (min-width: 1280px) {
@@ -183,6 +204,8 @@
   min-height: 34px;
   width: 34px;
   height: 34px;
+  border-radius: 999px;
+  border: none;
 }
 
 .remote-header {
@@ -276,17 +299,17 @@
 .remote-header-actions button {
   min-height: 38px;
   padding: 0 0.72rem;
-  border-radius: 10px;
+  border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
-  background: #16161c;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--fill-soft, rgba(255, 255, 255, 0.06));
+  border: none;
   color: var(--text);
   white-space: nowrap;
 }
 
 .remote-header-actions button:hover:not(:disabled) {
-  background: var(--surface-3);
+  background: var(--fill-soft-hover, rgba(255, 255, 255, 0.11));
   color: var(--text);
 }
 
@@ -319,7 +342,7 @@
     width: 38px;
     height: 38px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: 999px;
     justify-content: center;
   }
 
@@ -355,8 +378,8 @@
   min-height: 30px;
   padding: 0;
   border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--fill-soft, rgba(255, 255, 255, 0.06));
+  border: none;
   font-size: 1rem;
   flex-shrink: 0;
 }
@@ -385,10 +408,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.28rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 0.28rem;
+  background: rgba(255, 255, 255, 0.045);
+  border: none;
+  border-radius: 999px;
+  padding: 0.24rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -405,13 +428,13 @@
   padding: 0;
   border-radius: 999px;
   font-size: 1.05rem;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid transparent;
+  background: transparent;
+  border: none;
   color: var(--text);
 }
 
 .reaction-bar button:hover:not(:disabled) {
-  background: var(--surface-3);
+  background: var(--fill-soft-hover, rgba(255, 255, 255, 0.11));
   color: var(--text);
 }
 
@@ -446,8 +469,8 @@
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: none;
+  border-radius: 18px;
   padding: 0.9rem;
   display: flex;
   flex-direction: column;
@@ -455,9 +478,9 @@
 }
 
 .queue-spotlight {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  background: radial-gradient(ellipse 90% 55% at 50% 0%, var(--ambient-glow, rgba(110, 231, 183, 0.10)) 0%, transparent 72%), var(--surface);
+  border: none;
+  border-radius: 18px;
   padding: 1.05rem 1rem;
   display: flex;
   flex-direction: column;
@@ -536,8 +559,8 @@
 
 .host-room-banner {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border: none;
+  border-radius: 18px;
   padding: 0.95rem;
   display: flex;
   align-items: center;
@@ -569,7 +592,8 @@
 .host-qr-plinth {
   background: #ffffff;
   padding: 6px;
-  border-radius: 12px;
+  border: none;
+  border-radius: 14px;
   width: 92px;
   height: 92px;
   flex-shrink: 0;
@@ -593,17 +617,17 @@
 
 .host-panel-list {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: none;
+  border-radius: 18px;
   padding: 0.25rem 0.9rem;
   display: flex;
   flex-direction: column;
 }
 
 .theme-segmented {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--fill-soft, rgba(255, 255, 255, 0.06));
+  border: none;
+  border-radius: 999px;
   padding: 3px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -613,7 +637,7 @@
 .theme-segmented button {
   min-height: 36px;
   padding: 0.25rem 0.2rem;
-  border-radius: 9px;
+  border-radius: 999px;
   border: none;
   background: transparent;
   color: var(--muted);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { computeUserInsights, exportUserInsights, mergeUserInsightsImport, saveUserProfile, type UserProfileData, type UserSongStat } from '../lib/userProfile';
 import { FavoritesCachedSection } from './FavoritesCachedSection';
-import { IconPlus } from './Icons';
+import { IconDown, IconPlus } from './Icons';
 import { ConfirmDialog } from './shared/ConfirmDialog';
 import { getSongBadges } from '../lib/karaokeRanking';
 import type { StandaloneTrack } from '../lib/webKaraoke';
@@ -36,6 +36,7 @@ export function UserInsightsPanel({
 }: UserInsightsPanelProps) {
   const insights = computeUserInsights(profile);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [importMessage, setImportMessage] = useState('');
   const exportBackup = () => {
     const blob = new Blob([exportUserInsights(profile)], { type: 'application/json' });
@@ -54,29 +55,23 @@ export function UserInsightsPanel({
 
   return (
     <div className="search-panel">
-      <div className="bento-grid">
-        <div className="bento-stat featured">
-          <div className="bento-val">{insights.totalPlays}</div>
-          <div className="bento-label">Songs sung</div>
+      <div className="insights-summary-strip" aria-label="Singing summary">
+        <div className="insights-metric">
+          <div className="insights-val">{insights.totalPlays}</div>
+          <div className="insights-label">Songs sung</div>
         </div>
-        <div className="bento-stat">
-          <div className="bento-val">{insights.estimatedMinutes}m</div>
-          <div className="bento-label">Sing time (est.)</div>
+        <div className="insights-metric">
+          <div className="insights-val">{insights.estimatedMinutes}m</div>
+          <div className="insights-label">Sing time</div>
         </div>
-        <div className="bento-stat">
-          <div className="bento-val">{insights.uniqueTracks}</div>
-          <div className="bento-label">Unique tracks</div>
+        <div className="insights-metric">
+          <div className="insights-val">{insights.uniqueTracks}</div>
+          <div className="insights-label">Tracks</div>
         </div>
-        <div className="bento-stat">
-          <div className="bento-val">{insights.onRepeatCount}</div>
-          <div className="bento-label">On Repeat (3×+)</div>
+        <div className="insights-metric">
+          <div className="insights-val">{insights.onRepeatCount}</div>
+          <div className="insights-label">On Repeat</div>
         </div>
-      </div>
-      <div className="section-block insights-backup-actions">
-        <button type="button" className="btn-secondary" onClick={exportBackup}>Export JSON</button>
-        <label className="btn-secondary">Merge JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'merge'); event.currentTarget.value = ''; }} /></label>
-        <label className="btn-secondary">Replace JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'replace'); event.currentTarget.value = ''; }} /></label>
-        {importMessage && <span className="pill-badge ok" role="status">{importMessage}</span>}
       </div>
 
       <FavoritesCachedSection
@@ -190,7 +185,6 @@ export function UserInsightsPanel({
                   <button
                     type="button"
                     className="reserve-btn"
-                    style={{ width: 32, height: 32 }}
                     aria-label={`Reserve ${p.title}`}
                     onClick={() => onReserve(asResult)}
                   >
@@ -199,6 +193,29 @@ export function UserInsightsPanel({
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      <div className="section-block">
+        <button
+          type="button"
+          className="insights-disclosure-toggle"
+          aria-expanded={backupOpen || Boolean(importMessage)}
+          onClick={() => setBackupOpen((open) => !open)}
+        >
+          <span className="insights-disclosure-text">
+            <strong>Backup &amp; Restore</strong>
+            <small>Export or import your local song history</small>
+          </span>
+          <IconDown size={16} className={backupOpen || Boolean(importMessage) ? 'disclosure-chevron open' : 'disclosure-chevron'} />
+        </button>
+        {(backupOpen || Boolean(importMessage)) && (
+          <div className="insights-backup-actions">
+            <button type="button" className="btn-secondary" onClick={exportBackup}>Export JSON</button>
+            <label className="btn-secondary">Merge JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'merge'); event.currentTarget.value = ''; }} /></label>
+            <label className="btn-secondary">Replace JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'replace'); event.currentTarget.value = ''; }} /></label>
+            {importMessage && <span className="pill-badge ok" role="status">{importMessage}</span>}
           </div>
         )}
       </div>

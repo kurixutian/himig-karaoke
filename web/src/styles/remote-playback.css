@@ -4,7 +4,7 @@
   right: 0;
   bottom: 0;
   background: rgba(18, 18, 22, 0.86);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--hairline);
   -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
   backdrop-filter: blur(var(--matte-glass-blur, 16px));
   overflow: hidden;
@@ -69,8 +69,8 @@
   max-width: 100%;
   padding: 0.16rem 0.52rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--fill-soft);
+  border: none;
   font-size: 0.7rem;
   font-weight: 600;
   line-height: 1.2;
@@ -85,8 +85,8 @@
 
 .pill-badge.ok {
   color: var(--primary);
-  background: rgba(110, 231, 183, 0.14);
-  border-color: rgba(110, 231, 183, 0.22);
+  background: var(--primary-container);
+  border: none;
 }
 
 .pair-gate {
@@ -113,8 +113,9 @@
 .hint-box {
   font-size: 0.82rem;
   color: var(--muted);
-  background: var(--surface-2);
-  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.045);
+  border: none;
+  border-radius: 14px;
   padding: 0.65rem 0.78rem;
   line-height: 1.45;
 }
