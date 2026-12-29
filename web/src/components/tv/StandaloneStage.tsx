@@ -5,6 +5,7 @@ import { classifyYouTubeError } from '../../lib/youtubeApi';
 import { CustomPlayerHud } from '../player/CustomPlayerHud';
 import { EmbedErrorOverlay } from '../player/EmbedErrorOverlay';
 import { fadeVolume } from '../../lib/playerTransitions';
+import { exitImmersiveFullscreen, isStandalonePwa, requestImmersiveFullscreen } from '../../lib/pwaFullscreen';
 
 export interface PlaybackProgressInfo {
   trackId: string;
@@ -196,16 +197,11 @@ export function StandaloneStage({
   }, []);
 
   const handleToggleFullscreen = useCallback(() => {
-    const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
-    const el = stageRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
-    if (!el) return;
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
     if (document.fullscreenElement || doc.webkitFullscreenElement) {
-      if (document.exitFullscreen) document.exitFullscreen().catch(() => undefined);
-      else doc.webkitExitFullscreen?.();
-    } else if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => undefined);
+      void exitImmersiveFullscreen();
     } else {
-      el.webkitRequestFullscreen?.();
+      void requestImmersiveFullscreen(isStandalonePwa() ? document.documentElement : stageRef.current);
     }
   }, []);
 
@@ -317,9 +313,13 @@ export function StandaloneStage({
           isFullscreen={isFullscreen}
           fullscreenSupported={fullscreenSupported}
           onTogglePlay={() => {
-            if (isYouTube && yt.needsUserTap) yt.play();
-            else if (!isYouTube && localNeedsTap) videoRef.current?.play().catch(() => undefined);
-            else onTogglePlay();
+            if (isYouTube && yt.needsUserTap) {
+              if (isStandalonePwa()) void requestImmersiveFullscreen(document.documentElement);
+              yt.play();
+            } else if (!isYouTube && localNeedsTap) {
+              if (isStandalonePwa()) void requestImmersiveFullscreen(document.documentElement);
+              videoRef.current?.play().catch(() => undefined);
+            } else onTogglePlay();
           }}
           onSeek={handleSeek}
           onRestart={() => handleSeek(0)}

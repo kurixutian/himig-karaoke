@@ -59,6 +59,8 @@ export function applyAmoled(enabled: boolean, storage: MiniStorage | null = defa
   if (typeof document !== 'undefined') {
     if (enabled) document.documentElement.setAttribute('data-amoled', 'true');
     else document.documentElement.removeAttribute('data-amoled');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    metaTheme?.setAttribute('content', enabled ? '#000000' : '#09090b');
   }
   try {
     storage?.setItem(AMOLED_KEY, enabled ? '1' : '0');

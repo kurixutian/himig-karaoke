@@ -1,4 +1,4 @@
-const CACHE = 'himig-karaoke-v3';
+const CACHE = 'himig-karaoke-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

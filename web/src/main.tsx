@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { applyAmoled, applyTheme, loadAmoled, loadTheme } from './hooks/useTheme';
 import { shouldReloadOnPreloadError } from './lib/preloadGuard';
+import { installPwaAutoFullscreen } from './lib/pwaFullscreen';
 import './styles/base.css';
 import './styles/remote-layout.css';
 import './styles/remote-playback.css';
@@ -28,6 +29,7 @@ window.addEventListener('vite:preloadError', (event) => {
 
 applyTheme(loadTheme());
 applyAmoled(loadAmoled());
+installPwaAutoFullscreen();
 
 if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
   window.addEventListener('load', () => {

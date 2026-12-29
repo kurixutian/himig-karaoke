@@ -3,7 +3,7 @@
   isolation: isolate;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 0.9rem 6.2rem;
+  padding: 0 calc(0.9rem + env(safe-area-inset-right, 0px)) calc(6.2rem + env(safe-area-inset-bottom, 0px)) calc(0.9rem + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -108,12 +108,18 @@
   will-change: transform;
 }
 
+@media (max-width: 899px) and (orientation: landscape) {
+  .remote-shell {
+    max-width: 100%;
+  }
+}
+
 @media (min-width: 900px) {
   .remote-shell.has-stage,
   .remote-shell.widescreen {
     max-width: 1280px;
-    padding-left: 1.25rem;
-    padding-right: 1.25rem;
+    padding-left: calc(1.25rem + env(safe-area-inset-left, 0px));
+    padding-right: calc(1.25rem + env(safe-area-inset-right, 0px));
   }
   .remote-grid {
     display: grid;
@@ -216,8 +222,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin: 0 -0.9rem;
-  padding: calc(0.45rem + env(safe-area-inset-top, 0px)) 0.9rem 0.45rem;
+  margin: 0 calc(-0.9rem - env(safe-area-inset-right, 0px)) 0 calc(-0.9rem - env(safe-area-inset-left, 0px));
+  padding: calc(0.45rem + env(safe-area-inset-top, 0px)) calc(0.9rem + env(safe-area-inset-right, 0px)) 0.45rem calc(0.9rem + env(safe-area-inset-left, 0px));
   background: rgba(12, 12, 16, 0.80);
   border-bottom: 1px solid var(--hairline);
   -webkit-backdrop-filter: blur(16px);
@@ -230,9 +236,9 @@
 
 @media (min-width: 900px) {
   .remote-header {
-    margin: 0 -1.25rem;
-    padding-left: 1.25rem;
-    padding-right: 1.25rem;
+    margin: 0 calc(-1.25rem - env(safe-area-inset-right, 0px)) 0 calc(-1.25rem - env(safe-area-inset-left, 0px));
+    padding-left: calc(1.25rem + env(safe-area-inset-left, 0px));
+    padding-right: calc(1.25rem + env(safe-area-inset-right, 0px));
   }
 }
 
@@ -329,7 +335,7 @@
 @media (max-width: 520px) {
   .remote-header {
     gap: 0.6rem;
-    padding: calc(0.35rem + env(safe-area-inset-top, 0px)) 0.9rem 0.35rem;
+    padding: calc(0.35rem + env(safe-area-inset-top, 0px)) calc(0.9rem + env(safe-area-inset-right, 0px)) 0.35rem calc(0.9rem + env(safe-area-inset-left, 0px));
   }
 
   .remote-header-actions {
