@@ -26,4 +26,4 @@ Guests scan a QR code or enter a 5-character room code to browse, preview, queue
 
 ## License
 
-Copyright © 2026 Kurixutian. All rights reserved. See [LICENSE](./LICENSE) for details.
+Copyright © 2026 Kurixutian. All rights reserved. Proprietary software — no license is granted to copy, modify, host, run, or redistribute without prior written permission. See [LICENSE](./LICENSE) for details.

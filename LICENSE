@@ -1,16 +1,48 @@
 Copyright (c) 2026 Kurixutian. All rights reserved.
 
-This repository and its source code, assets, and documentation are proprietary.
-You may view and run the software for personal, non-commercial use.
+PROPRIETARY SOFTWARE — NO LICENSE GRANTED
 
-Without prior written permission from the copyright holder, you may not:
-- copy, reproduce, or redistribute the source code or builds,
-- modify or create derivative works for redistribution,
-- sell, sublicense, or use this software for any commercial purpose, or
-- remove or alter this copyright notice.
+This repository, including all source code, compiled builds, APKs, assets,
+designs, configurations, and documentation (collectively, the "Software"), is
+the exclusive proprietary property of Kurixutian.
 
-This notice does not affect rights granted to GitHub users under GitHub's
-Terms of Service to view or fork this public repository on GitHub.
+No license, right, or permission—express, implied, or otherwise—is granted to
+copy, reproduce, run, deploy, modify, distribute, or otherwise use the Software.
 
-For licensing inquiries or permission requests, contact the repository owner
-at https://github.com/kurixutian/himig-karaoke.
+Without prior written permission from the copyright holder, you may NOT:
+- copy, reproduce, mirror, publish, or redistribute the Software in whole or
+  in part, in source or binary/build form;
+- modify, adapt, translate, decompile, disassemble, reverse engineer (except
+  to the extent expressly permitted by non-waivable applicable law), or create
+  derivative works of the Software for any purpose, including personal,
+  educational, or internal use;
+- run, execute, host, self-host, embed, or deploy any copy, build, or fork of
+  the Software, including via GitHub Pages, other hosting services, local
+  servers, or sideloaded devices;
+- sell, rent, lease, sublicense, assign, rebrand, or use the Software for any
+  commercial, organizational, or monetized purpose;
+- use any portion of the Software, its code, or its contents to scrape, train,
+  fine-tune, ground, or evaluate any artificial intelligence or machine
+  learning model or dataset; or
+- remove, obscure, or alter this notice or any copyright, trademark, or
+  proprietary marking.
+
+GitHub Notice:
+Where this repository is hosted publicly on GitHub, GitHub's Terms of Service
+solely permit GitHub users to view and fork the repository within GitHub's
+platform. That platform permission does NOT grant any copyright license or
+permission to copy outside GitHub, modify, run, deploy, host, or redistribute
+the Software.
+
+Reservation of Rights & Disclaimer:
+All rights not expressly granted in writing are reserved by Kurixutian. Any
+unauthorized use, copying, modification, hosting, or distribution constitutes
+copyright infringement and may result in takedown requests (including DMCA
+notices) and legal remedies.
+
+The Software is provided "AS IS" without warranty of any kind, express or
+implied. Nothing in this notice obligates the copyright holder to provide
+support, updates, or maintenance.
+
+For licensing inquiries or written permission requests, contact the repository
+owner at https://github.com/kurixutian/himig-karaoke.
