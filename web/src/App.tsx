@@ -16,6 +16,13 @@ function shouldUseStandaloneBrowserMode(): boolean {
   return new URLSearchParams(window.location.search).get('mode') === 'browser';
 }
 
+export function preserveBrowserModeParam(targetPath: string, currentSearch: string): string {
+  if (new URLSearchParams(currentSearch).get('mode') !== 'browser') return targetPath;
+  if (/[?&]mode=browser(?:&|$)/.test(targetPath)) return targetPath;
+  const separator = targetPath.includes('?') ? '&' : '?';
+  return `${targetPath}${separator}mode=browser`;
+}
+
 function stripBase(pathname: string): string {
   if (BASE_PREFIX && pathname.startsWith(BASE_PREFIX)) {
     return pathname.slice(BASE_PREFIX.length) || '/';
@@ -31,6 +38,7 @@ function normalizePath(pathname: string): '/remote' | '/tv' | '/player' {
 }
 
 export function App() {
+  const [standaloneMode] = useState(() => shouldUseStandaloneBrowserMode());
   const [path, setPath] = useState<'/remote' | '/tv' | '/player'>(() =>
     normalizePath(window.location.pathname),
   );
@@ -43,14 +51,14 @@ export function App() {
 
   const navigate = (next: string) => {
     const target = normalizePath(next);
-    const full = `${BASE_PREFIX}${target}`;
-    if (window.location.pathname !== full) {
+    const full = preserveBrowserModeParam(`${BASE_PREFIX}${target}`, window.location.search);
+    if (window.location.pathname + window.location.search !== full) {
       window.history.pushState({}, '', full);
     }
     setPath(target);
   };
 
-  if (shouldUseStandaloneBrowserMode()) {
+  if (standaloneMode) {
     return (
       <ErrorBoundary>
         <Suspense fallback={null}>

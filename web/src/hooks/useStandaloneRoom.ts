@@ -29,7 +29,13 @@ function resolveInitialSession(queryCode: string | null): {
 function replaceUrlPath(basePrefix: string, targetPath: string): void {
   if (typeof window === 'undefined') return;
   const cleanBase = basePrefix.replace(/\/+$/, '');
-  const full = `${cleanBase}${targetPath}`;
+  let full = `${cleanBase}${targetPath}`;
+  if (
+    new URLSearchParams(window.location.search).get('mode') === 'browser' &&
+    !/[?&]mode=browser(?:&|$)/.test(full)
+  ) {
+    full = `${full}${full.includes('?') ? '&' : '?'}mode=browser`;
+  }
   try {
     window.history.replaceState({}, '', full);
   } catch {

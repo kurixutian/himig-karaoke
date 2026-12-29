@@ -59,7 +59,7 @@ export function SupportAboutSheet({
           <a className="support-btn" href={FACEBOOK_PROFILE_URL} target="_blank" rel="noreferrer">Facebook Profile <IconExternal size={14} /></a>
         </div>
         <p className="support-note">Version {APP_VERSION} · Built with the Himig Karaoke community.</p>
-        <button type="button" onClick={() => setGuideOpen(true)}>Ad-Blocker Guide</button>
+        <button type="button" className="support-btn" onClick={() => setGuideOpen(true)}>Ad-Blocker Guide</button>
 
         <div className="support-actions">
           <a

@@ -72,8 +72,8 @@ export function UserInsightsPanel({
           <div className="bento-label">On Repeat (3×+)</div>
         </div>
       </div>
-      <div className="section-block" style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button type="button" className="btn-secondary" onClick={exportBackup}>Export Insights</button>
+      <div className="section-block insights-backup-actions">
+        <button type="button" className="btn-secondary" onClick={exportBackup}>Export JSON</button>
         <label className="btn-secondary">Merge JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'merge'); event.currentTarget.value = ''; }} /></label>
         <label className="btn-secondary">Replace JSON<input type="file" accept="application/json,.json" hidden onChange={(event) => { void importBackup(event.currentTarget.files?.[0], 'replace'); event.currentTarget.value = ''; }} /></label>
         {importMessage && <span className="pill-badge ok" role="status">{importMessage}</span>}

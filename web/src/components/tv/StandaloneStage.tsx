@@ -336,6 +336,7 @@ export function StandaloneStage({
           error={activeError}
           videoId={current.videoId}
           hasNext={hasNext}
+          topExtra={topExtra}
           onSkip={onSkip}
           onRetry={isYouTube ? () => setRetryKey((k) => k + 1) : undefined}
         />

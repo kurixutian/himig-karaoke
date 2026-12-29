@@ -105,6 +105,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.himig-hud-room-pill {
+  min-height: 40px;
+  padding: 0 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.78rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
 .himig-hud-top-actions {
   display: flex;
   align-items: center;
@@ -223,7 +232,7 @@
   cursor: pointer;
 }
 
-@media (hover: none) and (pointer: coarse) {
+@media (hover: none) and (pointer: coarse), (max-width: 640px) {
   .himig-vol-slider {
     display: none;
   }
@@ -245,6 +254,16 @@
   text-align: center;
   gap: 0.65rem;
   padding: 1.25rem;
+}
+
+.himig-error-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: calc(0.65rem + env(safe-area-inset-top, 0px)) 1rem 0.5rem;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .himig-error-overlay h3 {
@@ -282,10 +301,14 @@
 }
 
 .playback-progress-fill {
+  width: 100%;
   height: 100%;
   background: rgba(156, 214, 181, 0.13);
   border-right: 1px solid rgba(156, 214, 181, 0.36);
-  transition: width 500ms linear;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 500ms linear;
+  will-change: transform;
 }
 
 .playback-inner { position: relative; z-index: 1; }

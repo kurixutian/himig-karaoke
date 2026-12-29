@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ClassifiedYouTubeError } from '../../lib/youtubeApi';
 import { IconExternal, IconSkip } from '../Icons';
 
@@ -6,6 +6,7 @@ interface EmbedErrorOverlayProps {
   error: ClassifiedYouTubeError;
   videoId?: string;
   hasNext: boolean;
+  topExtra?: ReactNode;
   onSkip: () => void;
   onRetry?: () => void;
 }
@@ -14,6 +15,7 @@ export function EmbedErrorOverlay({
   error,
   videoId,
   hasNext,
+  topExtra,
   onSkip,
   onRetry,
 }: EmbedErrorOverlayProps) {
@@ -37,6 +39,11 @@ export function EmbedErrorOverlay({
 
   return (
     <div className="himig-error-overlay" role="alert">
+      {topExtra && (
+        <div className="himig-error-topbar">
+          <div className="himig-hud-top-actions">{topExtra}</div>
+        </div>
+      )}
       <h3>{error.title}</h3>
       <p>{error.detail}</p>
       {videoId && (error.code === 100 || error.code === 101 || error.code === 150) && (
@@ -63,13 +70,13 @@ export function EmbedErrorOverlay({
             rel="noreferrer"
             style={{ textDecoration: 'none' }}
           >
-            <button type="button">
+            <button type="button" className="btn-secondary">
               <IconExternal size={15} /> Open on YouTube
             </button>
           </a>
         )}
         {hasNext && !cancelled && (
-          <button type="button" className="ghost" onClick={() => setCancelled(true)}>
+          <button type="button" className="btn-secondary" onClick={() => setCancelled(true)}>
             Cancel auto-skip
           </button>
         )}

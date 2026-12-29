@@ -157,7 +157,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             {p.state.current && (p.state.durationSec ?? 0) > 0 && (
               <>
                 <div className="remote-summary-progress" aria-hidden="true">
-                  <div style={{ width: `${progressPct}%` }} />
+                  <div style={{ transform: `scaleX(${(progressPct / 100).toFixed(4)})` }} />
                 </div>
                 <div className="track-sub tabular">
                   {formatDuration(p.state.positionSec ?? 0)} / {formatDuration(p.state.durationSec ?? 0)}
@@ -332,7 +332,13 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             />
           )}
         </div>
-        <aside className="remote-persistent-queue card" aria-label="Persistent queue"><h2>Up Next · {p.state.queue.length}</h2><QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} /></aside>
+        <aside className="remote-persistent-queue card" aria-label="Persistent queue">
+          <div className="persistent-queue-head">
+            <h2>Up Next</h2>
+            <span className="pill-badge tabular">{p.state.queue.length}</span>
+          </div>
+          <QueueList embedded items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
+        </aside>
       </div>
 
       <RemotePlaybackBar
@@ -349,7 +355,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         <div className="now-playing-art">{p.state.current?.thumbnailUrl && <img src={p.state.current.thumbnailUrl} alt="" />}</div>
         <h2>{p.state.current?.title ?? 'Ready to sing'}</h2>
         <p>{p.state.current?.reservedByAvatar ? `${ANIMAL_AVATARS.find((a) => a.id === p.state.current?.reservedByAvatar)?.emoji ?? '🎤'} ` : ''}{p.state.current?.reservedByName ?? p.state.current?.singerName ?? 'No song playing'}</p>
-        <div className="now-playing-progress"><div style={{ width: `${p.state.durationSec ? Math.min(100, (p.state.positionSec ?? 0) / p.state.durationSec * 100) : 0}%` }} /></div>
+        <div className="now-playing-progress"><div style={{ transform: `scaleX(${(p.state.durationSec ? Math.min(1, Math.max(0, (p.state.positionSec ?? 0) / p.state.durationSec)) : 0).toFixed(4)})` }} /></div>
         {p.state.current && (
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
             <button type="button" className="btn-secondary" onClick={() => p.onCommand('restart')}>Restart</button>

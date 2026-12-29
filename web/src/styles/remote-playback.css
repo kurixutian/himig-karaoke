@@ -30,6 +30,10 @@
   .playback-inner { max-width: 1440px; }
 }
 
+@media (min-width: 1680px) {
+  .playback-inner { max-width: 1560px; }
+}
+
 .playback-row {
   display: flex;
   align-items: center;

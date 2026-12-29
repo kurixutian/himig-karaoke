@@ -269,6 +269,58 @@
   flex-shrink: 0;
 }
 
+@media (min-width: 1440px) {
+  .tv-splash {
+    max-width: 1680px;
+    margin: 0 auto;
+    padding: 3rem 4.5rem;
+    gap: 3.5rem;
+  }
+  .tv-brand-title {
+    font-size: clamp(2.6rem, 4.2vw, 4rem);
+  }
+  .tv-clock {
+    font-size: 1.45rem;
+    margin-bottom: 1.25rem;
+  }
+  .tv-code-block {
+    padding: 1.35rem 1.65rem;
+    border-radius: 22px;
+  }
+  .tv-room-code {
+    font-size: clamp(2.8rem, 4.8vw, 4.4rem);
+    letter-spacing: 0.28rem;
+  }
+  .tv-url-line {
+    font-size: 1.05rem;
+  }
+  .tv-wifi-hint {
+    font-size: 1.05rem;
+  }
+  .tv-lobby-actions button {
+    min-height: 50px;
+    height: 50px;
+    padding: 0 1.35rem;
+    font-size: 1rem;
+  }
+  .tv-qr-panel {
+    padding: 1.75rem;
+    border-radius: 28px;
+    gap: 1.15rem;
+  }
+  .tv-qr-frame {
+    width: min(26vw, 340px);
+    height: min(26vw, 340px);
+    padding: 0.9rem;
+  }
+  .tv-up-next-box h3 {
+    font-size: 0.85rem;
+  }
+  .tv-up-next-item {
+    font-size: 1.06rem;
+  }
+}
+
 @media (max-width: 820px) {
   .tv-splash {
     grid-template-columns: 1fr;
@@ -373,6 +425,25 @@
 
 .fullscreen-sidebar-body .chip-scroll-wrap::after {
   background: linear-gradient(to left, rgba(18, 20, 24, 0.96) 0%, transparent 100%);
+}
+
+.fullscreen-sidebar-body > .card {
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+.sidebar-governance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.sidebar-governance h2 {
+  margin: 0;
+  font-size: 0.96rem;
+  letter-spacing: -0.015em;
 }
 
 .sidebar-qr { height: 100%; display: grid; place-content: center; gap: 1rem; text-align: center; font-size: 2rem; font-variant-numeric: tabular-nums; }

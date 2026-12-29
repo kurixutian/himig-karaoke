@@ -36,7 +36,7 @@ export function RemotePlaybackBar({
     <div className="playback-bar">
       {current && durationSec > 0 && (
         <div className="playback-progress-track" aria-hidden="true">
-          <div className="playback-progress-fill" style={{ width: `${pct}%` }} />
+          <div className="playback-progress-fill" style={{ transform: `scaleX(${(pct / 100).toFixed(4)})` }} />
         </div>
       )}
       <div className="playback-inner">

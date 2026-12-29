@@ -32,7 +32,7 @@
 }
 
 .repeat-card {
-  width: 158px;
+  width: 142px;
   flex-shrink: 0;
   background: var(--surface);
   border-radius: 14px;
@@ -80,10 +80,17 @@
 }
 
 .repeat-meta {
-  padding: 0.5rem 0.6rem;
+  padding: 0.38rem 0.48rem;
   display: flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.repeat-meta .reserve-btn {
+  min-width: 34px;
+  min-height: 34px;
+  width: 34px;
+  height: 34px;
 }
 
 .yt-compact-list {
@@ -152,7 +159,7 @@
 }
 
 .bento-stat {
-  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.76));
+  background: var(--surface);
   border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
   border-radius: 18px;
   padding: 0.85rem 0.95rem;
@@ -184,6 +191,24 @@
 .section-block:first-child {
   padding-top: 0;
   border-top: none;
+}
+
+.section-block.insights-backup-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.section-block.insights-backup-actions .btn-secondary {
+  width: 100%;
+  padding: 0.42rem 0.45rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.section-block.insights-backup-actions .pill-badge {
+  grid-column: 1 / -1;
 }
 
 .bento-label {
