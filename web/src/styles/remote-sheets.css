@@ -24,18 +24,18 @@
   gap: 0.5rem;
   min-height: 46px;
   padding: 0 1rem;
-  border-radius: 14px;
-  background: var(--surface-2);
+  border-radius: 12px;
+  background: #18181f;
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 650;
   text-decoration: none;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .support-btn-primary {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--primary);
+  color: var(--on-primary);
   border-color: transparent;
 }
 
@@ -64,11 +64,11 @@
 
 /* Song preview modal / bottom sheet */
 .preview-backdrop {
-  -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
-  backdrop-filter: blur(var(--matte-glass-blur, 16px));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   position: fixed;
   inset: 0;
-  background: rgba(4, 6, 8, .78);
+  background: rgba(4, 4, 6, 0.78);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -77,22 +77,22 @@
 }
 
 .preview-sheet {
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.09));
+  border: 1px solid rgba(255, 255, 255, 0.08);
   width: min(100%, 560px);
   max-height: min(88dvh, 760px);
   overflow-y: auto;
-  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.76));
-  border-radius: 16px;
+  background: #121216;
+  border-radius: 20px;
   padding: 0.9rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .preview-backdrop { background: rgba(0, 0, 0, .86); }
-  .preview-sheet { background: #17191d; }
+  .preview-backdrop { background: rgba(0, 0, 0, 0.88); }
+  .preview-sheet { background: #121216; }
 }
 
 .preview-head {
@@ -165,23 +165,23 @@
   justify-content: flex-start;
   gap: 0.35rem;
   padding: 1rem 0.9rem;
-  border-radius: 18px;
+  border-radius: 14px;
   text-align: left;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.09));
+  background: #16161c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--text);
   transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
 }
 
 .onboard-choice-card:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: #1e1e26;
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .onboard-choice-card.featured {
-  background: var(--primary-container);
-  border-color: rgba(156, 214, 181, 0.28);
-  color: var(--on-primary-container);
+  background: linear-gradient(180deg, rgba(110, 231, 183, 0.16) 0%, rgba(18, 18, 22, 0.96) 100%);
+  border: 1px solid rgba(110, 231, 183, 0.45);
+  color: var(--text);
 }
 
 .onboard-choice-title {
@@ -231,26 +231,27 @@
 }
 
 .theme-swatches {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
   width: 100%;
 }
 
 .swatch-btn {
-  padding: 0.45rem 0.5rem;
+  padding: 0.45rem 0.65rem;
   font-size: 0.76rem;
   font-weight: 600;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--muted);
   white-space: nowrap;
 }
 
 .swatch-btn.active {
   background: var(--primary-container);
-  border-color: rgba(156, 214, 181, 0.32);
+  border-color: rgba(110, 231, 183, 0.32);
   color: var(--on-primary-container);
 }
 
@@ -262,10 +263,28 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 440px) {
-  .theme-swatches {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.avatar-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.45rem;
+  justify-items: center;
+}
+
+.avatar-choice-btn {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 1.25rem;
+  background: #18181f;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+}
+
+.avatar-choice-btn[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: rgba(110, 231, 183, 0.12);
 }
 
 .embed-warn {
@@ -338,9 +357,9 @@
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgba(4,6,8,.78);
-  -webkit-backdrop-filter: blur(var(--matte-glass-blur,16px));
-  backdrop-filter: blur(var(--matte-glass-blur,16px));
+  background: rgba(4, 4, 6, 0.78);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 .phase4-sheet {
   position: relative;
@@ -348,10 +367,11 @@
   max-height: min(88vh, 760px);
   overflow: auto;
   padding: 1.25rem;
-  border-radius: 22px;
-  border: 1px solid var(--matte-glass-border,rgba(255,255,255,.09));
-  background: var(--matte-glass-bg,rgba(18,20,24,.82));
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #121216;
   color: var(--text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
 }
 .phase4-close { position: absolute; z-index: 2; top: .5rem; right: .5rem; min-width: 44px; min-height: 44px; font-size: 1.5rem; }
 .now-playing-sheet { text-align: center; isolation: isolate; }
@@ -371,7 +391,7 @@
 }
 .now-playing-reactions { display: flex; justify-content: center; gap: .5rem; margin-top: 1rem; }
 .now-playing-reactions button { min-width: 48px; min-height: 48px; font-size: 1.4rem; }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .phase4-overlay { background: rgba(0,0,0,.88); } .phase4-sheet { background: #17191d; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .phase4-overlay { background: rgba(0, 0, 0, 0.88); } .phase4-sheet { background: #121216; } }
 .toast-stack {
   position: fixed;
   z-index: 140;
@@ -407,4 +427,4 @@
   pointer-events: none;
 }
 @keyframes toast-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .toast-stack .toast-banner { background: #17191d; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .toast-stack .toast-banner { background: #121216; } }

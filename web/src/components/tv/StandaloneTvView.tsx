@@ -121,7 +121,10 @@ export function StandaloneTvView({
             <ReactionStack reactions={reactions} />
             {sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
               <div className="fullscreen-sidebar-head">
-                <strong>Room Menu</strong>
+                <div>
+                  <strong>Room Menu</strong>
+                  <span className="sidebar-room-sub tabular">Room {state.roomCode}</span>
+                </div>
                 <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
               </div>
               <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
@@ -133,14 +136,30 @@ export function StandaloneTvView({
               <div className="fullscreen-sidebar-body">
                 {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="sidebar-governance" aria-label="Room Governance"><h2>Room Governance</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
               </div>
+              {sidebarTab !== 'qr' && qrDataUrl && (
+                <div className="sidebar-footer-qr">
+                  <div>
+                    <span className="micro-label">Scan to join</span>
+                    <div className="tabular sidebar-footer-code">Room {state.roomCode}</div>
+                  </div>
+                  <img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} />
+                </div>
+              )}
             </aside>}
           </StandaloneStage>
         </div>
       ) : (
         <div className="tv-splash">
           <div>
-            <h1 className="tv-brand-title">Himig <span>Karaoke</span></h1>
-            <TvClock />
+            <div className="tv-brand-head">
+              <span className="brand-mark tv-brand-mark">
+                <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Himig Karaoke" />
+              </span>
+              <div>
+                <h1 className="tv-brand-title">Himig <span>Karaoke</span></h1>
+                <TvClock />
+              </div>
+            </div>
             <div className="tv-code-block">
               <div className="tv-code-label">Scan QR or enter room code</div>
               <div className="tv-code-row">

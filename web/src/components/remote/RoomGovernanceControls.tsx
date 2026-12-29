@@ -60,11 +60,11 @@ export function RoomGovernanceControls({ maxSongsPerGuest, maxGuests, allowMulti
         <div className="gov-controls">
           <button
             type="button"
+            className="toggle-switch"
             aria-pressed={allowMultipleReserves}
+            aria-label="Allow Multiple Reserves"
             onClick={() => onChange({ allowMultipleReserves: !allowMultipleReserves })}
-          >
-            {allowMultipleReserves ? 'On' : 'Off'}
-          </button>
+          />
         </div>
       </div>
     </>

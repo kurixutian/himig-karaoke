@@ -8,9 +8,10 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  background: var(--surface-2);
-  border-radius: 999px;
-  padding: 0.22rem 0.28rem 0.22rem 0.85rem;
+  background: #131318;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 0.2rem 0.24rem 0.2rem 0.78rem;
 }
 
 .search-bar-wrap svg {
@@ -21,19 +22,29 @@
 .search-bar-wrap input {
   background: transparent;
   border: none;
-  min-height: 38px;
-  padding: 0.38rem 0.25rem;
-  font-size: 0.95rem;
+  min-height: 36px;
+  padding: 0.32rem 0.25rem;
+  font-size: 0.92rem;
 }
 
 .search-bar-wrap input:focus-visible {
   outline: none;
 }
 
-.search-bar-wrap button.primary {
-  padding: 0.48rem 0.88rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.86rem;
+.search-submit-btn {
+  min-height: 34px;
+  padding: 0 0.78rem;
+  border-radius: 8px;
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.search-submit-btn:hover:not(:disabled) {
+  background: #2c2c36;
 }
 
 .search-autocomplete-wrap {
@@ -56,11 +67,11 @@
   overflow: hidden;
 }
 
-.karaoke-suggestions .search-dropdown-row.active { background: rgba(156,214,181,.12); }
+.karaoke-suggestions .search-dropdown-row.active { background: rgba(110, 231, 183, 0.12); }
 .search-dropdown-hit small { display: block; color: var(--muted); font-size: .68rem; }
 .search-clear-recent, .see-more-btn { width: 100%; min-height: 44px; margin-top: .5rem; }
-.see-more-btn { border: 1px solid var(--matte-glass-border,rgba(255,255,255,.09)); background: var(--matte-glass-bg,rgba(18,20,24,.72)); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .search-dropdown, .see-more-btn { background: #17191d; } }
+.see-more-btn { border: 1px solid rgba(255, 255, 255, 0.08); background: var(--surface); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .search-dropdown, .see-more-btn { background: #121216; } }
 
 .search-dropdown-row {
   display: flex;
@@ -132,19 +143,21 @@
 }
 
 .chip {
-  padding: 0.22rem 0.62rem;
+  padding: 0.22rem 0.65rem;
   min-height: 30px;
   font-size: 0.75rem;
   font-weight: 600;
   border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.09));
+  background: #141419;
+  border: 1px solid rgba(255, 255, 255, 0.07);
   color: var(--muted);
 }
 
 .chip.active {
-  background: var(--primary-container);
+  background: rgba(110, 231, 183, 0.16);
   color: var(--on-primary-container);
+  border-color: rgba(110, 231, 183, 0.32);
+  font-weight: 650;
 }
 
 .song-list-surface {
@@ -165,10 +178,10 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.55rem 0.35rem;
-  margin: 0 -0.35rem;
-  border-radius: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 0.6rem 0.25rem;
+  margin: 0 -0.25rem;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--hairline);
   contain: layout style;
   transition: background-color 140ms ease;
 }
@@ -192,6 +205,7 @@
   flex: 1;
   min-width: 0;
   background: transparent;
+  border: none;
   padding: 0;
   text-align: left;
   justify-content: flex-start;
@@ -206,7 +220,7 @@
   position: relative;
   width: 96px;
   height: 54px;
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
   background: var(--surface-2);
   flex-shrink: 0;
@@ -270,16 +284,39 @@
   flex-shrink: 0;
 }
 
+.queue-index {
+  min-width: 1.4rem;
+  color: var(--subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: right;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .reserve-btn {
-  min-width: 40px;
-  min-height: 40px;
-  width: 40px;
-  height: 40px;
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fav-btn {
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--text);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  flex-shrink: 0;
 }
 
 [data-amoled='true'] .reserve-btn {

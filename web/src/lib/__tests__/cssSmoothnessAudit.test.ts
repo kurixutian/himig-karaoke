@@ -71,4 +71,8 @@ describe('CSS smoothness and matte frosted-glass audit', () => {
       expect(readStyle(file), file).toContain(required);
     }
   });
+
+  it('uses #09090b as the Obsidian canvas background in base.css', () => {
+    expect(readStyle('base.css')).toContain('--bg: #09090b');
+  });
 });

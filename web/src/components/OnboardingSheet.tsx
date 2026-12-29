@@ -106,8 +106,20 @@ export function OnboardingSheet({
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <div aria-label="Choose an animal avatar" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
-              {ANIMAL_AVATARS.map((avatar) => <button key={avatar.id} type="button" aria-label={avatar.label} aria-pressed={avatarId === avatar.id} onClick={() => setAvatarId(avatar.id)} style={{ fontSize: 22, padding: '0.4rem', border: avatarId === avatar.id ? '2px solid var(--primary)' : undefined }}>{avatar.emoji}</button>)}
+            <div className="micro-label" style={{ textAlign: 'left', marginBottom: '-0.4rem' }}>Choose your singer avatar</div>
+            <div aria-label="Choose an animal avatar" className="avatar-choice-grid">
+              {ANIMAL_AVATARS.map((avatar) => (
+                <button
+                  key={avatar.id}
+                  type="button"
+                  className={`avatar-choice-btn${avatarId === avatar.id ? ' active' : ''}`}
+                  aria-label={avatar.label}
+                  aria-pressed={avatarId === avatar.id}
+                  onClick={() => setAvatarId(avatar.id)}
+                >
+                  {avatar.emoji}
+                </button>
+              ))}
             </div>
           </>
         )}

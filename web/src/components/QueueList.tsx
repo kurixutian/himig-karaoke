@@ -39,7 +39,7 @@ export function QueueList({
 
   const allowDeleteAll = canDeleteAll ?? canManageAll;
 
-  const list = (
+  return (
     <div className={embedded ? 'queue-list queue-list-embedded' : 'queue-list'}>
       {items.map((item, idx) => {
         const owner = item.reservedByUid ?? item.ownerClientId;
@@ -48,6 +48,7 @@ export function QueueList({
         const canDelete = canDeleteQueueItem(item, currentClientId, allowDeleteAll);
         return (
           <div className="song-row" key={item.itemId}>
+            <span className="queue-index tabular">{idx + 1}.</span>
             <div className="song-thumb" style={{ width: 64, height: 40 }}>
               {item.thumbnailUrl ? (
                 <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" />
@@ -56,9 +57,7 @@ export function QueueList({
               )}
             </div>
             <div className="track-meta">
-              <div className="track-title">
-                {idx + 1}. {item.title}
-              </div>
+              <div className="track-title">{item.title}</div>
               <div className="track-sub">
                 {ANIMAL_AVATARS.find((a) => a.id === item.reservedByAvatar)?.emoji ?? '🎤'} {item.reservedByName ?? item.singerName}
                 {item.durationSec ? ` · ${formatDuration(item.durationSec)}` : ''}
@@ -105,16 +104,6 @@ export function QueueList({
           </div>
         );
       })}
-    </div>
-  );
-
-  if (embedded) {
-    return list;
-  }
-
-  return (
-    <div className="card" style={{ padding: '0.35rem 0.75rem' }}>
-      {list}
     </div>
   );
 }

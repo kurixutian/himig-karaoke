@@ -3,8 +3,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--matte-glass-bg, rgba(18, 20, 24, .76));
-  border-top: 1px solid var(--matte-glass-border, rgba(255, 255, 255, .09));
+  background: rgba(18, 18, 22, 0.86);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
   backdrop-filter: blur(var(--matte-glass-blur, 16px));
   overflow: hidden;
@@ -12,7 +12,7 @@
   z-index: 40;
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .playback-bar { background: #17191d; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .playback-bar { background: #121216; } }
 
 .playback-inner {
   max-width: 640px;
@@ -43,8 +43,10 @@
 
 .now-thumb {
   width: 44px;
-  height: 30px;
-  border-radius: 5px;
+  height: 32px;
+  border-radius: 7px;
+  padding: 0;
+  border: none;
   overflow: hidden;
   background: var(--surface-2);
   flex-shrink: 0;
@@ -67,8 +69,8 @@
   max-width: 100%;
   padding: 0.16rem 0.52rem;
   border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 0.7rem;
   font-weight: 600;
   line-height: 1.2;
@@ -82,8 +84,9 @@
 }
 
 .pill-badge.ok {
-  color: var(--ok);
-  background: rgba(52, 211, 153, 0.12);
+  color: var(--primary);
+  background: rgba(110, 231, 183, 0.14);
+  border-color: rgba(110, 231, 183, 0.22);
 }
 
 .pair-gate {

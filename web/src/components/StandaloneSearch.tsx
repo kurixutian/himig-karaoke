@@ -239,7 +239,7 @@ export function StandaloneSearch({
               <IconClose size={16} />
             </button>
           )}
-          <button type="submit" className="primary" disabled={loading}>
+          <button type="submit" className="search-submit-btn" disabled={loading}>
             {loading ? '...' : 'Search'}
           </button>
         </form>

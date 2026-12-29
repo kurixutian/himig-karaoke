@@ -15,8 +15,11 @@ function createMemoryStorage() {
 describe('Phase 3 helpers', () => {
   it('persists Material You theme and Pure AMOLED toggle', () => {
     const store = createMemoryStorage();
-    expect(loadTheme(store)).toBe('sage');
+    expect(loadTheme(store)).toBe('obsidian');
     expect(loadAmoled(store)).toBe(false);
+
+    applyTheme('sage', store);
+    expect(loadTheme(store)).toBe('sage');
 
     applyTheme('sky', store);
     applyAmoled(true, store);

@@ -118,154 +118,168 @@ export function RoomHostPanel({
 
   return (
     <div className="host-sections">
-      <section className="card" aria-label="This Room">
-        <div className="admin-row">
-          <div>
-            <strong>This Room</strong>
-            <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              {role === 'host' ? `${connectedPeers} guest(s) connected` : peerStatus}
-            </div>
+      <section className="host-room-banner" aria-label="This Room">
+        <div className="host-room-info">
+          <div className="host-room-title-row">
+            <strong className="tabular">Room {roomCode}</strong>
+            <span className="pill-badge ok">
+              {role === 'host' ? 'Host Mode' : role === 'remote' ? 'Guest Mode' : 'No Room'}
+            </span>
           </div>
-          <span className="pill-badge ok tabular">{roomCode}</span>
+          <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+            {role === 'host' ? `${connectedPeers} guest(s) connected` : peerStatus}
+          </div>
+          <div className="host-room-actions">
+            <button type="button" style={{ minHeight: 36, padding: '0 0.8rem', fontSize: '0.82rem' }} onClick={() => void handleCopyCode()}>
+              {copied ? <IconCheck size={14} /> : null}
+              {copied ? 'Copied' : 'Copy Code'}
+            </button>
+            <button type="button" style={{ minHeight: 36, padding: '0 0.8rem', fontSize: '0.82rem' }} onClick={() => void handleShareInvite()}>
+              <IconExternal size={14} /> Share Invite
+            </button>
+          </div>
         </div>
 
         {qrDataUrl && (
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <div style={{ background: '#fff', padding: '0.6rem', borderRadius: 12, width: 176, height: 176 }}>
-              <img
-                src={qrDataUrl}
-                alt={`QR code for room ${roomCode}`}
-                style={{ width: '100%', height: '100%', display: 'block' }}
-              />
-            </div>
+          <div className="host-qr-plinth">
+            <img src={qrDataUrl} alt={`QR code for room ${roomCode}`} />
           </div>
         )}
+      </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-          <button type="button" onClick={() => void handleCopyCode()}>
-            {copied ? <IconCheck size={15} /> : null}
-            {copied ? 'Copied' : 'Copy Code'}
-          </button>
-          <button type="button" className="tonal" onClick={() => void handleShareInvite()}>
-            <IconExternal size={15} /> Share Invite
-          </button>
+      {role === 'host' && (
+        <section className="host-section-group" aria-label="Room Governance and Limits">
+          <span className="micro-label">Room Governance &amp; Limits</span>
+          <div className="host-panel-list">
+            <div className="admin-row">
+              <div>
+                <strong>Party Mode</strong>
+                <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                  {partyMode ? 'All guests can edit & skip' : 'Guests manage only their own songs'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="toggle-switch"
+                aria-pressed={partyMode}
+                aria-label="Toggle Party Mode"
+                onClick={() => onTogglePartyMode(!partyMode)}
+              />
+            </div>
+            <RoomGovernanceControls
+              maxSongsPerGuest={maxSongsPerGuest}
+              maxGuests={maxGuests}
+              allowMultipleReserves={allowMultipleReserves}
+              onChange={onGovernanceChange}
+            />
+          </div>
+        </section>
+      )}
+
+      <section className="host-section-group" aria-label="Join Another Room">
+        <span className="micro-label">Join Another Room</span>
+        <div className="host-panel-list">
+          <div style={{ padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            {activeRejoinCode && (
+              <button type="button" className="primary" onClick={() => onJoinRoom(activeRejoinCode)}>
+                Rejoin Room {activeRejoinCode}
+              </button>
+            )}
+            <div className="search-controls">
+              <input
+                type="text"
+                placeholder="Enter 5-char room code"
+                maxLength={6}
+                value={joinCodeInput}
+                onChange={(e) => onJoinCodeInputChange(e.target.value.toUpperCase())}
+              />
+              <button
+                type="button"
+                className="primary"
+                disabled={joinCodeInput.trim().length < 4}
+                onClick={() => onJoinRoom(joinCodeInput)}
+              >
+                Join
+              </button>
+            </div>
+            <button type="button" className="tonal" onClick={onOpenScanner}>
+              <IconQr size={16} /> Scan QR Code
+            </button>
+            {role === 'none' && (
+              <button type="button" className="primary" onClick={onOpenOnboarding}>
+                Host or Join a Room
+              </button>
+            )}
+          </div>
         </div>
+      </section>
 
-        {role === 'host' && (
-          <>
+      <section className="host-section-group" aria-label="Appearance and Preferences">
+        <span className="micro-label">Appearance &amp; Preferences</span>
+        <div className="host-panel-list">
+          <div style={{ padding: '0.75rem 0.85rem' }}>
+            <div className="theme-segmented" role="group" aria-label="Color theme">
+              {MATERIAL_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={theme === t.id ? 'active' : ''}
+                  aria-pressed={theme === t.id}
+                  onClick={() => onThemeChange(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="admin-row">
             <div>
-              <strong>Party Mode</strong>
-              <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-                {partyMode ? 'All guests can edit & skip' : 'Guests manage only their own songs'}
+              <strong>Pure AMOLED Black</strong>
+              <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                True #000000 background for OLED phones &amp; TVs
               </div>
             </div>
             <button
               type="button"
-              className={partyMode ? 'tonal' : ''}
-              aria-pressed={partyMode}
-              onClick={() => onTogglePartyMode(!partyMode)}
-            >
-              {partyMode ? 'On' : 'Off'}
-            </button>
+              className="toggle-switch"
+              aria-pressed={amoled}
+              aria-label="Toggle Pure AMOLED Black"
+              onClick={() => onAmoledChange(!amoled)}
+            />
           </div>
-          <RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />
-          </>
-        )}
 
-        {role === 'remote' && onRetryConnection && peerStatus !== 'Connected' && (
-          <button type="button" className="tonal" onClick={onRetryConnection}>
-            Retry Connection
-          </button>
-        )}
-        {role === 'remote' && (
-          <button type="button" onClick={onSwitchToHost}>
-            <IconUsers size={15} /> Switch to Host
-          </button>
-        )}
-        {role !== 'none' && (
+          <div className="host-utility-row">
+            <button type="button" onClick={onOpenOnboarding}>First-Time Guide</button>
+            {onOpenAdBlocker && (
+              <button type="button" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>
+            )}
+            <button type="button" onClick={onOpenSupport}>About &amp; Support</button>
+          </div>
+        </div>
+      </section>
+
+      {role !== 'none' && (
+        <div className="host-section-group">
+          {role === 'remote' && onRetryConnection && peerStatus !== 'Connected' && (
+            <button type="button" className="tonal" onClick={onRetryConnection}>
+              Retry Connection
+            </button>
+          )}
+          {role === 'remote' && (
+            <button type="button" onClick={onSwitchToHost}>
+              <IconUsers size={15} /> Switch to Host
+            </button>
+          )}
           <button
             type="button"
-            className="danger"
+            className="danger-banner-btn"
             onClick={() => (needsLeaveConfirm ? setConfirmLeave(true) : onLeaveRoom())}
           >
             Leave Room
           </button>
-        )}
-      </section>
-
-      <section className="card" aria-label="Join Another Room">
-        <strong>Join Another Room</strong>
-        {activeRejoinCode && <button type="button" className="primary" onClick={() => onJoinRoom(activeRejoinCode)}>Rejoin Room {activeRejoinCode}</button>}
-        <div className="search-controls">
-          <input
-            type="text"
-            placeholder="Enter 5-char room code"
-            maxLength={6}
-            value={joinCodeInput}
-            onChange={(e) => onJoinCodeInputChange(e.target.value.toUpperCase())}
-          />
-          <button
-            type="button"
-            className="primary"
-            disabled={joinCodeInput.trim().length < 4}
-            onClick={() => onJoinRoom(joinCodeInput)}
-          >
-            Join
-          </button>
         </div>
-        <button type="button" className="tonal" onClick={onOpenScanner}>
-          <IconQr size={16} /> Scan QR Code
-        </button>
-        {role === 'none' && (
-          <button type="button" className="primary" onClick={onOpenOnboarding}>
-            Host or Join a Room
-          </button>
-        )}
-      </section>
-
-      <section className="card" aria-label="Appearance and App">
-        <strong>Appearance &amp; App</strong>
-        <div className="theme-swatches">
-          {MATERIAL_THEMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`swatch-btn ${theme === t.id ? 'active' : ''}`}
-              onClick={() => onThemeChange(t.id)}
-            >
-              <span className="swatch-dot" style={{ background: t.dot }} />
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="admin-row">
-          <div>
-            <strong>Pure AMOLED Black</strong>
-            <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              True #000000 background for OLED phones &amp; TVs
-            </div>
-          </div>
-          <button
-            type="button"
-            className={amoled ? 'tonal' : ''}
-            aria-pressed={amoled}
-            onClick={() => onAmoledChange(!amoled)}
-          >
-            {amoled ? 'On' : 'Off'}
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-          <button type="button" onClick={onOpenOnboarding}>First-Time Guide</button>
-          <button type="button" onClick={onOpenSupport}>About &amp; Support</button>
-        </div>
-        {onOpenAdBlocker && (
-          <button type="button" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>
-        )}
-
-      </section>
+      )}
 
       <ConfirmDialog
         open={confirmLeave}

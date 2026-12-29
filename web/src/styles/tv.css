@@ -1,4 +1,4 @@
-/* GPU-light AMOLED dark layout strictly for budget Android TV boxes (no blur/glow/backdrop-filter). */
+/* GPU-light Obsidian Editorial Matte TV layout for budget Android TV boxes (zero backdrop-filter/animation on .tv-root/.tv-splash). */
 .tv-root {
   position: relative;
   width: 100vw;
@@ -46,31 +46,49 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 2.25rem;
   align-items: center;
-  background: #000000;
+  background:
+    radial-gradient(ellipse 68% 52% at 18% 22%, rgba(110, 231, 183, 0.11), transparent 64%),
+    radial-gradient(ellipse 52% 45% at 86% 78%, rgba(148, 204, 245, 0.06), transparent 60%),
+    #09090b;
   overflow-y: auto;
+}
+
+.tv-brand-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tv-brand-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .tv-brand-title {
   font-size: clamp(2rem, 4vw, 2.85rem);
-  margin: 0 0 0.25rem;
+  margin: 0;
   letter-spacing: -0.03em;
   line-height: 1.08;
 }
 
 .tv-brand-title span {
-  color: var(--accent);
+  color: var(--primary);
 }
 
 .tv-clock {
-  font-size: 1.25rem;
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
   color: var(--muted);
-  margin: 0 0 1rem;
   font-variant-numeric: tabular-nums;
 }
 
 .tv-code-block {
-  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.76));
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  background: rgba(18, 18, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   border-radius: 18px;
   padding: 1rem 1.25rem;
   margin-bottom: 0.9rem;
@@ -96,7 +114,7 @@
   font-size: clamp(2.1rem, 4.5vw, 3.2rem);
   font-weight: 800;
   letter-spacing: 0.22rem;
-  color: var(--accent);
+  color: var(--primary);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -126,8 +144,9 @@
   flex-direction: column;
   align-items: center;
   gap: 0.9rem;
-  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.72));
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  background: rgba(18, 18, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   border-radius: 24px;
   padding: 1.25rem;
 }
@@ -262,11 +281,30 @@
   min-height: 44px;
   height: 44px;
   padding: 0 1rem;
-  border-radius: 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #18181f;
+  color: #f5f5f7;
   font-size: 0.88rem;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.tv-lobby-actions button:hover:not(:disabled) {
+  background: #23232b;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.tv-lobby-actions button.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: transparent;
+}
+
+.tv-lobby-actions button.primary:hover:not(:disabled) {
+  background: var(--primary);
+  opacity: 0.92;
 }
 
 @media (min-width: 1440px) {
@@ -276,12 +314,17 @@
     padding: 3rem 4.5rem;
     gap: 3.5rem;
   }
+  .tv-brand-mark {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+  }
   .tv-brand-title {
     font-size: clamp(2.6rem, 4.2vw, 4rem);
   }
   .tv-clock {
-    font-size: 1.45rem;
-    margin-bottom: 1.25rem;
+    font-size: 1.25rem;
+    margin: 0.2rem 0 0;
   }
   .tv-code-block {
     padding: 1.35rem 1.65rem;
@@ -356,8 +399,8 @@
   gap: 0.65rem;
   padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.9rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
   color: var(--text);
-  background: var(--matte-glass-bg, rgba(18, 20, 24, 0.92));
-  border-left: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.09));
+  background: rgba(15, 15, 19, 0.92);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
   -webkit-backdrop-filter: blur(var(--matte-glass-blur, 16px));
   backdrop-filter: blur(var(--matte-glass-blur, 16px));
 }
@@ -367,14 +410,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-bottom: 0.25rem;
-  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .fullscreen-sidebar-head strong {
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.015em;
+}
+
+.sidebar-room-sub {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-close {
@@ -392,18 +443,20 @@
 .fullscreen-sidebar-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.25rem;
-  padding: 3px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
 }
 
 .fullscreen-sidebar-tabs button {
-  min-height: 38px;
-  height: 38px;
+  min-height: 40px;
+  height: 40px;
   padding: 0 0.4rem;
-  border-radius: 9px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
@@ -412,8 +465,9 @@
 }
 
 .fullscreen-sidebar-tabs button[aria-pressed="true"] {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  color: var(--text);
+  border-bottom-color: var(--primary);
+  background: transparent;
 }
 
 .fullscreen-sidebar-body {
@@ -424,7 +478,7 @@
 }
 
 .fullscreen-sidebar-body .chip-scroll-wrap::after {
-  background: linear-gradient(to left, rgba(18, 20, 24, 0.96) 0%, transparent 100%);
+  background: linear-gradient(to left, #0f0f13 0%, transparent 100%);
 }
 
 .fullscreen-sidebar-body > .card {
@@ -432,6 +486,42 @@
   border: none;
   padding: 0;
   border-radius: 0;
+}
+
+.sidebar-footer-qr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  background: #16161c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.sidebar-footer-qr .micro-label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.12rem;
+}
+
+.sidebar-footer-qr img {
+  width: 52px;
+  height: 52px;
+  background: #fff;
+  padding: 4px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.sidebar-footer-code {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--text);
 }
 
 .sidebar-governance {
@@ -448,7 +538,7 @@
 
 .sidebar-qr { height: 100%; display: grid; place-content: center; gap: 1rem; text-align: center; font-size: 2rem; font-variant-numeric: tabular-nums; }
 .sidebar-qr img { width: min(60vw, 260px); aspect-ratio: 1; background: white; padding: .5rem; border-radius: 14px; }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fullscreen-host-sidebar { background: #17191d; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fullscreen-host-sidebar { background: #121216; } }
 .tv-reaction-stack { position: absolute; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
 .floating-emoji { position: absolute; bottom: 2%; left: 50%; animation: emoji-float 3.5s ease-out forwards; will-change: transform, opacity; }
 .floating-emoji span { font-size: clamp(1.4rem, 3vw, 2.7rem); text-shadow: 0 2px 12px rgba(0,0,0,.48); }

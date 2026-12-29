@@ -191,83 +191,85 @@ export function CustomPlayerHud({
         </div>
 
         <div className="himig-hud-bottom">
-          <div className="himig-scrubber-row">
-            <span className="himig-time">{formatDuration(displaySec)}</span>
-            <input
-              type="range"
-              className="himig-scrubber"
-              aria-label="Seek position"
-              min={0}
-              max={maxDur || 1}
-              step={1}
-              disabled={maxDur <= 0}
-              value={Math.min(displaySec, maxDur || 1)}
-              onPointerDown={() => setDraggingSec(displaySec)}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setDraggingSec(val);
-              }}
-              onPointerUp={(e) => {
-                const val = Number((e.target as HTMLInputElement).value);
-                setDraggingSec(null);
-                onSeek(val);
-                reveal();
-              }}
-              onPointerCancel={() => setDraggingSec(null)}
-              onBlur={() => setDraggingSec(null)}
-              onKeyUp={(e) => {
-                const val = Number((e.target as HTMLInputElement).value);
-                setDraggingSec(null);
-                onSeek(val);
-              }}
-            />
-            <span className="himig-time">{formatDuration(maxDur || null)}</span>
-          </div>
-
-          <div className="himig-hud-controls">
-            <div className="himig-hud-group">
-              <button
-                type="button"
-                className="himig-hud-btn"
-                aria-label="Restart song"
-                onClick={() => {
-                  onRestart();
-                  reveal();
-                }}
-              >
-                <IconRestart size={17} />
-              </button>
-              <button
-                type="button"
-                className="himig-hud-btn"
-                aria-label={muted ? 'Unmute' : 'Mute'}
-                onClick={() => {
-                  onToggleMute();
-                  reveal();
-                }}
-              >
-                {muted || volume === 0 ? <IconVolumeMute size={17} /> : <IconVolume size={17} />}
-              </button>
+          <div className="himig-hud-controls-capsule">
+            <div className="himig-scrubber-row">
+              <span className="himig-time">{formatDuration(displaySec)}</span>
               <input
                 type="range"
-                className="himig-vol-slider"
-                aria-label="Volume"
+                className="himig-scrubber"
+                aria-label="Seek position"
                 min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : volume}
-                onChange={(e) => onVolumeChange(Number(e.target.value))}
+                max={maxDur || 1}
+                step={1}
+                disabled={maxDur <= 0}
+                value={Math.min(displaySec, maxDur || 1)}
+                onPointerDown={() => setDraggingSec(displaySec)}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setDraggingSec(val);
+                }}
+                onPointerUp={(e) => {
+                  const val = Number((e.target as HTMLInputElement).value);
+                  setDraggingSec(null);
+                  onSeek(val);
+                  reveal();
+                }}
+                onPointerCancel={() => setDraggingSec(null)}
+                onBlur={() => setDraggingSec(null)}
+                onKeyUp={(e) => {
+                  const val = Number((e.target as HTMLInputElement).value);
+                  setDraggingSec(null);
+                  onSeek(val);
+                }}
               />
+              <span className="himig-time">{formatDuration(maxDur || null)}</span>
             </div>
 
-            <button
-              type="button"
-              className="himig-hud-btn"
-              aria-label="Next song"
-              onClick={onSkip}
-            >
-              <IconSkip size={16} /> Next
-            </button>
+            <div className="himig-hud-controls">
+              <div className="himig-hud-group">
+                <button
+                  type="button"
+                  className="himig-hud-btn"
+                  aria-label="Restart song"
+                  onClick={() => {
+                    onRestart();
+                    reveal();
+                  }}
+                >
+                  <IconRestart size={17} />
+                </button>
+                <button
+                  type="button"
+                  className="himig-hud-btn"
+                  aria-label={muted ? 'Unmute' : 'Mute'}
+                  onClick={() => {
+                    onToggleMute();
+                    reveal();
+                  }}
+                >
+                  {muted || volume === 0 ? <IconVolumeMute size={17} /> : <IconVolume size={17} />}
+                </button>
+                <input
+                  type="range"
+                  className="himig-vol-slider"
+                  aria-label="Volume"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={muted ? 0 : volume}
+                  onChange={(e) => onVolumeChange(Number(e.target.value))}
+                />
+              </div>
+
+              <button
+                type="button"
+                className="himig-hud-btn"
+                aria-label="Next song"
+                onClick={onSkip}
+              >
+                <IconSkip size={16} /> Next
+              </button>
+            </div>
           </div>
         </div>
       </div>

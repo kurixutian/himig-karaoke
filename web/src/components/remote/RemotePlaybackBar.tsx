@@ -92,18 +92,18 @@ export function RemotePlaybackBar({
                 </button>
                 <button
                   type="button"
-                  className="primary"
-                  style={{ minHeight: 42, padding: '0 0.85rem', fontSize: '0.84rem' }}
+                  className="icon-btn"
+                  aria-label="Next song"
                   onClick={() => onCommand('skip')}
                 >
-                  <IconSkip size={15} /> Next
+                  <IconSkip size={16} />
                 </button>
               </>
             ) : activeTab !== 'search' ? (
               <button
                 type="button"
-                className="primary"
-                style={{ minHeight: 42, padding: '0 0.95rem', fontSize: '0.84rem' }}
+                className="tonal"
+                style={{ minHeight: 40, padding: '0 0.9rem', fontSize: '0.84rem' }}
                 onClick={onBrowse}
               >
                 <IconSearch size={15} /> Browse

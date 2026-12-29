@@ -9,7 +9,7 @@ import { historyToPlayedRefs } from '../../lib/karaokeRanking';
 import { ANIMAL_AVATARS, loadUserIdentity, saveUserIdentity } from '../../lib/userIdentity';
 import type { UserProfileData, UserSongStat } from '../../lib/userProfile';
 import { toQueueItem, type StandaloneState } from '../../lib/webKaraoke';
-import { IconDown, IconMic, IconMonitor, IconQr, IconUp } from '../Icons';
+import { IconDown, IconMic, IconMonitor, IconPause, IconPlay, IconQr, IconRestart, IconSkip, IconUp } from '../Icons';
 import { QueueList } from '../QueueList';
 import { ReactionStack } from '../ReactionStack';
 import { StandaloneSearch } from '../StandaloneSearch';
@@ -223,10 +223,9 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               <div className="singer-pill">
                 <button
                   type="button"
-                  className="ghost"
+                  className="singer-avatar-btn"
                   aria-label="Change animal avatar"
                   title="Change avatar"
-                  style={{ minWidth: 32, minHeight: 32, padding: '0 0.25rem', fontSize: '1.1rem' }}
                   onClick={() => setAvatarPickerOpen(true)}
                 >
                   {myAvatarEmoji}
@@ -296,7 +295,70 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
           )}
 
           {p.tab === 'queue' && (
-            <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
+            <>
+              {p.state.current && (
+                <section className="queue-spotlight" aria-label="Now playing">
+                  <span className="micro-label" style={{ color: 'var(--primary)' }}>Now Playing</span>
+                  <div className="queue-spotlight-art">
+                    {p.state.current.thumbnailUrl ? (
+                      <img src={p.state.current.thumbnailUrl} alt="" decoding="async" />
+                    ) : (
+                      <IconMic size={28} />
+                    )}
+                  </div>
+                  <div className="queue-spotlight-title">{p.state.current.title}</div>
+                  <div className="track-sub">
+                    {ANIMAL_AVATARS.find((a) => a.id === p.state.current?.reservedByAvatar)?.emoji ?? '🎤'}{' '}
+                    {p.state.current.reservedByName ?? p.state.current.singerName}
+                  </div>
+                  {(p.state.durationSec ?? 0) > 0 && (
+                    <>
+                      <div className="queue-spotlight-progress" aria-hidden="true">
+                        <div style={{ transform: `scaleX(${(progressPct / 100).toFixed(4)})` }} />
+                      </div>
+                      <div className="queue-spotlight-times tabular">
+                        <span>{formatDuration(p.state.positionSec ?? 0)}</span>
+                        <span>{formatDuration(p.state.durationSec ?? 0)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="queue-spotlight-controls">
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label="Restart song"
+                      onClick={() => p.onCommand('restart')}
+                    >
+                      <IconRestart size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="primary queue-spotlight-play"
+                      aria-label={p.state.isPlaying ? 'Pause' : 'Play'}
+                      onClick={() => p.onCommand('toggle')}
+                    >
+                      {p.state.isPlaying ? <IconPause size={20} /> : <IconPlay size={20} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label="Next song"
+                      onClick={() => p.onCommand('skip')}
+                    >
+                      <IconSkip size={18} />
+                    </button>
+                  </div>
+                  <div className="track-sub">
+                    {p.state.queue[0] ? `Next: ${p.state.queue[0].title}` : 'Queue is clear'}
+                  </div>
+                </section>
+              )}
+              <div className="feed-section-head">
+                <h3>Up Next</h3>
+                <span className="tabular">{p.state.queue.length} song{p.state.queue.length === 1 ? '' : 's'}</span>
+              </div>
+              <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
+            </>
           )}
 
           {p.tab === 'history' && (
@@ -378,14 +440,14 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
       {avatarPickerOpen && <div className="phase4-overlay" role="dialog" aria-modal="true" aria-label="Choose avatar" onClick={() => setAvatarPickerOpen(false)}><section className="phase4-sheet" style={{ maxWidth: 380, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="phase4-close" onClick={() => setAvatarPickerOpen(false)} aria-label="Close">×</button>
         <h2>Choose your avatar</h2>
-        <div aria-label="Animal avatars" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, marginTop: '0.75rem' }}>
+        <div aria-label="Animal avatars" className="avatar-choice-grid" style={{ marginTop: '0.75rem' }}>
           {ANIMAL_AVATARS.map((a) => (
             <button
               key={a.id}
               type="button"
+              className={`avatar-choice-btn${avatarId === a.id ? ' active' : ''}`}
               aria-label={a.label}
               aria-pressed={avatarId === a.id}
-              style={{ fontSize: 24, padding: '0.45rem', border: avatarId === a.id ? '2px solid var(--primary)' : undefined }}
               onClick={() => {
                 setAvatarId(a.id);
                 saveUserIdentity({ displayName: p.singerName, avatarId: a.id });

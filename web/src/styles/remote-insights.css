@@ -32,10 +32,11 @@
 }
 
 .repeat-card {
-  width: 142px;
+  width: 144px;
   flex-shrink: 0;
   background: var(--surface);
-  border-radius: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -44,6 +45,7 @@
 .repeat-card-hit {
   padding: 0;
   background: transparent;
+  border: none;
   border-radius: 0;
   display: flex;
   flex-direction: column;
@@ -160,16 +162,12 @@
 
 .bento-stat {
   background: var(--surface);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
-  border-radius: 18px;
-  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.16rem;
-}
-
-.bento-stat.featured .bento-val {
-  color: var(--primary);
 }
 
 .bento-val {
@@ -217,13 +215,14 @@
 }
 
 .fav-btn {
-  min-width: 44px;
-  min-height: 44px;
-  width: 44px;
-  height: 44px;
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 999px;
   background: transparent;
+  border: none;
   color: var(--muted);
   flex-shrink: 0;
 }
@@ -235,9 +234,9 @@
 .seg-switch {
   display: inline-grid;
   grid-template-columns: 1fr 1fr;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--matte-glass-border, rgba(255, 255, 255, 0.08));
-  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
   padding: 3px;
   gap: 2px;
 }
@@ -245,6 +244,7 @@
 .seg-switch button {
   background: transparent;
   border: none;
+  border-radius: 8px;
   color: var(--muted);
   min-height: 36px;
   padding: 0.3rem 0.9rem;
@@ -253,8 +253,9 @@
 }
 
 .seg-switch button.active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 650;
 }
 
 @keyframes spin360 {

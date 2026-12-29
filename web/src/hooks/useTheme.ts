@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 
-export type MaterialTheme = 'sage' | 'sky' | 'lavender' | 'sand';
+export type MaterialTheme = 'obsidian' | 'sage' | 'sky' | 'lavender' | 'sand';
 
 export const MATERIAL_THEMES: ReadonlyArray<{ id: MaterialTheme; label: string; dot: string }> = [
+  { id: 'obsidian', label: 'Obsidian', dot: '#6ee7b7' },
   { id: 'sage', label: 'Sage', dot: '#9cd6b5' },
   { id: 'sky', label: 'Sky', dot: '#94ccf5' },
   { id: 'lavender', label: 'Lavender', dot: '#cbc0ff' },
@@ -28,11 +29,11 @@ function defaultStorage(): MiniStorage | null {
 export function loadTheme(storage: MiniStorage | null = defaultStorage()): MaterialTheme {
   try {
     const val = storage?.getItem(THEME_KEY);
-    if (val === 'sage' || val === 'sky' || val === 'lavender' || val === 'sand') return val;
+    if (val === 'obsidian' || val === 'sage' || val === 'sky' || val === 'lavender' || val === 'sand') return val;
   } catch {
     // ignore storage errors
   }
-  return 'sage';
+  return 'obsidian';
 }
 
 export function applyTheme(theme: MaterialTheme, storage: MiniStorage | null = defaultStorage()): void {
