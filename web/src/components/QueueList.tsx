@@ -1,6 +1,6 @@
 import type { QueueItem } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
-import { IconDown, IconMusic, IconTrash, IconUp } from './Icons';
+import { IconDown, IconMusic, IconSkip, IconTrash, IconUp } from './Icons';
 import { ANIMAL_AVATARS } from '../lib/userIdentity';
 
 export function canDeleteQueueItem(
@@ -19,8 +19,10 @@ interface QueueListProps {
   canDeleteAll?: boolean;
   canMoveOwn?: boolean;
   embedded?: boolean;
+  currentRemainingSec?: number;
   onRemove: (itemId: string) => Promise<void>;
   onMove: (itemId: string, direction: -1 | 1) => Promise<void>;
+  onMoveTop?: (itemId: string) => Promise<void>;
 }
 
 export function QueueList({
@@ -30,18 +32,26 @@ export function QueueList({
   canDeleteAll,
   canMoveOwn = false,
   embedded = false,
+  currentRemainingSec,
   onRemove,
   onMove,
+  onMoveTop,
 }: QueueListProps) {
   if (items.length === 0) {
     return <div className="hint-box">Queue is empty. Pick a song from Search.</div>;
   }
 
   const allowDeleteAll = canDeleteAll ?? canManageAll;
+  const remainingSec = Math.max(0, currentRemainingSec ?? 0);
+  let cumulativeWaitSec = remainingSec;
 
   return (
     <div className={embedded ? 'queue-list queue-list-embedded' : 'queue-list'}>
       {items.map((item, idx) => {
+        const waitSec = cumulativeWaitSec;
+        cumulativeWaitSec += item.durationSec ?? 225;
+        const showWait = idx > 0 || remainingSec > 0;
+        const waitMin = Math.max(1, Math.round(waitSec / 60));
         const owner = item.reservedByUid ?? item.ownerClientId;
         const isOwn = owner === currentClientId;
         const canMove = canManageAll || (canMoveOwn && isOwn);
@@ -60,13 +70,25 @@ export function QueueList({
               <div className="track-title">{item.title}</div>
               <div className="track-sub">
                 {ANIMAL_AVATARS.find((a) => a.id === item.reservedByAvatar)?.emoji ?? '🎤'} {item.reservedByName ?? item.singerName}
-                {item.durationSec ? ` · ${formatDuration(item.durationSec)}` : ''}
+                {item.durationSec ? <span className="tabular">{` · ${formatDuration(item.durationSec)}`}</span> : ''}
+                {showWait ? <span className="tabular">{` · ~${waitMin}m wait`}</span> : ''}
                 {item.resolveStatus === 'resolving' ? ' · Pre-loading' : ''}
                 {item.resolveStatus === 'failed' ? ' · Unavailable' : ''}
               </div>
             </div>
             {(canMove || canDelete) && (
               <div className="track-actions">
+                {idx > 0 && canManageAll && onMoveTop && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Move to top"
+                    title="Play next"
+                    onClick={() => void onMoveTop(item.itemId)}
+                  >
+                    <IconSkip size={14} style={{ transform: 'rotate(-90deg)' }} />
+                  </button>
+                )}
                 {canMove && (
                   <>
                     <button

@@ -4,17 +4,29 @@ import type { StandaloneRole } from '../../hooks/useStandaloneRoom';
 import { IconCheck, IconExternal, IconQr, IconUsers } from '../Icons';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { getRejoinableRoomCode, isRoomActive } from '../../lib/p2pPeers';
+import { loadLastRoomCode } from '../../lib/storage';
+import { ANIMAL_AVATARS } from '../../lib/userIdentity';
 import { RoomGovernanceControls } from './RoomGovernanceControls';
+
+interface RoomGuest {
+  uid: string;
+  name: string;
+  avatarId?: string;
+  joinedAt: number;
+}
 
 interface RoomHostPanelProps {
   roomCode: string;
   qrUrl: string;
   role: StandaloneRole;
   peerStatus: string;
+  peerConnected?: boolean;
   connectedPeers: number;
   queueLength: number;
   hasCurrent: boolean;
   partyMode: boolean;
+  roomLocked?: boolean;
+  guests?: RoomGuest[];
   maxSongsPerGuest: number | null;
   maxGuests: number | null;
   allowMultipleReserves: boolean;
@@ -27,6 +39,8 @@ interface RoomHostPanelProps {
   onJoinRoom: (code: string) => void;
   onRetryConnection?: () => void;
   onTogglePartyMode: (enabled: boolean) => void;
+  onToggleRoomLock?: (locked: boolean) => void;
+  onKickGuest?: (uid: string) => void;
   onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
   onSwitchToHost: () => void;
   onLeaveRoom: () => void;
@@ -44,10 +58,13 @@ export function RoomHostPanel({
   qrUrl,
   role,
   peerStatus,
+  peerConnected,
   connectedPeers,
   queueLength,
   hasCurrent,
   partyMode,
+  roomLocked = false,
+  guests,
   maxSongsPerGuest,
   maxGuests,
   allowMultipleReserves,
@@ -60,6 +77,8 @@ export function RoomHostPanel({
   onJoinRoom,
   onRetryConnection,
   onTogglePartyMode,
+  onToggleRoomLock,
+  onKickGuest,
   onGovernanceChange,
   onSwitchToHost,
   onLeaveRoom,
@@ -78,7 +97,7 @@ export function RoomHostPanel({
     if (role !== 'none' || rejoinRoomCode !== undefined) return;
     let live = true;
     try {
-      const stored = localStorage.getItem('himig_last_room_v1');
+      const stored = loadLastRoomCode();
       void getRejoinableRoomCode(stored, isRoomActive).then((code) => { if (live) setLastRoom(code); });
     } catch { /* storage unavailable */ }
     return () => { live = false; };
@@ -166,12 +185,57 @@ export function RoomHostPanel({
                 onClick={() => onTogglePartyMode(!partyMode)}
               />
             </div>
+            {onToggleRoomLock && (
+              <div className="admin-row">
+                <div>
+                  <strong>Lock Room</strong>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                    {roomLocked ? 'Block new guests from joining' : 'Anyone with the code can join'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="toggle-switch"
+                  aria-pressed={roomLocked}
+                  aria-label="Toggle Lock Room"
+                  onClick={() => onToggleRoomLock(!roomLocked)}
+                />
+              </div>
+            )}
             <RoomGovernanceControls
               maxSongsPerGuest={maxSongsPerGuest}
               maxGuests={maxGuests}
               allowMultipleReserves={allowMultipleReserves}
               onChange={onGovernanceChange}
             />
+          </div>
+        </section>
+      )}
+
+      {role === 'host' && guests && guests.length > 0 && (
+        <section className="host-section-group" aria-label="Guests in Room">
+          <span className="micro-label tabular">Guests ({guests.length})</span>
+          <div className="host-panel-list">
+            {guests.map((g) => {
+              const emoji = ANIMAL_AVATARS.find((a) => a.id === g.avatarId)?.emoji ?? '🎤';
+              return (
+                <div className="admin-row guest-list-row" key={g.uid}>
+                  <span className="guest-list-identity">
+                    <span className="guest-list-avatar" aria-hidden="true">{emoji}</span>
+                    <span className="guest-list-name">{g.name || 'Guest'}</span>
+                  </span>
+                  {onKickGuest && (
+                    <button
+                      type="button"
+                      className="guest-kick-btn"
+                      onClick={() => onKickGuest(g.uid)}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -261,7 +325,7 @@ export function RoomHostPanel({
 
       {role !== 'none' && (
         <div className="host-section-group">
-          {role === 'remote' && onRetryConnection && peerStatus !== 'Connected' && (
+          {role === 'remote' && onRetryConnection && peerConnected === false && (
             <button type="button" className="tonal" onClick={onRetryConnection}>
               Retry Connection
             </button>

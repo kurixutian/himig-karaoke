@@ -4,6 +4,7 @@ import {
   BrowserHostPeer,
   BrowserRemotePeer,
   type P2PMessage,
+  type RoomGuest,
   type StandaloneState,
 } from '../lib/webKaraoke';
 import type { StandaloneRole } from './useStandaloneRoom';
@@ -11,9 +12,12 @@ import type { StandaloneRole } from './useStandaloneRoom';
 interface UseStandalonePeersParams {
   role: StandaloneRole;
   state: StandaloneState;
+  singerName: string;
+  avatarId?: string;
   connectAttempt: number;
   onHostMessage: (msg: P2PMessage, senderPeerId?: string) => void;
   onPeerOpen: (peerId: string) => void;
+  onGuestsChange?: (guests: RoomGuest[]) => void;
   onUpdateHostState: (updater: (prev: StandaloneState) => StandaloneState) => void;
   onRemoteState: (next: StandaloneState) => void;
   onRemoteProgress?: (positionSec: number, durationSec: number, isPlaying: boolean) => void;
@@ -26,9 +30,12 @@ interface UseStandalonePeersParams {
 export function useStandalonePeers({
   role,
   state,
+  singerName,
+  avatarId,
   connectAttempt,
   onHostMessage,
   onPeerOpen,
+  onGuestsChange,
   onUpdateHostState,
   onRemoteState,
   onRemoteProgress,
@@ -43,6 +50,7 @@ export function useStandalonePeers({
   const cbRef = useRef({
     onHostMessage,
     onPeerOpen,
+    onGuestsChange,
     onUpdateHostState,
     onRemoteState,
     onRemoteProgress,
@@ -54,6 +62,7 @@ export function useStandalonePeers({
   cbRef.current = {
     onHostMessage,
     onPeerOpen,
+    onGuestsChange,
     onUpdateHostState,
     onRemoteState,
     onRemoteProgress,
@@ -62,6 +71,8 @@ export function useStandalonePeers({
     onStatus,
     onToast,
   };
+  const profileRef = useRef({ name: singerName, avatarId });
+  profileRef.current = { name: singerName, avatarId };
 
   useEffect(() => {
     if (role !== 'host' || !state.roomCode) return;
@@ -76,6 +87,7 @@ export function useStandalonePeers({
       },
       (ok, status) => cbRef.current.onStatus(ok, status),
       (peerId) => cbRef.current.onPeerOpen(peerId),
+      (guests) => cbRef.current.onGuestsChange?.(guests),
     );
     hostPeerRef.current = peer;
     peer.start();
@@ -98,6 +110,7 @@ export function useStandalonePeers({
       },
       (ok, status) => cbRef.current.onStatus(ok, status),
       (id) => cbRef.current.onPeerId(id),
+      profileRef.current,
     );
     remotePeerRef.current = peer;
     peer.connect();

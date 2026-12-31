@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { IconMic } from './Icons';
 
@@ -10,11 +10,22 @@ export interface GuestTurnAlert {
 interface GuestTurnModalProps {
   alert: GuestTurnAlert | null;
   onDismiss: () => void;
+  onRestart?: () => void;
+  onSkip?: () => void;
 }
 
-export function GuestTurnModal({ alert, onDismiss }: GuestTurnModalProps) {
+export function GuestTurnModal({ alert, onDismiss, onRestart, onSkip }: GuestTurnModalProps) {
   const sheetRef = useRef<HTMLElement | null>(null);
   useFocusTrap(Boolean(alert), sheetRef, onDismiss);
+
+  useEffect(() => {
+    if (!alert) return;
+    try {
+      navigator.vibrate?.(alert.kind === 'now' ? [120, 60, 120] : [80]);
+    } catch {
+      // ignore unsupported or blocked vibration
+    }
+  }, [alert]);
 
   if (!alert) return null;
 
@@ -44,6 +55,20 @@ export function GuestTurnModal({ alert, onDismiss }: GuestTurnModalProps) {
             ? 'Head to the mic — your song is starting on the stage.'
             : 'Get ready! Your song plays right after the current track.'}
         </p>
+        {isNow && (onRestart || onSkip) && (
+          <div className="guest-turn-actions">
+            {onRestart && (
+              <button type="button" onClick={onRestart}>
+                Restart
+              </button>
+            )}
+            {onSkip && (
+              <button type="button" onClick={onSkip}>
+                Skip
+              </button>
+            )}
+          </div>
+        )}
         <button type="button" className="primary guest-turn-cta" onClick={onDismiss}>
           {isNow ? "Let's Sing" : 'Got it'}
         </button>

@@ -1,5 +1,5 @@
-import { child, get, onChildAdded, onValue, onDisconnect, push, ref, remove, serverTimestamp, set, type Database, type Unsubscribe } from 'firebase/database';
-import type { P2PMessage, StandaloneState } from './webKaraoke';
+import { child, get, onChildAdded, onValue, onDisconnect, push, ref, remove, serverTimestamp, set, update, type Database, type Unsubscribe } from 'firebase/database';
+import type { P2PMessage, RoomGuest, StandaloneState } from './webKaraoke';
 import { ensureFirebaseReady } from './firebaseClient';
 
 const roomPath = (code: string) => `rooms/${code.toUpperCase()}`;
@@ -28,6 +28,15 @@ function toNormalizedArray(value: unknown): unknown[] {
 export function normalizeStandaloneState(raw: unknown, fallbackRoomCode: string): StandaloneState {
   const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const queue = toNormalizedArray(value.queue);
+  const guests: RoomGuest[] = toNormalizedArray(value.guests)
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .filter((item) => typeof item.uid === 'string' && item.uid.trim().length > 0)
+    .map((item) => ({
+      uid: (item.uid as string).trim(),
+      name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 32) : 'Guest',
+      ...(typeof item.avatarId === 'string' && item.avatarId ? { avatarId: item.avatarId } : {}),
+      joinedAt: typeof item.joinedAt === 'number' && Number.isFinite(item.joinedAt) ? item.joinedAt : 0,
+    }));
   return {
     ...value,
     roomCode: typeof value.roomCode === 'string' ? value.roomCode : fallbackRoomCode,
@@ -46,6 +55,8 @@ export function normalizeStandaloneState(raw: unknown, fallbackRoomCode: string)
     allowMultipleReserves: Boolean(value.allowMultipleReserves),
     maxSongsPerGuest: typeof value.maxSongsPerGuest === 'number' ? value.maxSongsPerGuest : null,
     maxGuests: typeof value.maxGuests === 'number' ? value.maxGuests : null,
+    roomLocked: Boolean(value.roomLocked),
+    guests,
   } as StandaloneState;
 }
 const stripUndefined = (value: unknown): unknown => {
@@ -63,7 +74,14 @@ export class BrowserHostPeer {
   private root?: ReturnType<typeof ref>;
   private unsubs: Unsubscribe[] = [];
   private timers = new Set<ReturnType<typeof setTimeout>>();
-  constructor(private roomCode: string, private onMessage: (msg: P2PMessage, peerId: string) => void, private onPeerCount: (count: number) => void, private onStatus: (ok: boolean, status: string) => void, private onPeerOpen?: (peerId: string) => void) {}
+  constructor(
+    private roomCode: string,
+    private onMessage: (msg: P2PMessage, peerId: string) => void,
+    private onPeerCount: (count: number) => void,
+    private onStatus: (ok: boolean, status: string) => void,
+    private onPeerOpen?: (peerId: string) => void,
+    private onGuestsChange?: (guests: RoomGuest[]) => void,
+  ) {}
   async start(): Promise<void> {
     if (this.root || this.stopped) return;
     const code = this.roomCode.toUpperCase();
@@ -72,14 +90,28 @@ export class BrowserHostPeer {
       this.db = db; const root = ref(db, roomPath(code));
       if ((await get(root)).exists()) { this.onStatus(false, `Room code ${code} is busy`); return; }
       this.root = root;
-      await set(child(root, 'meta'), { hostUid: uid, createdAt: serverTimestamp() });
-      await onDisconnect(root).remove();
+      await set(child(root, 'meta'), stripUndefined({ hostUid: uid, createdAt: serverTimestamp(), online: true, lastSeen: serverTimestamp() }));
+      await onDisconnect(child(root, 'meta/online')).set(false);
+      await onDisconnect(child(root, 'meta/lastSeen')).set(serverTimestamp());
       let connected = false; const peers = new Map<string, boolean>();
       this.unsubs.push(onValue(ref(db, '.info/connected'), (s) => { connected = s.val() === true; this.onStatus(connected, connected ? 'P2P Ready — scan QR from any phone' : 'Reconnecting...'); }));
       this.unsubs.push(onValue(child(root, 'peers'), (s) => {
-        const next = s.val() ?? {}; const ids = Object.keys(next).filter((id) => id !== uid);
+        const rawPeers = s.val();
+        const next = (rawPeers && typeof rawPeers === 'object' ? rawPeers : {}) as Record<string, Record<string, unknown> | undefined>;
+        const ids = Object.keys(next).filter((id) => id !== uid);
         for (const id of ids) if (!peers.has(id)) this.onPeerOpen?.(id);
         peers.clear(); ids.forEach((id) => peers.set(id, true)); this.onPeerCount(ids.length);
+        const guestList: RoomGuest[] = ids.map((id) => {
+          const v = next[id];
+          const avatarId = typeof v?.avatarId === 'string' && v.avatarId ? v.avatarId : undefined;
+          return {
+            uid: id,
+            name: typeof v?.name === 'string' && v.name.trim() ? v.name.trim().slice(0, 32) : 'Guest',
+            ...(avatarId ? { avatarId } : {}),
+            joinedAt: typeof v?.joinedAt === 'number' && Number.isFinite(v.joinedAt) ? v.joinedAt : 0,
+          };
+        });
+        this.onGuestsChange?.(guestList);
       }));
       this.unsubs.push(onChildAdded(child(root, 'commands'), (s) => {
         const v = s.val(); if (!v || v.fromUid === uid) { void remove(s.ref); return; }
@@ -92,6 +124,16 @@ export class BrowserHostPeer {
     if (msg.type === 'state') void set(child(this.root, 'state'), stripUndefined(msg.state));
     if (msg.type === 'reaction') { const r = push(child(this.root, 'reactions')); void set(r, stripUndefined({ ...msg.reaction, createdAt: Date.now() })).then(() => timers(this.timers, r, 3000)); }
   }
+  broadcastClock(clock: { positionSec: number; durationSec: number; isPlaying: boolean; progressUpdatedAt: number }): void {
+    if (!this.db || !this.root) return;
+    void update(child(this.root, 'state'), stripUndefined(clock) as Record<string, unknown>);
+  }
+  kickGuest(guestUid: string): boolean {
+    if (!this.db || !this.root || !guestUid) return false;
+    this.sendTo(guestUid, { type: 'notice', message: 'You were removed from the room by the host.' });
+    void remove(child(this.root, `peers/${guestUid}`));
+    return true;
+  }
   sendTo(peerId: string, msg: P2PMessage): boolean {
     if (msg.type !== 'notice' || !this.db || !this.root) return false;
     const n = push(child(this.root, `notices/${peerId}`)); void set(n, stripUndefined({ message: msg.message, sentAt: Date.now() })).then(() => timers(this.timers, n, 4000)); return true;
@@ -101,20 +143,34 @@ export class BrowserHostPeer {
 
 export class BrowserRemotePeer {
   private stopped = false; private db?: Database; private uid = ''; private unsubs: Unsubscribe[] = []; private joinTime = Date.now();
-  constructor(private roomCode: string, private onMessage: (msg: P2PMessage) => void, private onConnected: (ok: boolean, status: string) => void, private onPeerId?: (peerId: string) => void) {}
+  constructor(
+    private roomCode: string,
+    private onMessage: (msg: P2PMessage) => void,
+    private onConnected: (ok: boolean, status: string) => void,
+    private onPeerId?: (peerId: string) => void,
+    private profile?: { name?: string; avatarId?: string },
+  ) {}
   async connect(): Promise<void> {
     const code = this.roomCode.toUpperCase();
     try {
       const { db, uid } = await ensureFirebaseReady(); if (this.stopped) return;
       this.db = db; this.uid = uid; this.onPeerId?.(uid); const root = ref(db, roomPath(code));
       if (!(await get(child(root, 'meta'))).exists()) { this.onConnected(false, 'Room not found or offline'); return; }
-      const roomState = (await get(child(root, 'state'))).val() as { maxGuests?: unknown } | null;
+      const roomState = (await get(child(root, 'state'))).val() as { maxGuests?: unknown; roomLocked?: unknown } | null;
+      if (roomState?.roomLocked === true) {
+        this.onConnected(false, 'Room is locked by host'); return;
+      }
       const existingPeers = (await get(child(root, 'peers'))).val() as Record<string, unknown> | null;
       const maxGuests = typeof roomState?.maxGuests === 'number' ? roomState.maxGuests : null;
       if (!canJoinBeforePresence(Object.keys(existingPeers ?? {}), uid, maxGuests)) {
         this.onConnected(false, 'Room is full'); return;
       }
-      const presence = child(root, `peers/${uid}`); await set(presence, { joinedAt: serverTimestamp() });
+      const presence = child(root, `peers/${uid}`);
+      await set(presence, stripUndefined({
+        joinedAt: serverTimestamp(),
+        name: (this.profile?.name?.trim() || 'Guest').slice(0, 32),
+        ...(this.profile?.avatarId ? { avatarId: this.profile.avatarId } : {}),
+      }));
       if (maxGuests !== null && maxGuests > 0) {
         const afterPeers = ((await get(child(root, 'peers'))).val() as Record<string, { joinedAt?: number }> | null) ?? {};
         const ranked = Object.entries(afterPeers).sort(([aId, aVal], [bId, bVal]) => {

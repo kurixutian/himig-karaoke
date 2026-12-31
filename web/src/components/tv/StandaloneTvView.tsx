@@ -28,6 +28,7 @@ interface StandaloneTvViewProps {
   onNavigate: (path: string) => void;
   sidebarSearch?: ReactNode;
   sidebarQueue?: ReactNode;
+  sidebarHistory?: ReactNode;
   maxSongsPerGuest: number | null;
   maxGuests: number | null;
   allowMultipleReserves: boolean;
@@ -53,13 +54,14 @@ export function StandaloneTvView({
   onNavigate,
   sidebarSearch,
   sidebarQueue,
+  sidebarHistory,
   maxSongsPerGuest,
   maxGuests,
   allowMultipleReserves,
   onGovernanceChange,
 }: StandaloneTvViewProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarTab, setSidebarTab] = useState<'search' | 'queue' | 'qr' | 'governance'>('search');
+  const [sidebarTab, setSidebarTab] = useState<'search' | 'queue' | 'history' | 'qr' | 'governance'>('search');
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -132,11 +134,12 @@ export function StandaloneTvView({
             <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
               <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search</button>
               <button type="button" aria-pressed={sidebarTab === 'queue'} onClick={() => setSidebarTab('queue')}>Queue</button>
+              <button type="button" aria-pressed={sidebarTab === 'history'} onClick={() => setSidebarTab('history')}>History</button>
               <button type="button" aria-pressed={sidebarTab === 'qr'} onClick={() => setSidebarTab('qr')}>QR</button>
               <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Rules</button>
             </nav>
             <div className="fullscreen-sidebar-body">
-              {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="sidebar-governance" aria-label="Room Rules"><h2>Room Rules</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
+              {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'history' ? (sidebarHistory ?? <div className="hint-box">No songs played yet this session.</div>) : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="sidebar-governance" aria-label="Room Rules"><h2>Room Rules</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
             </div>
             {sidebarTab !== 'qr' && qrDataUrl && (
               <div className="sidebar-footer-qr">

@@ -115,7 +115,10 @@ export function applyHostIncomingMessage(
         videoId: msg.videoId,
         thumbnailUrl: msg.thumbnailUrl ?? `https://i.ytimg.com/vi/${msg.videoId}/hqdefault.jpg`,
         isVideo: true,
-        durationSec: null,
+        durationSec:
+          typeof msg.durationSec === 'number' && Number.isFinite(msg.durationSec) && msg.durationSec > 0
+            ? msg.durationSec
+            : null,
         addedAt: now,
       };
       return { nextState: addTrackToHostState(prev, track, Boolean(msg.playNext)), changed: true };
@@ -141,6 +144,37 @@ export function applyHostIncomingMessage(
       }
       const list = [...prev.queue];
       [list[idx], list[swap]] = [list[swap], list[idx]];
+      return { nextState: { ...prev, queue: list }, changed: true };
+    }
+    case 'move_top': {
+      const idx = prev.queue.findIndex((i) => i.id === msg.id);
+      if (idx < 0) return { changed: false };
+      if (peerId !== 'host' && !prev.partyMode) {
+        return { deniedReason: 'Only the host can prioritize songs (unless Party Mode is on).' };
+      }
+      if (idx === 0) return { changed: false };
+      const list = [...prev.queue];
+      const [item] = list.splice(idx, 1);
+      list.unshift(item);
+      return { nextState: { ...prev, queue: list }, changed: true };
+    }
+    case 'clear_queue': {
+      if (peerId !== 'host') {
+        return { deniedReason: 'Only the host can clear the queue.' };
+      }
+      if (prev.queue.length === 0) return { changed: false };
+      return { nextState: { ...prev, queue: [] }, changed: true };
+    }
+    case 'shuffle_queue': {
+      if (peerId !== 'host' && !prev.partyMode) {
+        return { deniedReason: 'Only the host can shuffle the queue (unless Party Mode is on).' };
+      }
+      if (prev.queue.length <= 1) return { changed: false };
+      const list = [...prev.queue];
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
       return { nextState: { ...prev, queue: list }, changed: true };
     }
     case 'cmd': {

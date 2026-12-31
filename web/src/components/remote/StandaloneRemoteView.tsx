@@ -8,10 +8,11 @@ import { formatDuration } from '../../lib/format';
 import { historyToPlayedRefs } from '../../lib/karaokeRanking';
 import { ANIMAL_AVATARS, loadUserIdentity, saveUserIdentity } from '../../lib/userIdentity';
 import type { UserProfileData, UserSongStat } from '../../lib/userProfile';
-import { toQueueItem, type StandaloneState } from '../../lib/webKaraoke';
+import { toQueueItem, canPeerControlCurrent, type StandaloneState } from '../../lib/webKaraoke';
 import { IconDown, IconMic, IconMonitor, IconPause, IconPlay, IconQr, IconRestart, IconSkip, IconUp } from '../Icons';
 import { QueueList } from '../QueueList';
 import { ReactionStack } from '../ReactionStack';
+import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { StandaloneSearch } from '../StandaloneSearch';
 import { StandaloneStage, type PlaybackProgressInfo } from '../tv/StandaloneStage';
 import { RemotePlaybackBar } from './RemotePlaybackBar';
@@ -53,6 +54,8 @@ interface StandaloneRemoteViewProps {
   onSwitchToHost: () => void;
   onLeaveRoom: () => void;
   onTogglePartyMode: (enabled: boolean) => void;
+  onToggleRoomLock?: (locked: boolean) => void;
+  onKickGuest?: (uid: string) => void;
   onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
   onThemeChange: (theme: MaterialTheme) => void;
   onAmoledChange: (enabled: boolean) => void;
@@ -66,6 +69,10 @@ interface StandaloneRemoteViewProps {
   onAddLocalFiles: (files: FileList) => void;
   onRemove: (id: string) => Promise<void>;
   onMove: (id: string, dir: -1 | 1) => Promise<void>;
+  onMoveTop?: (id: string) => Promise<void>;
+  onClearQueue?: () => void;
+  onShuffleQueue?: () => void;
+  onSeek?: (positionSec: number) => void;
   onCommand: (cmd: KaraokeCommand) => void;
   onEnded: () => void;
   onTempo: (tempo: number) => void;
@@ -90,12 +97,15 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
   const [shareQrOpen, setShareQrOpen] = useState(false);
   const [shareToast, setShareToast] = useState('');
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [confirmClearQueue, setConfirmClearQueue] = useState(false);
   const [avatarId, setAvatarId] = useState(() => loadUserIdentity().avatarId);
   const showHostStage = p.role === 'host' && Boolean(p.state.current) && p.displayHostStage !== false;
   const showQuickStrip = p.tab === 'search' || p.tab === 'queue';
   const activeTracks = [p.state.current, ...p.state.queue].filter((x): x is NonNullable<typeof x> => Boolean(x));
   const playedTracks = historyToPlayedRefs(p.state.history);
   const canDeleteAll = p.role === 'host';
+  const canControlCurrent = canPeerControlCurrent(p.state.current, p.currentClientId, p.state.partyMode);
+  const currentRemainingSec = Math.max(0, (p.state.durationSec ?? 0) - (p.state.positionSec ?? 0));
   const myAvatarEmoji = ANIMAL_AVATARS.find((a) => a.id === avatarId)?.emoji ?? '🎤';
   const progressPct = p.state.durationSec ? Math.min(100, Math.max(0, ((p.state.positionSec ?? 0) / p.state.durationSec) * 100)) : 0;
 
@@ -366,10 +376,19 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               )}
               <div className="queue-tab-inline-list">
                 <div className="feed-section-head">
-                  <h3>Up Next</h3>
-                  <span className="tabular">{p.state.queue.length} song{p.state.queue.length === 1 ? '' : 's'}</span>
+                  <h3>Up Next <span className="tabular" style={{ color: 'var(--muted)', fontWeight: 500 }}>({p.state.queue.length})</span></h3>
+                  {p.state.queue.length > 0 && (p.canManageAll || canDeleteAll) && (
+                    <div className="queue-header-actions">
+                      {p.canManageAll && p.state.queue.length > 1 && p.onShuffleQueue && (
+                        <button type="button" onClick={p.onShuffleQueue}>Shuffle</button>
+                      )}
+                      {canDeleteAll && p.onClearQueue && (
+                        <button type="button" onClick={() => setConfirmClearQueue(true)}>Clear</button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
+                <QueueList items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn currentRemainingSec={currentRemainingSec} onRemove={p.onRemove} onMove={p.onMove} onMoveTop={p.onMoveTop} />
               </div>
             </>
           )}
@@ -397,10 +416,11 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
 
           {p.tab === 'host' && (
             <RoomHostPanel
-              roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus}
+              roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus} peerConnected={p.peerConnected}
               connectedPeers={p.state.connectedPeers} queueLength={p.state.queue.length} hasCurrent={Boolean(p.state.current)}
-              partyMode={p.state.partyMode} maxSongsPerGuest={p.state.maxSongsPerGuest ?? null} maxGuests={p.state.maxGuests ?? null} allowMultipleReserves={p.state.allowMultipleReserves ?? false} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} rejoinRoomCode={p.rejoinRoomCode} theme={p.theme} amoled={p.amoled}
-              onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode} onGovernanceChange={p.onGovernanceChange}
+              partyMode={p.state.partyMode} roomLocked={p.state.roomLocked} guests={p.state.guests}
+              maxSongsPerGuest={p.state.maxSongsPerGuest ?? null} maxGuests={p.state.maxGuests ?? null} allowMultipleReserves={p.state.allowMultipleReserves ?? false} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} rejoinRoomCode={p.rejoinRoomCode} theme={p.theme} amoled={p.amoled}
+              onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode} onToggleRoomLock={p.onToggleRoomLock} onKickGuest={p.onKickGuest} onGovernanceChange={p.onGovernanceChange}
               onSwitchToHost={p.onSwitchToHost} onLeaveRoom={p.onLeaveRoom} onOpenScanner={p.onOpenScanner}
               onOpenOnboarding={p.onOpenOnboarding} onOpenSupport={p.onOpenSupport} onOpenAdBlocker={p.onOpenAdBlocker} onThemeChange={p.onThemeChange}
               onAmoledChange={p.onAmoledChange} onNotify={p.onNotify}
@@ -412,7 +432,17 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
             <h2>Up Next</h2>
             <span className="pill-badge tabular">{p.state.queue.length}</span>
           </div>
-          <QueueList embedded items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn onRemove={p.onRemove} onMove={p.onMove} />
+          {p.state.queue.length > 0 && (p.canManageAll || canDeleteAll) && (
+            <div className="queue-header-actions" style={{ justifyContent: 'flex-end' }}>
+              {p.canManageAll && p.state.queue.length > 1 && p.onShuffleQueue && (
+                <button type="button" onClick={p.onShuffleQueue}>Shuffle</button>
+              )}
+              {canDeleteAll && p.onClearQueue && (
+                <button type="button" onClick={() => setConfirmClearQueue(true)}>Clear</button>
+              )}
+            </div>
+          )}
+          <QueueList embedded items={p.state.queue.map(toQueueItem)} currentClientId={p.currentClientId} canManageAll={p.canManageAll} canDeleteAll={canDeleteAll} canMoveOwn currentRemainingSec={currentRemainingSec} onRemove={p.onRemove} onMove={p.onMove} onMoveTop={p.onMoveTop} />
         </aside>
       </div>
 
@@ -430,12 +460,47 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         <div className="now-playing-art">{p.state.current?.thumbnailUrl && <img src={p.state.current.thumbnailUrl} alt="" />}</div>
         <h2>{p.state.current?.title ?? 'Ready to sing'}</h2>
         <p>{p.state.current?.reservedByAvatar ? `${ANIMAL_AVATARS.find((a) => a.id === p.state.current?.reservedByAvatar)?.emoji ?? '🎤'} ` : ''}{p.state.current?.reservedByName ?? p.state.current?.singerName ?? 'No song playing'}</p>
-        <div className="now-playing-progress"><div style={{ transform: `scaleX(${(p.state.durationSec ? Math.min(1, Math.max(0, (p.state.positionSec ?? 0) / p.state.durationSec)) : 0).toFixed(4)})` }} /></div>
+        <div className="now-playing-controls">
+          {(p.state.durationSec ?? 0) > 0 && canControlCurrent && p.onSeek ? (
+            <input
+              type="range"
+              className="now-playing-scrubber"
+              aria-label="Seek song position"
+              min={0}
+              max={p.state.durationSec ?? 1}
+              step={1}
+              value={Math.min(p.state.positionSec ?? 0, p.state.durationSec ?? 1)}
+              onChange={(e) => p.onSeek?.(Number(e.target.value))}
+            />
+          ) : (
+            <div className="now-playing-progress"><div style={{ transform: `scaleX(${(p.state.durationSec ? Math.min(1, Math.max(0, (p.state.positionSec ?? 0) / p.state.durationSec)) : 0).toFixed(4)})` }} /></div>
+          )}
+          {(p.state.durationSec ?? 0) > 0 && (
+            <div className="now-playing-times tabular">
+              <span>{formatDuration(p.state.positionSec ?? 0)}</span>
+              <span>{formatDuration(p.state.durationSec ?? 0)}</span>
+            </div>
+          )}
+        </div>
         {p.state.current && (
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-            <button type="button" className="btn-secondary" onClick={() => p.onCommand('restart')}>Restart</button>
-            <button type="button" className="btn-secondary" onClick={() => { setExpandedNowPlaying(false); p.onSetTuneOpen(true); }}>Tempo &amp; Key</button>
-          </div>
+          <>
+            {canControlCurrent && (
+              <div className="now-playing-transport">
+                <button type="button" className="icon-btn" aria-label="Restart song" onClick={() => p.onCommand('restart')}>
+                  <IconRestart size={18} />
+                </button>
+                <button type="button" className="primary icon-btn" aria-label={p.state.isPlaying ? 'Pause' : 'Play'} onClick={() => p.onCommand('toggle')}>
+                  {p.state.isPlaying ? <IconPause size={22} /> : <IconPlay size={22} />}
+                </button>
+                <button type="button" className="icon-btn" aria-label="Next song" onClick={() => p.onCommand('skip')}>
+                  <IconSkip size={18} />
+                </button>
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+              <button type="button" className="btn-secondary" onClick={() => { setExpandedNowPlaying(false); p.onSetTuneOpen(true); }}>Tempo &amp; Key</button>
+            </div>
+          </>
         )}
         <strong>{p.state.queue[0] ? `Up next: ${p.state.queue[0].title}` : 'Queue is clear'}</strong>
         <div className="now-playing-reactions">{(['fire','clap','heart','laugh','encore','celebrate'] as const).map((kind) => <button key={kind} type="button" onClick={() => p.onSendReaction(kind)}>{({ clap:'👏', heart:'❤️', fire:'🔥', encore:'🎤', laugh:'😂', celebrate:'🎉' })[kind]}</button>)}</div>
@@ -477,6 +542,18 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
         open={p.showTune} current={p.state.current} tempo={p.state.tempo}
         availableRates={p.availableRates} localPitch={p.localPitch}
         onTempo={p.onTempo} onLocalPitchChange={p.onLocalPitchChange} onClose={() => p.onSetTuneOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmClearQueue}
+        title="Clear the entire queue?"
+        message="This will remove all upcoming songs from the room queue. The currently playing track will keep playing."
+        confirmLabel="Clear Queue"
+        onCancel={() => setConfirmClearQueue(false)}
+        onConfirm={() => {
+          setConfirmClearQueue(false);
+          p.onClearQueue?.();
+        }}
       />
 
       <ReactionStack reactions={p.reactions} />

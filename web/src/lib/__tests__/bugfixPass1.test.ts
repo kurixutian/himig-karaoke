@@ -3,14 +3,21 @@ import { getOfflineBlob } from '../offlineMediaCache';
 import { clearUserProfile, loadUserProfile, recordUserSongReserve, recordUserValidPlay } from '../userProfile';
 import { interpolateStandaloneProgress, type StandaloneTrack } from '../webKaraoke';
 
-const { dbMock, readyMock, valueCallbacks, readValues } = vi.hoisted(() => ({ dbMock: {}, readyMock: vi.fn(), valueCallbacks: [] as Array<{ path: string; cb: (snapshot: { exists: () => boolean; val: () => unknown }) => void }>, readValues: new Map<string, unknown>() }));
+const { dbMock, readyMock, valueCallbacks, readValues, disconnectSetMock, disconnectRemoveMock } = vi.hoisted(() => ({
+  dbMock: {},
+  readyMock: vi.fn(),
+  valueCallbacks: [] as Array<{ path: string; cb: (snapshot: { exists: () => boolean; val: () => unknown }) => void }>,
+  readValues: new Map<string, unknown>(),
+  disconnectSetMock: vi.fn(async () => undefined),
+  disconnectRemoveMock: vi.fn(async () => undefined),
+}));
 vi.mock('../firebaseClient', () => ({ ensureFirebaseReady: readyMock }));
 vi.mock('firebase/database', () => ({
   ref: vi.fn((_db, path) => ({ path })), child: vi.fn((r, path) => ({ path: `${r.path}/${path}` })),
   get: vi.fn(async (r) => ({ exists: () => String(r.path).endsWith('/meta') || readValues.has(String(r.path)), val: () => readValues.get(String(r.path)) ?? null })),
-  set: vi.fn(async () => undefined), remove: vi.fn(async () => undefined), push: vi.fn((r) => ({ path: `${r.path}/p1` })),
+  set: vi.fn(async () => undefined), update: vi.fn(async () => undefined), remove: vi.fn(async () => undefined), push: vi.fn((r) => ({ path: `${r.path}/p1` })),
   onValue: vi.fn((r, cb) => { valueCallbacks.push({ path: r.path, cb }); if (r.path === '.info/connected') cb({ val: () => true, exists: () => true }); return vi.fn(); }),
-  onChildAdded: vi.fn(() => vi.fn()), onDisconnect: vi.fn(() => ({ remove: vi.fn(async () => undefined) })), serverTimestamp: vi.fn(() => 1),
+  onChildAdded: vi.fn(() => vi.fn()), onDisconnect: vi.fn(() => ({ remove: disconnectRemoveMock, set: disconnectSetMock })), serverTimestamp: vi.fn(() => 1),
 }));
 const { BrowserHostPeer, BrowserRemotePeer } = await import('../p2pPeers');
 
@@ -39,6 +46,75 @@ describe('Firebase RTDB room transport and Phase 1 regressions', () => {
     const db = await import('firebase/database');
     expect(status).toHaveBeenCalledWith(false, 'Room is full');
     expect(db.set).not.toHaveBeenCalled();
+  });
+  it('rejects a locked room before writing guest presence', async () => {
+    readyMock.mockResolvedValue({ db: dbMock, uid: 'locked-guest' });
+    readValues.set('rooms/ABCDE/state', { roomLocked: true });
+    const status = vi.fn();
+    await new BrowserRemotePeer('abcde', vi.fn(), status).connect();
+    const db = await import('firebase/database');
+    expect(status).toHaveBeenCalledWith(false, 'Room is locked by host');
+    expect(db.set).not.toHaveBeenCalled();
+  });
+  it('broadcasts clock via update instead of full state set', async () => {
+    readyMock.mockResolvedValue({ db: dbMock, uid: 'host-clock' });
+    const host = new BrowserHostPeer('abcde', vi.fn(), vi.fn(), vi.fn());
+    await host.start();
+    const db = await import('firebase/database');
+    vi.mocked(db.set).mockClear();
+    host.broadcastClock({ positionSec: 42, durationSec: 180, isPlaying: true, progressUpdatedAt: 9999 });
+    expect(db.update).toHaveBeenCalledWith(
+      { path: 'rooms/ABCDE/state' },
+      { positionSec: 42, durationSec: 180, isPlaying: true, progressUpdatedAt: 9999 },
+    );
+    expect(db.set).not.toHaveBeenCalled();
+    host.stop();
+  });
+  it('arms soft host onDisconnect metadata, emits named guests, and supports kickGuest', async () => {
+    readyMock.mockResolvedValue({ db: dbMock, uid: 'host-g' });
+    const guestsCb = vi.fn();
+    const host = new BrowserHostPeer('abcde', vi.fn(), vi.fn(), vi.fn(), undefined, guestsCb);
+    await host.start();
+    const db = await import('firebase/database');
+    expect(db.onDisconnect).toHaveBeenCalledWith({ path: 'rooms/ABCDE/meta/online' });
+    expect(db.onDisconnect).toHaveBeenCalledWith({ path: 'rooms/ABCDE/meta/lastSeen' });
+    expect(disconnectSetMock).toHaveBeenCalledWith(false);
+    expect(disconnectRemoveMock).not.toHaveBeenCalled();
+    expect(db.set).toHaveBeenCalledWith(
+      { path: 'rooms/ABCDE/meta' },
+      expect.objectContaining({ hostUid: 'host-g', online: true }),
+    );
+    const peersListener = valueCallbacks.find((item) => item.path === 'rooms/ABCDE/peers')!;
+    peersListener.cb({
+      exists: () => true,
+      val: () => ({
+        'host-g': { name: 'Host', joinedAt: 1 },
+        g1: { name: '  Ana  ', avatarId: 'mic', joinedAt: 10 },
+        g2: { name: '   ', joinedAt: 'bad' },
+      }),
+    });
+    expect(guestsCb).toHaveBeenCalledWith([
+      { uid: 'g1', name: 'Ana', avatarId: 'mic', joinedAt: 10 },
+      { uid: 'g2', name: 'Guest', joinedAt: 0 },
+    ]);
+    expect(host.kickGuest('g1')).toBe(true);
+    expect(db.set).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'rooms/ABCDE/notices/g1/p1' }),
+      expect.objectContaining({ message: 'You were removed from the room by the host.' }),
+    );
+    expect(db.remove).toHaveBeenCalledWith({ path: 'rooms/ABCDE/peers/g1' });
+    host.stop();
+  });
+  it('writes named guest presence with optional avatarId', async () => {
+    readyMock.mockResolvedValue({ db: dbMock, uid: 'guest-named' });
+    const remote = new BrowserRemotePeer('abcde', vi.fn(), vi.fn(), undefined, { name: '  Ben  ', avatarId: 'star' });
+    await remote.connect();
+    const db = await import('firebase/database');
+    expect(db.set).toHaveBeenCalledWith(
+      { path: 'rooms/ABCDE/peers/guest-named' },
+      { joinedAt: 1, name: 'Ben', avatarId: 'star' },
+    );
+    remote.stop();
   });
   it('normalizes omitted and object-map queue values from RTDB snapshots', async () => {
     readyMock.mockResolvedValue({ db: dbMock, uid: 'remote2' });

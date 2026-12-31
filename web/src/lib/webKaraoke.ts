@@ -35,6 +35,13 @@ export interface StandaloneTrack {
   reservedByAvatar?: string;
 }
 
+export interface RoomGuest {
+  uid: string;
+  name: string;
+  avatarId?: string;
+  joinedAt: number;
+}
+
 export interface StandaloneState {
   roomCode: string;
   current: StandaloneTrack | null;
@@ -54,6 +61,8 @@ export interface StandaloneState {
   allowMultipleReserves?: boolean;
   maxSongsPerGuest?: number | null;
   maxGuests?: number | null;
+  roomLocked?: boolean;
+  guests?: RoomGuest[];
 }
 
 export function interpolateStandaloneProgress(state: StandaloneState, now = Date.now()): number {
@@ -78,9 +87,13 @@ export type P2PMessage =
       avatarId?: string;
       thumbnailUrl?: string;
       playNext?: boolean;
+      durationSec?: number | null;
     }
   | { type: 'remove'; id: string }
   | { type: 'move'; id: string; dir: -1 | 1 }
+  | { type: 'move_top'; id: string }
+  | { type: 'clear_queue' }
+  | { type: 'shuffle_queue' }
   | { type: 'cmd'; command: P2PCommand; tempo?: number; positionSec?: number }
   | { type: 'send_reaction'; kind: ReactionKind; singerName: string };
 

@@ -71,3 +71,17 @@ export function isCurrentTrackForGuest(
   if (owner !== guestUid) return false;
   return previousCurrent?.id !== nextCurrent.id;
 }
+
+export function estimateQueueWaitSec(
+  queue: Array<{ durationSec?: number | null }>,
+  index: number,
+  currentRemainingSec = 0,
+): number {
+  let total = Math.max(0, currentRemainingSec);
+  const limit = Math.min(index, queue.length);
+  for (let i = 0; i < limit; i++) {
+    const dur = queue[i]?.durationSec;
+    total += typeof dur === 'number' && Number.isFinite(dur) && dur > 0 ? dur : 225;
+  }
+  return total;
+}

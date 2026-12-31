@@ -14,6 +14,14 @@ import {
   clearUserProfile,
   mergeUserInsightsImport,
 } from '../userProfile';
+import {
+  clearLastRoomCode,
+  incrementSupportSongCount,
+  loadLastRoomCode,
+  loadSupportPrefs,
+  saveLastRoomCode,
+  saveSupportMuted,
+} from '../storage';
 
 function installMemoryLocalStorage() {
   const map = new Map<string, string>();
@@ -187,5 +195,51 @@ describe('userProfile v2 migration & 3x-play cache', () => {
     const refreshed = getRecommendationSeeds(profile, 3, 'Air Supply Making Love (Karaoke HD)', { excludeSeeds: seeds });
     expect(refreshed).toHaveLength(3);
     expect(refreshed.some((s) => !seeds.includes(s))).toBe(true);
+  });
+
+  it('persists normalized last room code and ignores values shorter than 4 chars', () => {
+    expect(loadLastRoomCode()).toBe('');
+
+    saveLastRoomCode('  ab ');
+    expect(localStorage.getItem('himig_last_room_v1')).toBeNull();
+    expect(loadLastRoomCode()).toBe('');
+
+    saveLastRoomCode('  a1b2c  ');
+    expect(localStorage.getItem('himig_last_room_v1')).toBe('A1B2C');
+    expect(loadLastRoomCode()).toBe('A1B2C');
+
+    saveLastRoomCode('xyz');
+    expect(loadLastRoomCode()).toBe('A1B2C');
+
+    clearLastRoomCode();
+    expect(loadLastRoomCode()).toBe('');
+    expect(localStorage.getItem('himig_last_room_v1')).toBeNull();
+  });
+
+  it('migrates legacy unversioned support keys once to himig_karaoke_support_v2 and removes them', () => {
+    localStorage.setItem('himig_karaoke_support_muted', '1');
+    localStorage.setItem('himig_karaoke_songs_since_support', '7');
+
+    expect(loadSupportPrefs()).toEqual({ muted: true, songsSincePrompt: 7 });
+    expect(JSON.parse(localStorage.getItem('himig_karaoke_support_v2')!)).toEqual({ muted: true, songsSincePrompt: 7 });
+    expect(localStorage.getItem('himig_karaoke_support_muted')).toBeNull();
+    expect(localStorage.getItem('himig_karaoke_songs_since_support')).toBeNull();
+
+    // Subsequent legacy writes must not override v2.
+    localStorage.setItem('himig_karaoke_support_muted', '0');
+    localStorage.setItem('himig_karaoke_songs_since_support', '99');
+    expect(loadSupportPrefs()).toEqual({ muted: true, songsSincePrompt: 7 });
+
+    // Corrupted v2 never crashes and falls back cleanly.
+    localStorage.setItem('himig_karaoke_support_v2', '{bad-json');
+    expect(loadSupportPrefs()).toEqual({ muted: false, songsSincePrompt: 0 });
+
+    // Increment and mute persist under v2.
+    localStorage.setItem('himig_karaoke_support_v2', JSON.stringify({ muted: 'yes', songsSincePrompt: -5 }));
+    expect(loadSupportPrefs()).toEqual({ muted: false, songsSincePrompt: 0 });
+    expect(incrementSupportSongCount()).toBe(1);
+    expect(incrementSupportSongCount()).toBe(2);
+    saveSupportMuted();
+    expect(loadSupportPrefs()).toEqual({ muted: true, songsSincePrompt: 2 });
   });
 });
