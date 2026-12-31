@@ -16,13 +16,8 @@
   right: 0;
   height: 260px;
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
   background: radial-gradient(ellipse 80% 90% at 50% -10%, var(--ambient-glow, rgba(110, 231, 183, 0.10)) 0%, transparent 72%);
-}
-
-.remote-grid {
-  position: relative;
-  z-index: 1;
 }
 
 .remote-single,
