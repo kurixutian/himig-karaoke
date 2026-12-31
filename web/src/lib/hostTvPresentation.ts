@@ -8,6 +8,14 @@ export function hostTvPresentation(role: StandaloneRole, route: string) {
   };
 }
 
+export function shouldShowSoloHostStage(
+  role: StandaloneRole,
+  connectedPeers: number,
+  hasCurrent: boolean,
+): boolean {
+  return role === 'host' && connectedPeers === 0 && hasCurrent;
+}
+
 export function openHostControls(navigate: (path: string) => void): void {
   navigate('/remote');
 }

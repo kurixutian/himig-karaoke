@@ -18,7 +18,7 @@ import { StandaloneTvView } from './tv/StandaloneTvView';
 import { StandaloneSearch } from './StandaloneSearch';
 import { QueueList } from './QueueList';
 import type { PlaybackProgressInfo } from './tv/StandaloneStage';
-import { hostTvPresentation } from '../lib/hostTvPresentation';
+import { hostTvPresentation, shouldShowSoloHostStage } from '../lib/hostTvPresentation';
 import { historyToPlayedRefs } from '../lib/karaokeRanking';
 import { getRejoinableRoomCode, isRoomActive } from '../lib/p2pPeers';
 
@@ -190,7 +190,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
       ) : (
         <StandaloneRemoteView
           role={room.role} state={room.state} currentClientId={room.currentClientId} canManageAll={room.canManageAll}
-          displayHostStage={false} rejoinRoomCode={rejoinRoomCode}
+          displayHostStage={shouldShowSoloHostStage(room.role, room.state.connectedPeers, Boolean(room.state.current))} rejoinRoomCode={rejoinRoomCode}
           tab={tab} singerName={singerName} peerConnected={room.peerConnected} peerStatus={room.peerStatus}
           reactionCooldown={room.reactionCooldown} reactions={room.reactions} qrDataUrl={room.qrDataUrl} qrUrl={room.qrUrl} joinCodeInput={joinCodeInput}
           showTune={showTune} localPitch={localPitch} availableRates={room.availableRates} theme={theme} amoled={amoled} profile={profile} videoRef={room.videoRef}

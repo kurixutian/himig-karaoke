@@ -119,34 +119,34 @@ export function StandaloneTvView({
             }
           >
             <ReactionStack reactions={reactions} />
-            {sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
-              <div className="fullscreen-sidebar-head">
-                <div>
-                  <strong>Room Menu</strong>
-                  <span className="sidebar-room-sub tabular">Room {state.roomCode}</span>
-                </div>
-                <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
-              </div>
-              <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
-                <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search</button>
-                <button type="button" aria-pressed={sidebarTab === 'queue'} onClick={() => setSidebarTab('queue')}>Queue</button>
-                <button type="button" aria-pressed={sidebarTab === 'qr'} onClick={() => setSidebarTab('qr')}>QR</button>
-                <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Rules</button>
-              </nav>
-              <div className="fullscreen-sidebar-body">
-                {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="sidebar-governance" aria-label="Room Rules"><h2>Room Rules</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
-              </div>
-              {sidebarTab !== 'qr' && qrDataUrl && (
-                <div className="sidebar-footer-qr">
-                  <div>
-                    <span className="micro-label">Scan to join</span>
-                    <div className="tabular sidebar-footer-code">Room {state.roomCode}</div>
-                  </div>
-                  <img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} />
-                </div>
-              )}
-            </aside>}
           </StandaloneStage>
+          {sidebarOpen && <aside className="fullscreen-host-sidebar" aria-label="Host room sidebar">
+            <div className="fullscreen-sidebar-head">
+              <div>
+                <strong>Room Menu</strong>
+                <span className="sidebar-room-sub tabular">Room {state.roomCode}</span>
+              </div>
+              <button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
+            </div>
+            <nav className="fullscreen-sidebar-tabs" aria-label="Host sidebar sections">
+              <button type="button" aria-pressed={sidebarTab === 'search'} onClick={() => setSidebarTab('search')}>Search</button>
+              <button type="button" aria-pressed={sidebarTab === 'queue'} onClick={() => setSidebarTab('queue')}>Queue</button>
+              <button type="button" aria-pressed={sidebarTab === 'qr'} onClick={() => setSidebarTab('qr')}>QR</button>
+              <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Rules</button>
+            </nav>
+            <div className="fullscreen-sidebar-body">
+              {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="sidebar-governance" aria-label="Room Rules"><h2>Room Rules</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
+            </div>
+            {sidebarTab !== 'qr' && qrDataUrl && (
+              <div className="sidebar-footer-qr">
+                <div>
+                  <span className="micro-label">Scan to join</span>
+                  <div className="tabular sidebar-footer-code">Room {state.roomCode}</div>
+                </div>
+                <img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} />
+              </div>
+            )}
+          </aside>}
         </div>
       ) : (
         <div className="tv-splash">
