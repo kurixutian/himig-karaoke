@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyHostIncomingMessage } from '../hostRoomActions';
+import { addTrackToHostState, advanceHostState, applyHostIncomingMessage } from '../hostRoomActions';
 import { canJoinBeforePresence, getRejoinableRoomCode, isRoomFull, normalizeStandaloneState } from '../p2pPeers';
 import { estimateQueueWaitSec } from '../roomNotifications';
 import { createInitialStandaloneState, type StandaloneTrack } from '../webKaraoke';
@@ -133,5 +133,18 @@ describe('queue governance actions and wait estimate', () => {
     expect(estimateQueueWaitSec(queue, 0, -5)).toBe(0);
     expect(estimateQueueWaitSec(queue, 1, 30)).toBe(210);
     expect(estimateQueueWaitSec(queue, 3, 10)).toBe(10 + 180 + 225 + 225);
+  });
+
+  it('respects autoPlayNext toggle on add and track advance (default true)', () => {
+    expect(normalizeStandaloneState({}, 'ABCDE').autoPlayNext).toBe(true);
+    expect(normalizeStandaloneState({ autoPlayNext: false }, 'ABCDE').autoPlayNext).toBe(false);
+
+    const idleManual = { ...createInitialStandaloneState('ABCDE'), autoPlayNext: false };
+    expect(addTrackToHostState(idleManual, makeTrack('t1')).isPlaying).toBe(false);
+    expect(addTrackToHostState({ ...idleManual, autoPlayNext: true }, makeTrack('t1')).isPlaying).toBe(true);
+
+    const playingManual = { ...idleManual, current: makeTrack('t1'), queue: [makeTrack('t2')], isPlaying: true };
+    expect(advanceHostState(playingManual, false).nextState.isPlaying).toBe(false);
+    expect(advanceHostState({ ...playingManual, autoPlayNext: true }, false).nextState.isPlaying).toBe(true);
   });
 });

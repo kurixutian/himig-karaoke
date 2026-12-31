@@ -56,7 +56,7 @@ interface StandaloneRemoteViewProps {
   onTogglePartyMode: (enabled: boolean) => void;
   onToggleRoomLock?: (locked: boolean) => void;
   onKickGuest?: (uid: string) => void;
-  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
+  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean; autoPlayNext?: boolean }) => void;
   onThemeChange: (theme: MaterialTheme) => void;
   onAmoledChange: (enabled: boolean) => void;
   onProfileUpdated: (next: UserProfileData) => void;
@@ -419,7 +419,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
               roomCode={p.state.roomCode} qrUrl={p.qrUrl} role={p.role} peerStatus={p.peerStatus} peerConnected={p.peerConnected}
               connectedPeers={p.state.connectedPeers} queueLength={p.state.queue.length} hasCurrent={Boolean(p.state.current)}
               partyMode={p.state.partyMode} roomLocked={p.state.roomLocked} guests={p.state.guests}
-              maxSongsPerGuest={p.state.maxSongsPerGuest ?? null} maxGuests={p.state.maxGuests ?? null} allowMultipleReserves={p.state.allowMultipleReserves ?? false} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} rejoinRoomCode={p.rejoinRoomCode} theme={p.theme} amoled={p.amoled}
+              maxSongsPerGuest={p.state.maxSongsPerGuest ?? null} maxGuests={p.state.maxGuests ?? null} allowMultipleReserves={p.state.allowMultipleReserves ?? false} autoPlayNext={p.state.autoPlayNext !== false} qrDataUrl={p.qrDataUrl} joinCodeInput={p.joinCodeInput} rejoinRoomCode={p.rejoinRoomCode} theme={p.theme} amoled={p.amoled}
               onJoinCodeInputChange={p.onJoinCodeInputChange} onJoinRoom={p.onJoinRoom} onRetryConnection={p.onRetryConnection} onTogglePartyMode={p.onTogglePartyMode} onToggleRoomLock={p.onToggleRoomLock} onKickGuest={p.onKickGuest} onGovernanceChange={p.onGovernanceChange}
               onSwitchToHost={p.onSwitchToHost} onLeaveRoom={p.onLeaveRoom} onOpenScanner={p.onOpenScanner}
               onOpenOnboarding={p.onOpenOnboarding} onOpenSupport={p.onOpenSupport} onOpenAdBlocker={p.onOpenAdBlocker} onThemeChange={p.onThemeChange}

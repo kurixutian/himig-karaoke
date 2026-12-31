@@ -59,6 +59,7 @@ export interface StandaloneState {
   playedKeys?: string[];
   playedHistory?: string[];
   allowMultipleReserves?: boolean;
+  autoPlayNext?: boolean;
   maxSongsPerGuest?: number | null;
   maxGuests?: number | null;
   roomLocked?: boolean;
@@ -134,6 +135,7 @@ export function createInitialStandaloneState(roomCode: string): StandaloneState 
     seekTargetSec: 0,
     history: [],
     connectedPeers: 0,
+    autoPlayNext: true,
   };
 }
 

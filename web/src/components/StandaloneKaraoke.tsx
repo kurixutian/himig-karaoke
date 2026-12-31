@@ -194,7 +194,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           onEnded={handleEnded} onPlayingChange={room.setHostPlaying} onPlaybackProgress={handleProgress}
           onAvailableRates={room.setAvailableRates} onCommand={handleCommand}
           onCloseOverlays={closeOverlays} onOpenScanner={() => setShowScanner(true)} onOpenAdBlocker={() => setShowAdBlocker(true)} onNavigate={onNavigate}
-          maxSongsPerGuest={room.state.maxSongsPerGuest ?? null} maxGuests={room.state.maxGuests ?? null} allowMultipleReserves={room.state.allowMultipleReserves ?? false} onGovernanceChange={room.setGovernance}
+          maxSongsPerGuest={room.state.maxSongsPerGuest ?? null} maxGuests={room.state.maxGuests ?? null} allowMultipleReserves={room.state.allowMultipleReserves ?? false} autoPlayNext={room.state.autoPlayNext !== false} onGovernanceChange={room.setGovernance}
           sidebarSearch={<StandaloneSearch canPickLocalFiles profile={profile} activeTracks={activeTracks} playedTracks={playedTracks} onProfileUpdated={setProfile} onToggleFavorite={handleToggleFavorite} onAddYouTube={handleAddYouTube} onAddLocalFiles={room.addLocalFiles} />}
           sidebarQueue={<QueueList items={room.state.queue.map(toQueueItem)} currentClientId={room.currentClientId} canManageAll canDeleteAll canMoveOwn currentRemainingSec={Math.max(0, (room.state.durationSec ?? 0) - (room.state.positionSec ?? 0))} onRemove={room.removeQueueItem} onMove={room.moveQueueItem} onMoveTop={room.moveQueueItemToTop} />}
           sidebarHistory={

@@ -18,6 +18,7 @@ export interface UseYouTubePlayerOptions {
   initialVolume: number;
   initialMuted: boolean;
   initialPositionSec?: number;
+  autoPlayOnLoad?: boolean;
   onEnded: () => void;
   onPlayingChange?: (playing: boolean) => void;
   onProgress?: (currentSec: number, durationSec: number, isPlaying: boolean) => void;
@@ -53,6 +54,7 @@ export function useYouTubePlayer({
   initialVolume,
   initialMuted,
   initialPositionSec = 0,
+  autoPlayOnLoad = true,
   onEnded,
   onPlayingChange,
   onProgress,
@@ -71,8 +73,8 @@ export function useYouTubePlayer({
   const cbRef = useRef({ onEnded, onPlayingChange, onProgress, onAvailableRates });
   cbRef.current = { onEnded, onPlayingChange, onProgress, onAvailableRates };
 
-  const initRef = useRef({ initialTempo, initialVolume, initialMuted, initialPositionSec });
-  initRef.current = { initialTempo, initialVolume, initialMuted, initialPositionSec };
+  const initRef = useRef({ initialTempo, initialVolume, initialMuted, initialPositionSec, autoPlayOnLoad });
+  initRef.current = { initialTempo, initialVolume, initialMuted, initialPositionSec, autoPlayOnLoad };
 
   const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -157,7 +159,7 @@ export function useYouTubePlayer({
           width: '100%',
           height: '100%',
           playerVars: {
-            autoplay: 1,
+            autoplay: initRef.current.autoPlayOnLoad ? 1 : 0,
             controls: 0,
             iv_load_policy: 3,
             fs: 0,
@@ -179,17 +181,28 @@ export function useYouTubePlayer({
                 if (initRef.current.initialMuted) target.mute();
                 else target.unMute();
                 const curVid = videoIdRef.current;
+                const startSeconds = initRef.current.initialPositionSec > 2 ? initRef.current.initialPositionSec : 0;
+                const shouldAutoPlay = initRef.current.autoPlayOnLoad;
                 if (curVid && curVid !== latestVideoId) {
                   loadedTrackKeyRef.current = trackKeyRef.current;
-                  target.loadVideoById({ videoId: curVid, startSeconds: initRef.current.initialPositionSec > 2 ? initRef.current.initialPositionSec : 0 });
+                  if (shouldAutoPlay) target.loadVideoById({ videoId: curVid, startSeconds });
+                  else if (target.cueVideoById) target.cueVideoById({ videoId: curVid, startSeconds });
+                  else { target.loadVideoById({ videoId: curVid, startSeconds }); target.pauseVideo(); }
                 } else {
                   const dur = target.getDuration();
                   if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
-                  if (initRef.current.initialPositionSec > 2) {
-                    target.seekTo(initRef.current.initialPositionSec, true);
-                    setCurrentSec(initRef.current.initialPositionSec);
+                  if (startSeconds > 0) {
+                    target.seekTo(startSeconds, true);
+                    setCurrentSec(startSeconds);
                   }
-                  target.playVideo();
+                  if (shouldAutoPlay) target.playVideo();
+                }
+                if (!shouldAutoPlay) {
+                  setNeedsUserTap(true);
+                  setIsBuffering(false);
+                  setIsPlaying(false);
+                  cbRef.current.onPlayingChange?.(false);
+                  return;
                 }
               } catch {
                 // ignore initial call issues
@@ -280,9 +293,23 @@ export function useYouTubePlayer({
     setDurationSec(0);
     try {
       const startSeconds = initRef.current.initialPositionSec > 2 ? initRef.current.initialPositionSec : 0;
+      const shouldAutoPlay = initRef.current.autoPlayOnLoad;
       playerRef.current.setPlaybackRate(initRef.current.initialTempo);
-      playerRef.current.loadVideoById({ videoId, startSeconds });
-      scheduleAutoplayCheck(playerRef.current, () => cancelled);
+      if (shouldAutoPlay) {
+        playerRef.current.loadVideoById({ videoId, startSeconds });
+        scheduleAutoplayCheck(playerRef.current, () => cancelled);
+      } else {
+        if (playerRef.current.cueVideoById) {
+          playerRef.current.cueVideoById({ videoId, startSeconds });
+        } else {
+          playerRef.current.loadVideoById({ videoId, startSeconds });
+          playerRef.current.pauseVideo();
+        }
+        setNeedsUserTap(true);
+        setIsBuffering(false);
+        setIsPlaying(false);
+        cbRef.current.onPlayingChange?.(false);
+      }
     } catch {
       setIsBuffering(false);
       setError(classifyYouTubeError(5));

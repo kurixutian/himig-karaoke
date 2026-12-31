@@ -368,7 +368,7 @@ export function useStandaloneRoom(params: {
     updateHostState((prev) => ({ ...prev, partyMode: enabled }));
   }, [currentClientId, updateHostState]);
 
-  const setGovernance = useCallback((values: Partial<Pick<StandaloneState, 'maxSongsPerGuest' | 'maxGuests' | 'allowMultipleReserves'>>) => {
+  const setGovernance = useCallback((values: Partial<Pick<StandaloneState, 'maxSongsPerGuest' | 'maxGuests' | 'allowMultipleReserves' | 'autoPlayNext'>>) => {
     if (role !== 'host') return;
     updateHostState((prev) => ({ ...prev, ...values }));
   }, [role, updateHostState]);

@@ -98,6 +98,7 @@ export function StandaloneStage({
     initialVolume: volume,
     initialMuted: muted,
     initialPositionSec,
+    autoPlayOnLoad: isPlaying,
     onEnded,
     onPlayingChange,
     onAvailableRates,
@@ -114,11 +115,11 @@ export function StandaloneStage({
   // Reset local video state when track changes.
   useEffect(() => {
     setLocalError(null);
-    setLocalNeedsTap(false);
+    setLocalNeedsTap(!isPlaying);
     setLocalCurrentSec(0);
     setLocalDurationSec(0);
     trackStartedAtRef.current = Date.now();
-  }, [current.id]);
+  }, [current.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => {
     if (crossfadeRef.current) window.clearInterval(crossfadeRef.current.timer);
@@ -249,7 +250,7 @@ export function StandaloneStage({
             ref={videoRef}
             src={current.objectUrl}
             playsInline
-            autoPlay
+            autoPlay={isPlaying}
             onPlay={() => { setLocalPlaying(true); setLocalNeedsTap(false); onPlayingChange?.(true); }}
             onPause={() => { setLocalPlaying(false); onPlayingChange?.(false); }}
             onWaiting={() => setLocalBuffering(true)}

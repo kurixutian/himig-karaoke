@@ -30,6 +30,7 @@ interface RoomHostPanelProps {
   maxSongsPerGuest: number | null;
   maxGuests: number | null;
   allowMultipleReserves: boolean;
+  autoPlayNext?: boolean;
   qrDataUrl: string;
   joinCodeInput: string;
   rejoinRoomCode?: string;
@@ -41,7 +42,7 @@ interface RoomHostPanelProps {
   onTogglePartyMode: (enabled: boolean) => void;
   onToggleRoomLock?: (locked: boolean) => void;
   onKickGuest?: (uid: string) => void;
-  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
+  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean; autoPlayNext?: boolean }) => void;
   onSwitchToHost: () => void;
   onLeaveRoom: () => void;
   onOpenScanner: () => void;
@@ -68,6 +69,7 @@ export function RoomHostPanel({
   maxSongsPerGuest,
   maxGuests,
   allowMultipleReserves,
+  autoPlayNext = true,
   qrDataUrl,
   joinCodeInput,
   rejoinRoomCode,
@@ -206,6 +208,7 @@ export function RoomHostPanel({
               maxSongsPerGuest={maxSongsPerGuest}
               maxGuests={maxGuests}
               allowMultipleReserves={allowMultipleReserves}
+              autoPlayNext={autoPlayNext}
               onChange={onGovernanceChange}
             />
           </div>

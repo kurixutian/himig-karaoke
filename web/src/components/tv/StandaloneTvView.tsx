@@ -32,7 +32,8 @@ interface StandaloneTvViewProps {
   maxSongsPerGuest: number | null;
   maxGuests: number | null;
   allowMultipleReserves: boolean;
-  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
+  autoPlayNext?: boolean;
+  onGovernanceChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean; autoPlayNext?: boolean }) => void;
 }
 
 export function StandaloneTvView({
@@ -58,6 +59,7 @@ export function StandaloneTvView({
   maxSongsPerGuest,
   maxGuests,
   allowMultipleReserves,
+  autoPlayNext = true,
   onGovernanceChange,
 }: StandaloneTvViewProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -139,7 +141,7 @@ export function StandaloneTvView({
               <button type="button" aria-pressed={sidebarTab === 'governance'} onClick={() => setSidebarTab('governance')}>Rules</button>
             </nav>
             <div className="fullscreen-sidebar-body">
-              {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'history' ? (sidebarHistory ?? <div className="hint-box">No songs played yet this session.</div>) : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="sidebar-governance" aria-label="Room Rules"><h2>Room Rules</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
+              {sidebarTab === 'search' ? sidebarSearch : sidebarTab === 'queue' ? sidebarQueue : sidebarTab === 'history' ? (sidebarHistory ?? <div className="hint-box">No songs played yet this session.</div>) : sidebarTab === 'qr' ? <div className="sidebar-qr"><img src={qrDataUrl} alt={`QR code for room ${state.roomCode}`} /><strong>{state.roomCode}</strong></div> : <section className="sidebar-governance" aria-label="Room Rules"><h2>Room Rules</h2><RoomGovernanceControls maxSongsPerGuest={maxSongsPerGuest} maxGuests={maxGuests} allowMultipleReserves={allowMultipleReserves} autoPlayNext={autoPlayNext} onChange={onGovernanceChange} />{onOpenAdBlocker && <button type="button" className="btn-secondary" onClick={onOpenAdBlocker}>Ad-Blocker Guide</button>}</section>}
             </div>
             {sidebarTab !== 'qr' && qrDataUrl && (
               <div className="sidebar-footer-qr">

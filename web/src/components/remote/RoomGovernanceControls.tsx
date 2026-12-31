@@ -2,12 +2,30 @@ interface RoomGovernanceControlsProps {
   maxSongsPerGuest: number | null;
   maxGuests: number | null;
   allowMultipleReserves: boolean;
-  onChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean }) => void;
+  autoPlayNext?: boolean;
+  onChange: (values: { maxSongsPerGuest?: number | null; maxGuests?: number | null; allowMultipleReserves?: boolean; autoPlayNext?: boolean }) => void;
 }
 
-export function RoomGovernanceControls({ maxSongsPerGuest, maxGuests, allowMultipleReserves, onChange }: RoomGovernanceControlsProps) {
+export function RoomGovernanceControls({ maxSongsPerGuest, maxGuests, allowMultipleReserves, autoPlayNext = true, onChange }: RoomGovernanceControlsProps) {
   return (
     <>
+      <div className="gov-row">
+        <div>
+          <span className="gov-label">Autoplay Next Song</span>
+          <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
+            {autoPlayNext ? 'Songs start automatically' : 'Tap to Start Singing before each song'}
+          </div>
+        </div>
+        <div className="gov-controls">
+          <button
+            type="button"
+            className="toggle-switch"
+            aria-pressed={autoPlayNext}
+            aria-label="Toggle Autoplay Next Song"
+            onClick={() => onChange({ autoPlayNext: !autoPlayNext })}
+          />
+        </div>
+      </div>
       <div className="gov-row">
         <label className="gov-label" htmlFor="gov-reserve-limit">Reserve Limit per Guest</label>
         <div className="gov-controls">

@@ -39,12 +39,13 @@ export function advanceHostState(prev: StandaloneState, skipped: boolean): {
     : prev.history;
 
   const [next, ...rest] = prev.queue;
+  const shouldAutoPlay = prev.autoPlayNext !== false;
   return {
     nextState: {
       ...prev,
       current: next ?? null,
       queue: rest,
-      isPlaying: Boolean(next),
+      isPlaying: Boolean(next) && shouldAutoPlay,
       positionSec: 0,
       durationSec: next?.durationSec ?? 0,
       seekTargetSec: 0,
@@ -63,7 +64,8 @@ export function addTrackToHostState(
   const queue = playNext ? [track, ...prev.queue] : [...prev.queue, track];
   if (!prev.current) {
     const [first, ...rest] = queue;
-    return { ...prev, current: first ?? null, queue: rest, isPlaying: Boolean(first) };
+    const shouldAutoPlay = prev.autoPlayNext !== false;
+    return { ...prev, current: first ?? null, queue: rest, isPlaying: Boolean(first) && shouldAutoPlay };
   }
   return { ...prev, queue };
 }

@@ -53,6 +53,7 @@ export function normalizeStandaloneState(raw: unknown, fallbackRoomCode: string)
     playedKeys: toNormalizedArray(value.playedKeys).filter((x): x is string => typeof x === 'string'),
     playedHistory: toNormalizedArray(value.playedHistory).filter((x): x is string => typeof x === 'string'),
     allowMultipleReserves: Boolean(value.allowMultipleReserves),
+    autoPlayNext: value.autoPlayNext !== false,
     maxSongsPerGuest: typeof value.maxSongsPerGuest === 'number' ? value.maxSongsPerGuest : null,
     maxGuests: typeof value.maxGuests === 'number' ? value.maxGuests : null,
     roomLocked: Boolean(value.roomLocked),
