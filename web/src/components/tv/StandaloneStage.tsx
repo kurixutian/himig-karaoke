@@ -306,6 +306,7 @@ export function StandaloneStage({
           title={current.title}
           singerName={current.singerName}
           nextTrackTitle={nextTrack?.title ?? null}
+          nextTrackBy={nextTrack ? (nextTrack.reservedByName ?? nextTrack.singerName) : null}
           queueCount={upcomingCount}
           isPlaying={isYouTube ? yt.isPlaying : localPlaying}
           isBuffering={isYouTube ? yt.isBuffering : localBuffering}

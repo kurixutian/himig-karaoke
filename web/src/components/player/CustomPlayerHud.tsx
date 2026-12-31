@@ -17,6 +17,7 @@ interface CustomPlayerHudProps {
   title: string;
   singerName: string;
   nextTrackTitle?: string | null;
+  nextTrackBy?: string | null;
   queueCount?: number;
   isPlaying: boolean;
   isBuffering: boolean;
@@ -45,6 +46,7 @@ export function CustomPlayerHud({
   title,
   singerName,
   nextTrackTitle,
+  nextTrackBy,
   queueCount = 0,
   isPlaying,
   isBuffering,
@@ -131,7 +133,10 @@ export function CustomPlayerHud({
         </span>
         <span className="himig-queue-ticker-next">
           {nextTrackTitle ? (
-            <>Next: <strong>{nextTrackTitle}</strong></>
+            <>
+              <span className="himig-queue-ticker-title">Next: <strong>{nextTrackTitle}</strong></span>
+              {nextTrackBy ? <span className="himig-queue-ticker-by">· {nextTrackBy}</span> : null}
+            </>
           ) : (
             'No next song'
           )}
