@@ -16,6 +16,8 @@ import {
 interface CustomPlayerHudProps {
   title: string;
   singerName: string;
+  nextTrackTitle?: string | null;
+  queueCount?: number;
   isPlaying: boolean;
   isBuffering: boolean;
   needsUserTap: boolean;
@@ -42,6 +44,8 @@ const AUTO_HIDE_MS = 3500;
 export function CustomPlayerHud({
   title,
   singerName,
+  nextTrackTitle,
+  queueCount = 0,
   isPlaying,
   isBuffering,
   needsUserTap,
@@ -112,9 +116,28 @@ export function CustomPlayerHud({
   const shown = pinned || visible;
   const displaySec = draggingSec ?? currentSec;
   const maxDur = durationSec > 0 ? durationSec : 0;
+  const upcomingLabel = queueCount === 1 ? '1 song next' : `${queueCount} songs next`;
 
   return (
     <>
+      <div
+        className={`himig-queue-ticker${shown ? ' hud-shown' : ''}`}
+        aria-label="Upcoming queue summary"
+        aria-hidden={shown}
+      >
+        <span className="himig-queue-ticker-count tabular">
+          <span className="himig-queue-ticker-dot" aria-hidden="true" />
+          {upcomingLabel}
+        </span>
+        <span className="himig-queue-ticker-next">
+          {nextTrackTitle ? (
+            <>Next: <strong>{nextTrackTitle}</strong></>
+          ) : (
+            'No next song'
+          )}
+        </span>
+      </div>
+
       {!needsUserTap && (
         <div
           className="himig-hud-shield"
