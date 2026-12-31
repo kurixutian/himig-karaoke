@@ -6,6 +6,7 @@ import {
   findNewlyReservedTracks,
   formatReserveToast,
   GUEST_REACTION_COOLDOWN_MS,
+  isCurrentTrackForGuest,
   isNextTrackForGuest,
   REACTION_DISPLAY_DURATION_MS,
 } from '../roomNotifications';
@@ -45,5 +46,12 @@ describe('room notification guards', () => {
         { id: 't3', title: 'Ikaw at Ako', singerName: 'G', reservedByName: 'Kurixutian' },
       ]),
     ).toEqual([{ actor: 'Kurixutian', title: 'Ikaw at Ako', message: 'Kurixutian reserved Ikaw at Ako' }]);
+  });
+  it('alerts the guest when their song becomes the active current track', () => {
+    expect(isCurrentTrackForGuest(null, { id: 'a', ownerClientId: 'u1', reservedByUid: 'u1' }, 'u1')).toBe(true);
+    expect(isCurrentTrackForGuest({ id: 'old', ownerClientId: 'u2' }, { id: 'a', ownerClientId: 'u1', reservedByUid: 'u1' }, 'u1')).toBe(true);
+    expect(isCurrentTrackForGuest({ id: 'a', ownerClientId: 'u1' }, { id: 'a', ownerClientId: 'u1' }, 'u1')).toBe(false);
+    expect(isCurrentTrackForGuest({ id: 'old', ownerClientId: 'u1' }, { id: 'b', ownerClientId: 'u2', reservedByUid: 'u2' }, 'u1')).toBe(false);
+    expect(isCurrentTrackForGuest({ id: 'a', ownerClientId: 'u1' }, null, 'u1')).toBe(false);
   });
 });

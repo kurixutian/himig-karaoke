@@ -60,3 +60,14 @@ export function isNextTrackForGuest(
   if (owner !== guestUid) return false;
   return previousQueue[0]?.id !== nextFirst.id;
 }
+
+export function isCurrentTrackForGuest(
+  previousCurrent: { id: string; ownerClientId: string; reservedByUid?: string } | null | undefined,
+  nextCurrent: { id: string; ownerClientId: string; reservedByUid?: string } | null | undefined,
+  guestUid: string,
+): boolean {
+  if (!nextCurrent || !guestUid) return false;
+  const owner = nextCurrent.reservedByUid ?? nextCurrent.ownerClientId;
+  if (owner !== guestUid) return false;
+  return previousCurrent?.id !== nextCurrent.id;
+}

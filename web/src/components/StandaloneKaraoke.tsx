@@ -12,6 +12,7 @@ import {
 } from '../lib/userProfile';
 import { toQueueItem, type StandaloneTrack } from '../lib/webKaraoke';
 import { OnboardingSheet, hasCompletedOnboarding, type RoomChoice } from './OnboardingSheet';
+import { GuestTurnModal } from './GuestTurnModal';
 import { SongPreviewSheet } from './SongPreviewSheet';
 import { StandaloneRemoteView } from './remote/StandaloneRemoteView';
 import { StandaloneTvView } from './tv/StandaloneTvView';
@@ -226,6 +227,7 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           ))}
         </div>
       )}
+      {room.role === 'remote' && <GuestTurnModal alert={room.turnAlert} onDismiss={room.dismissTurnAlert} />}
       {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} rejoinRoomCode={rejoinRoomCode} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
       {showScanner && (
         <Suspense fallback={null}>

@@ -13,7 +13,7 @@ import { interpolateStandaloneProgress } from '../lib/webKaraoke';
 import { normalizeStandaloneState } from '../lib/p2pPeers';
 import { useLocalBlobs } from './useLocalBlobs';
 import { useStandalonePeers } from './useStandalonePeers';
-import { allowReaction, capVisibleReactions, findNewlyReservedTracks, formatReserveToast, GUEST_REACTION_COOLDOWN_MS, isNextTrackForGuest, REACTION_DISPLAY_DURATION_MS } from '../lib/roomNotifications';
+import { allowReaction, capVisibleReactions, findNewlyReservedTracks, formatReserveToast, GUEST_REACTION_COOLDOWN_MS, isCurrentTrackForGuest, isNextTrackForGuest, REACTION_DISPLAY_DURATION_MS } from '../lib/roomNotifications';
 import { loadUserIdentity } from '../lib/userIdentity';
 
 export type StandaloneRole = 'none' | 'host' | 'remote';
@@ -63,6 +63,7 @@ export function useStandaloneRoom(params: {
   const [peerConnected, setPeerConnected] = useState(false);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<Array<{ id: string; message: string; kind?: 'info' | 'reserve'; actor?: string; title?: string; meta?: string }>>([]);
+  const [turnAlert, setTurnAlert] = useState<{ kind: 'next' | 'now'; title: string } | null>(null);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [reactionCooldown, setReactionCooldown] = useState(false);
   const [availableRates, setAvailableRates] = useState<number[]>([0.75, 1, 1.25]);
@@ -74,7 +75,31 @@ export function useStandaloneRoom(params: {
   const lastPeerReactionRef = useRef<Map<string, number>>(new Map());
   const lastEmojiSentAtRef = useRef(0);
   const syncedRemoteRoomRef = useRef<string | null>(null);
+  const peerIdRef = useRef(peerId);
+  peerIdRef.current = peerId;
+  const turnAlertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  const dismissTurnAlert = useCallback(() => {
+    if (turnAlertTimerRef.current !== null) {
+      clearTimeout(turnAlertTimerRef.current);
+      turnAlertTimerRef.current = null;
+    }
+    setTurnAlert(null);
+  }, []);
+
+  const showTurnAlert = useCallback((kind: 'next' | 'now', title: string) => {
+    if (turnAlertTimerRef.current !== null) clearTimeout(turnAlertTimerRef.current);
+    setTurnAlert({ kind, title });
+    turnAlertTimerRef.current = setTimeout(() => {
+      turnAlertTimerRef.current = null;
+      setTurnAlert(null);
+    }, kind === 'now' ? 8000 : 6000);
+  }, []);
+
+  useEffect(() => () => {
+    if (turnAlertTimerRef.current !== null) clearTimeout(turnAlertTimerRef.current);
+  }, []);
   const blobs = useLocalBlobs();
 
   const schedule = useCallback((fn: () => void, ms: number) => {
@@ -202,10 +227,15 @@ export function useStandaloneRoom(params: {
       const normalized = normalizeStandaloneState(next, stateRef.current.roomCode);
       const prev = stateRef.current;
       if (syncedRemoteRoomRef.current === normalized.roomCode) {
+        const activeUid = peerIdRef.current;
         const prevTracks = [prev.current, ...prev.queue].filter((t): t is NonNullable<typeof t> => Boolean(t));
         const nextTracks = [normalized.current, ...normalized.queue].filter((t): t is NonNullable<typeof t> => Boolean(t));
         findNewlyReservedTracks(prevTracks, nextTracks).slice(-2).forEach((item) => flashReserveToast(item.actor, item.title));
-        if (isNextTrackForGuest(prev.queue, normalized.queue, peerId)) flashToast("You're up next!");
+        if (isCurrentTrackForGuest(prev.current, normalized.current, activeUid) && normalized.current) {
+          showTurnAlert('now', normalized.current.title);
+        } else if (isNextTrackForGuest(prev.queue, normalized.queue, activeUid) && normalized.queue[0]) {
+          showTurnAlert('next', normalized.queue[0].title);
+        }
       } else {
         syncedRemoteRoomRef.current = normalized.roomCode;
       }
@@ -320,6 +350,7 @@ export function useStandaloneRoom(params: {
     if (clean.length < 4) return;
     try { localStorage.setItem('himig_last_room_v1', clean); } catch { /* storage unavailable */ }
     syncedRemoteRoomRef.current = null;
+    dismissTurnAlert();
     blobs.revokeAll();
     replaceUrlPath(basePrefix, `/remote?code=${encodeURIComponent(clean)}`);
     setState(createInitialStandaloneState(clean));
@@ -338,6 +369,7 @@ export function useStandaloneRoom(params: {
   const leaveRoom = useCallback(() => {
     peersRef.current.stopAll();
     syncedRemoteRoomRef.current = null;
+    dismissTurnAlert();
     blobs.revokeAll();
     onResetTracker?.();
     replaceUrlPath(basePrefix, '/remote');
@@ -360,7 +392,7 @@ export function useStandaloneRoom(params: {
 
   return {
     queryCode, role, state, currentClientId, canManageAll,
-    peerStatus, peerConnected, actionToast, notifications, reactions, reactionCooldown, availableRates, setAvailableRates,
+    peerStatus, peerConnected, actionToast, notifications, turnAlert, dismissTurnAlert, reactions, reactionCooldown, availableRates, setAvailableRates,
     qrDataUrl, qrUrl, videoRef, transport, hostNewRoom, joinRoomByCode, retryConnection, leaveRoom, advanceEnded,
     addYouTube, addLocalFiles, addCachedLocalTrack, getLocalBlobFile: blobs.getFile, removeQueueItem, moveQueueItem, command, setTempo, sendReaction, setPartyMode, setGovernance,
     reportProgress, setHostPlaying, flashToast,
