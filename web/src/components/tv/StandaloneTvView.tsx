@@ -90,6 +90,7 @@ export function StandaloneTvView({
           <StandaloneStage
             current={state.current}
             nextTrack={state.queue[0] ?? null}
+            queueCount={state.queue.length}
             hasNext={state.queue.length > 0}
             isPlaying={state.isPlaying}
             tempo={state.tempo}

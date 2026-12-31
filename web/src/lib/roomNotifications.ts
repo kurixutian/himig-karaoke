@@ -12,6 +12,43 @@ export function capVisibleReactions<T>(items: T[], limit = MAX_VISIBLE_REACTIONS
   return items.slice(-limit);
 }
 
+export interface TrackSummaryRef {
+  id: string;
+  title: string;
+  singerName: string;
+  reservedByName?: string;
+}
+
+export interface ReserveNotification {
+  actor: string;
+  title: string;
+  message: string;
+}
+
+export function formatReserveToast(actor: string, title: string): ReserveNotification {
+  const cleanActor = actor.trim() || 'Guest';
+  const cleanTitle = title.trim() || 'Song';
+  return {
+    actor: cleanActor,
+    title: cleanTitle,
+    message: `${cleanActor} reserved ${cleanTitle}`,
+  };
+}
+
+export function findNewlyReservedTracks(
+  prevTracks: TrackSummaryRef[],
+  nextTracks: TrackSummaryRef[],
+): ReserveNotification[] {
+  const prevIds = new Set(prevTracks.map((t) => t.id));
+  const added: ReserveNotification[] = [];
+  for (const track of nextTracks) {
+    if (!track.id || prevIds.has(track.id)) continue;
+    prevIds.add(track.id);
+    added.push(formatReserveToast(track.reservedByName ?? track.singerName, track.title));
+  }
+  return added;
+}
+
 export function isNextTrackForGuest(
   previousQueue: Array<{ id: string; ownerClientId: string; reservedByUid?: string }>,
   nextQueue: Array<{ id: string; ownerClientId: string; reservedByUid?: string }>,

@@ -17,6 +17,7 @@ export interface PlaybackProgressInfo {
 interface StandaloneStageProps {
   current: StandaloneTrack;
   nextTrack?: StandaloneTrack | null;
+  queueCount?: number;
   hasNext: boolean;
   isPlaying: boolean;
   tempo: number;
@@ -38,6 +39,7 @@ interface StandaloneStageProps {
 export function StandaloneStage({
   current,
   nextTrack,
+  queueCount,
   hasNext,
   isPlaying,
   tempo,
@@ -233,9 +235,24 @@ export function StandaloneStage({
   }, [isYouTube, muted, yt.setMuted, videoRef]);
 
   const activeError = isYouTube ? yt.error : localError;
+  const upcomingCount = queueCount ?? (nextTrack ? 1 : 0);
+  const upcomingLabel = upcomingCount === 1 ? '1 song next' : `${upcomingCount} songs next`;
 
   return (
     <div ref={stageRef} className={`himig-stage ${ambientGlow ? 'ambient-glow-on' : ''}`} style={{ '--stage-thumbnail': current.thumbnailUrl ? `url("${current.thumbnailUrl}")` : 'none' } as CSSProperties}>
+      <div className="himig-queue-ticker" aria-label="Upcoming queue summary">
+        <span className="himig-queue-ticker-count tabular">
+          <span className="himig-queue-ticker-dot" aria-hidden="true" />
+          {upcomingLabel}
+        </span>
+        <span className="himig-queue-ticker-next">
+          {nextTrack ? (
+            <>Next: <strong>{nextTrack.title}</strong></>
+          ) : (
+            'No next song'
+          )}
+        </span>
+      </div>
       <div className="himig-stage-media">
         {isYouTube ? (
           <div key={`${current.id}_${retryKey}`} ref={ytContainerRef} style={{ width: '100%', height: '100%' }} />

@@ -198,6 +198,7 @@ export function StandaloneRemoteView(p: StandaloneRemoteViewProps) {
                 <StandaloneStage
                   current={p.state.current}
                   nextTrack={p.state.queue[0] ?? null}
+                  queueCount={p.state.queue.length}
                   hasNext={p.state.queue.length > 0}
                   isPlaying={p.state.isPlaying}
                   tempo={p.state.tempo}

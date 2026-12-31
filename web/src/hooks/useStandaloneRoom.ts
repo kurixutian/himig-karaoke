@@ -13,7 +13,7 @@ import { interpolateStandaloneProgress } from '../lib/webKaraoke';
 import { normalizeStandaloneState } from '../lib/p2pPeers';
 import { useLocalBlobs } from './useLocalBlobs';
 import { useStandalonePeers } from './useStandalonePeers';
-import { allowReaction, capVisibleReactions, GUEST_REACTION_COOLDOWN_MS, isNextTrackForGuest, REACTION_DISPLAY_DURATION_MS } from '../lib/roomNotifications';
+import { allowReaction, capVisibleReactions, findNewlyReservedTracks, formatReserveToast, GUEST_REACTION_COOLDOWN_MS, isNextTrackForGuest, REACTION_DISPLAY_DURATION_MS } from '../lib/roomNotifications';
 import { loadUserIdentity } from '../lib/userIdentity';
 
 export type StandaloneRole = 'none' | 'host' | 'remote';
@@ -62,7 +62,7 @@ export function useStandaloneRoom(params: {
   const [peerStatus, setPeerStatus] = useState(initial.role === 'none' ? 'Not in a room' : 'Connecting...');
   const [peerConnected, setPeerConnected] = useState(false);
   const [actionToast, setActionToast] = useState<string | null>(null);
-  const [notifications, setNotifications] = useState<Array<{ id: string; message: string }>>([]);
+  const [notifications, setNotifications] = useState<Array<{ id: string; message: string; kind?: 'info' | 'reserve'; actor?: string; title?: string; meta?: string }>>([]);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [reactionCooldown, setReactionCooldown] = useState(false);
   const [availableRates, setAvailableRates] = useState<number[]>([0.75, 1, 1.25]);
@@ -73,6 +73,7 @@ export function useStandaloneRoom(params: {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastPeerReactionRef = useRef<Map<string, number>>(new Map());
   const lastEmojiSentAtRef = useRef(0);
+  const syncedRemoteRoomRef = useRef<string | null>(null);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const blobs = useLocalBlobs();
 
@@ -88,10 +89,19 @@ export function useStandaloneRoom(params: {
 
   const flashToast = useCallback((msg: string) => {
     const id = randomId('toast');
-    setNotifications((prev) => [...prev, { id, message: msg }].slice(-3));
+    setNotifications((prev) => [...prev, { id, message: msg, kind: 'info' as const }].slice(-3));
     schedule(() => setNotifications((prev) => prev.filter((item) => item.id !== id)), 3600);
     setActionToast(msg);
     schedule(() => setActionToast((cur) => (cur === msg ? null : cur)), 3200);
+  }, [schedule]);
+
+  const flashReserveToast = useCallback((actor: string, title: string, meta?: string) => {
+    const n = formatReserveToast(actor, title);
+    const id = randomId('toast');
+    setNotifications((prev) => [...prev, { id, message: n.message, kind: 'reserve' as const, actor: n.actor, title: n.title, meta }].slice(-3));
+    schedule(() => setNotifications((prev) => prev.filter((item) => item.id !== id)), 4200);
+    setActionToast(n.message);
+    schedule(() => setActionToast((cur) => (cur === n.message ? null : cur)), 3600);
   }, [schedule]);
 
   const showReaction = useCallback((r: ReactionEvent) => {
@@ -143,9 +153,9 @@ export function useStandaloneRoom(params: {
       showReaction(res.broadcastReaction);
       peersRef.current.broadcast({ type: 'reaction', reaction: res.broadcastReaction });
     }
-    if (msg.type === 'add_yt' && res.nextState) flashToast(`${msg.singerName} reserved ${msg.title}`);
+    if (msg.type === 'add_yt' && res.nextState) flashReserveToast(msg.singerName, msg.title);
     if (res.nextState) { stateRef.current = res.nextState; setState(res.nextState); broadcastState(res.nextState); }
-  }, [blobs, broadcastState, flashToast, onTrackSkipped, showReaction]);
+  }, [blobs, broadcastState, flashReserveToast, flashToast, onTrackSkipped, showReaction]);
 
   const onRemoteProgress = useCallback((positionSec: number, durationSec: number, isPlaying: boolean) => {
     setState((prev) => ({ ...prev, positionSec, durationSec: durationSec > 0 ? durationSec : prev.durationSec, isPlaying, progressUpdatedAt: Date.now() }));
@@ -190,7 +200,15 @@ export function useStandaloneRoom(params: {
     role, state, connectAttempt, onHostMessage: handleIncomingHostMsg, onPeerOpen, onUpdateHostState: updateHostState,
     onRemoteState: (next) => {
       const normalized = normalizeStandaloneState(next, stateRef.current.roomCode);
-      if (isNextTrackForGuest(stateRef.current.queue, normalized.queue, peerId)) flashToast("You're up next!");
+      const prev = stateRef.current;
+      if (syncedRemoteRoomRef.current === normalized.roomCode) {
+        const prevTracks = [prev.current, ...prev.queue].filter((t): t is NonNullable<typeof t> => Boolean(t));
+        const nextTracks = [normalized.current, ...normalized.queue].filter((t): t is NonNullable<typeof t> => Boolean(t));
+        findNewlyReservedTracks(prevTracks, nextTracks).slice(-2).forEach((item) => flashReserveToast(item.actor, item.title));
+        if (isNextTrackForGuest(prev.queue, normalized.queue, peerId)) flashToast("You're up next!");
+      } else {
+        syncedRemoteRoomRef.current = normalized.roomCode;
+      }
       stateRef.current = normalized;
       setState(normalized);
     }, onRemoteProgress, onReaction: showReaction, onPeerId: setPeerId, onStatus, onToast: flashToast,
@@ -214,8 +232,8 @@ export function useStandaloneRoom(params: {
     const thumb = input.thumbnailUrl ?? `https://i.ytimg.com/vi/${input.videoId}/hqdefault.jpg`;
     if (role === 'remote') {
       const sent = peersRef.current.sendRemote({ type: 'add_yt', videoId: input.videoId, title: input.title, subtitle: input.channel, singerName, avatarId: loadUserIdentity().avatarId, thumbnailUrl: thumb, playNext: input.playNext });
-      flashToast(sent ? (input.playNext ? `Up next — ${input.title}` : `Queued — ${input.title}`) : 'Not connected to TV room yet.');
-      if (sent) onSongAdded({ ...input, thumbnailUrl: thumb });
+      if (!sent) flashToast('Not connected to TV room yet.');
+      else onSongAdded({ ...input, thumbnailUrl: thumb });
       return sent;
     }
     const denied = checkReserveAllowed(stateRef.current, input.videoId, input.title, 'host');
@@ -223,17 +241,19 @@ export function useStandaloneRoom(params: {
     onSongAdded({ ...input, thumbnailUrl: thumb });
     const pos = !stateRef.current.current ? 0 : input.playNext ? 1 : stateRef.current.queue.length + 1;
     updateHostState((prev) => addTrackToHostState(prev, { id: randomId('q'), source: 'youtube', title: input.title, subtitle: input.channel, singerName, ownerClientId: 'host', reservedByUid: 'host', reservedByName: singerName, reservedByAvatar: loadUserIdentity().avatarId, videoId: input.videoId, thumbnailUrl: thumb, isVideo: true, durationSec: null, addedAt: Date.now() }, input.playNext));
-    flashToast(pos === 0 ? `Now playing — ${input.title}` : `Queued #${pos} — ${input.title}`);
+    flashReserveToast(singerName, input.title, pos === 0 ? 'Now playing' : `Queue #${pos}`);
     return true;
-  }, [role, singerName, onNeedRoom, onSongAdded, flashToast, updateHostState]);
+  }, [role, singerName, onNeedRoom, onSongAdded, flashReserveToast, flashToast, updateHostState]);
 
   const addLocalFiles = useCallback((files: FileList) => {
     Array.from(files).forEach((file) => {
       const localKey = `loc_${file.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 48)}_${file.size}`;
       const objectUrl = blobs.create(file, localKey);
-      updateHostState((prev) => addTrackToHostState(prev, { id: localKey, source: 'local', title: file.name.replace(/\.[^.]+$/, ''), subtitle: 'Local File', singerName, ownerClientId: 'host', objectUrl, localCacheKey: localKey, isVideo: file.type.startsWith('video/') || /\.(mp4|mkv|webm)$/i.test(file.name), durationSec: null, addedAt: Date.now() }));
+      const title = file.name.replace(/\.[^.]+$/, '');
+      updateHostState((prev) => addTrackToHostState(prev, { id: localKey, source: 'local', title, subtitle: 'Local File', singerName, ownerClientId: 'host', objectUrl, localCacheKey: localKey, isVideo: file.type.startsWith('video/') || /\.(mp4|mkv|webm)$/i.test(file.name), durationSec: null, addedAt: Date.now() }));
+      flashReserveToast(singerName, title);
     });
-  }, [blobs, singerName, updateHostState]);
+  }, [blobs, singerName, flashReserveToast, updateHostState]);
 
   const addCachedLocalTrack = useCallback(async (track: { id: string; title: string; localCacheKey: string }) => {
     const rec = await getOfflineBlob(track.localCacheKey);
@@ -241,9 +261,9 @@ export function useStandaloneRoom(params: {
     const objectUrl = blobs.create(rec.blob, track.localCacheKey);
     const isVideo = rec.mimeType.startsWith('video/') || /\.(mp4|mkv|webm)$/i.test(rec.title);
     updateHostState((prev) => addTrackToHostState(prev, { id: randomId('loc'), source: 'local', title: track.title, subtitle: 'Offline Cache', singerName, ownerClientId: 'host', objectUrl, localCacheKey: track.localCacheKey, isVideo, durationSec: null, addedAt: Date.now() }));
-    flashToast(`Queued offline — ${track.title}`);
+    flashReserveToast(singerName, track.title, 'Offline');
     return true;
-  }, [blobs, singerName, updateHostState, flashToast]);
+  }, [blobs, singerName, updateHostState, flashReserveToast, flashToast]);
 
   const removeQueueItem = useCallback(async (id: string) => {
     if (role === 'remote') { peersRef.current.sendRemote({ type: 'remove', id }); return; }
@@ -299,6 +319,7 @@ export function useStandaloneRoom(params: {
     const clean = code.trim().toUpperCase();
     if (clean.length < 4) return;
     try { localStorage.setItem('himig_last_room_v1', clean); } catch { /* storage unavailable */ }
+    syncedRemoteRoomRef.current = null;
     blobs.revokeAll();
     replaceUrlPath(basePrefix, `/remote?code=${encodeURIComponent(clean)}`);
     setState(createInitialStandaloneState(clean));
@@ -316,6 +337,7 @@ export function useStandaloneRoom(params: {
   }, [role]);
   const leaveRoom = useCallback(() => {
     peersRef.current.stopAll();
+    syncedRemoteRoomRef.current = null;
     blobs.revokeAll();
     onResetTracker?.();
     replaceUrlPath(basePrefix, '/remote');

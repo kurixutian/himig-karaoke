@@ -209,7 +209,23 @@ export function StandaloneKaraoke({ route, basePrefix, onNavigate }: StandaloneK
           onNotify={room.flashToast} onNavigate={onNavigate}
         />
       )}
-      {room.notifications.length > 0 && <div className="toast-stack" role="status" aria-live="polite">{room.notifications.map((toast) => <div className="toast-banner info" key={toast.id}>{toast.message}</div>)}</div>}
+      {room.notifications.length > 0 && (
+        <div className="toast-stack" role="status" aria-live="polite">
+          {room.notifications.map((toast) => (
+            <div className={`toast-banner ${toast.kind === 'reserve' ? 'reserve' : 'info'}`} key={toast.id}>
+              {toast.kind === 'reserve' && toast.actor && toast.title ? (
+                <>
+                  <span className="toast-reserve-head">
+                    <span className="toast-reserve-dot" aria-hidden="true" />
+                    <strong>{toast.actor}</strong> reserved{toast.meta ? <span className="toast-reserve-meta"> · {toast.meta}</span> : null}
+                  </span>
+                  <span className="toast-reserve-title">{toast.title}</span>
+                </>
+              ) : toast.message}
+            </div>
+          ))}
+        </div>
+      )}
       {showOnboarding && <OnboardingSheet initialName={singerName} initialStep={hasCompletedOnboarding() ? 2 : 0} requireChoice={room.role === 'none'} rejoinRoomCode={rejoinRoomCode} theme={theme} onThemeChange={setTheme} onFinish={handleOnboardingFinish} />}
       {showScanner && (
         <Suspense fallback={null}>
