@@ -182,5 +182,10 @@ describe('userProfile v2 migration & 3x-play cache', () => {
     expect(new Set(seeds.map((s) => s.toLowerCase())).size).toBe(3);
     expect(Object.keys(loadUserProfile().songs)).toHaveLength(0);
     expect(loadUserProfile().searches).toHaveLength(0);
+
+    // On refresh, excluded seeds are rotated out in favor of fresh ones.
+    const refreshed = getRecommendationSeeds(profile, 3, 'Air Supply Making Love (Karaoke HD)', { excludeSeeds: seeds });
+    expect(refreshed).toHaveLength(3);
+    expect(refreshed.some((s) => !seeds.includes(s))).toBe(true);
   });
 });

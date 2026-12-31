@@ -11,6 +11,7 @@ import { markVideoIdBlocked } from '../lib/webYoutube';
 export interface UseYouTubePlayerOptions {
   containerRef: RefObject<HTMLDivElement | null>;
   videoId: string | null;
+  trackKey?: string | null;
   active: boolean;
   retryKey?: number;
   initialTempo: number;
@@ -45,6 +46,7 @@ export interface YouTubePlayerController {
 export function useYouTubePlayer({
   containerRef,
   videoId,
+  trackKey,
   active,
   retryKey = 0,
   initialTempo,
@@ -59,6 +61,12 @@ export function useYouTubePlayer({
   const playerRef = useRef<YtPlayerInstance | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoplayCheckRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadedTrackKeyRef = useRef<string | null>(null);
+  const videoIdRef = useRef<string | null>(videoId);
+  videoIdRef.current = videoId;
+  const effectiveTrackKey = trackKey ?? videoId;
+  const trackKeyRef = useRef<string | null>(effectiveTrackKey);
+  trackKeyRef.current = effectiveTrackKey;
 
   const cbRef = useRef({ onEnded, onPlayingChange, onProgress, onAvailableRates });
   cbRef.current = { onEnded, onPlayingChange, onProgress, onAvailableRates };
@@ -101,8 +109,27 @@ export function useYouTubePlayer({
     }, 500);
   }, [stopPolling]);
 
+  const scheduleAutoplayCheck = useCallback((target: YtPlayerInstance, isCancelled: () => boolean) => {
+    if (autoplayCheckRef.current !== null) clearTimeout(autoplayCheckRef.current);
+    autoplayCheckRef.current = setTimeout(() => {
+      if (isCancelled()) return;
+      try {
+        const st = target.getPlayerState();
+        if (st === YT_PLAYER_STATE.UNSTARTED || st === YT_PLAYER_STATE.CUED) {
+          setNeedsUserTap(true);
+          setIsBuffering(false);
+          cbRef.current.onPlayingChange?.(false);
+        }
+      } catch {
+        // ignore
+      }
+    }, 1200);
+  }, []);
+
+  // Keep a single warm YouTube iframe across consecutive YouTube tracks for fast song switching.
   useEffect(() => {
-    if (!active || !videoId || !containerRef.current) return;
+    const initialVideoId = videoIdRef.current;
+    if (!active || !initialVideoId || !containerRef.current) return;
     let cancelled = false;
     setIsReady(false);
     setIsPlaying(false);
@@ -111,6 +138,7 @@ export function useYouTubePlayer({
     setCurrentSec(0);
     setDurationSec(0);
     setError(null);
+    loadedTrackKeyRef.current = trackKeyRef.current;
 
     const mountNode = document.createElement('div');
     mountNode.style.width = '100%';
@@ -122,8 +150,10 @@ export function useYouTubePlayer({
     loadYouTubeIframeApi()
       .then((YT) => {
         if (cancelled) return;
+        const latestVideoId = videoIdRef.current ?? initialVideoId;
+        loadedTrackKeyRef.current = trackKeyRef.current;
         const player = new YT.Player(mountNode, {
-          videoId,
+          videoId: latestVideoId,
           width: '100%',
           height: '100%',
           playerVars: {
@@ -148,29 +178,23 @@ export function useYouTubePlayer({
                 target.setVolume(Math.round(Math.max(0, Math.min(1, initRef.current.initialVolume)) * 100));
                 if (initRef.current.initialMuted) target.mute();
                 else target.unMute();
-                const dur = target.getDuration();
-                if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
-                if (initRef.current.initialPositionSec > 2) {
-                  target.seekTo(initRef.current.initialPositionSec, true);
-                  setCurrentSec(initRef.current.initialPositionSec);
+                const curVid = videoIdRef.current;
+                if (curVid && curVid !== latestVideoId) {
+                  loadedTrackKeyRef.current = trackKeyRef.current;
+                  target.loadVideoById({ videoId: curVid, startSeconds: initRef.current.initialPositionSec > 2 ? initRef.current.initialPositionSec : 0 });
+                } else {
+                  const dur = target.getDuration();
+                  if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
+                  if (initRef.current.initialPositionSec > 2) {
+                    target.seekTo(initRef.current.initialPositionSec, true);
+                    setCurrentSec(initRef.current.initialPositionSec);
+                  }
+                  target.playVideo();
                 }
-                target.playVideo();
               } catch {
                 // ignore initial call issues
               }
-              autoplayCheckRef.current = setTimeout(() => {
-                if (cancelled) return;
-                try {
-                  const st = target.getPlayerState();
-                  if (st === YT_PLAYER_STATE.UNSTARTED || st === YT_PLAYER_STATE.CUED) {
-                    setNeedsUserTap(true);
-                    setIsBuffering(false);
-                    cbRef.current.onPlayingChange?.(false);
-                  }
-                } catch {
-                  // ignore
-                }
-              }, 1200);
+              scheduleAutoplayCheck(target, () => cancelled);
             },
             onStateChange: ({ data }) => {
               if (cancelled) return;
@@ -207,8 +231,9 @@ export function useYouTubePlayer({
               setIsPlaying(false);
               setNeedsUserTap(false);
               const code = Number(data);
-              if (videoId && (code === 100 || code === 101 || code === 150)) {
-                markVideoIdBlocked(videoId);
+              const activeId = videoIdRef.current;
+              if (activeId && (code === 100 || code === 101 || code === 150)) {
+                markVideoIdBlocked(activeId);
               }
               setError(classifyYouTubeError(code));
             },
@@ -224,6 +249,7 @@ export function useYouTubePlayer({
 
     return () => {
       cancelled = true;
+      loadedTrackKeyRef.current = null;
       stopPolling();
       if (autoplayCheckRef.current !== null) {
         clearTimeout(autoplayCheckRef.current);
@@ -237,7 +263,34 @@ export function useYouTubePlayer({
       playerRef.current = null;
       host.innerHTML = '';
     };
-  }, [active, videoId, retryKey, containerRef, startPolling, stopPolling]);
+  }, [active, retryKey, containerRef, startPolling, stopPolling, scheduleAutoplayCheck]);
+
+  // Switch videos in-place with loadVideoById to avoid slow iframe teardown/reload.
+  useEffect(() => {
+    if (!active || !isReady || !videoId || !playerRef.current) return;
+    if (loadedTrackKeyRef.current === effectiveTrackKey) return;
+    let cancelled = false;
+    loadedTrackKeyRef.current = effectiveTrackKey;
+    stopPolling();
+    setError(null);
+    setNeedsUserTap(false);
+    setIsPlaying(false);
+    setIsBuffering(true);
+    setCurrentSec(0);
+    setDurationSec(0);
+    try {
+      const startSeconds = initRef.current.initialPositionSec > 2 ? initRef.current.initialPositionSec : 0;
+      playerRef.current.setPlaybackRate(initRef.current.initialTempo);
+      playerRef.current.loadVideoById({ videoId, startSeconds });
+      scheduleAutoplayCheck(playerRef.current, () => cancelled);
+    } catch {
+      setIsBuffering(false);
+      setError(classifyYouTubeError(5));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [active, isReady, videoId, effectiveTrackKey, stopPolling, scheduleAutoplayCheck]);
 
   const play = useCallback(() => {
     setNeedsUserTap(false);

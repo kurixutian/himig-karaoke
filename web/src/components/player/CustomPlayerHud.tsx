@@ -65,6 +65,7 @@ export function CustomPlayerHud({
   const [visible, setVisible] = useState(true);
   const [draggingSec, setDraggingSec] = useState<number | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastShownAtRef = useRef(0);
 
   const pinned = !isPlaying || isBuffering || needsUserTap || draggingSec !== null;
 
@@ -89,9 +90,24 @@ export function CustomPlayerHud({
   }, [pinned, scheduleHide]);
 
   const reveal = useCallback(() => {
-    setVisible(true);
+    setVisible((prev) => {
+      if (!prev) lastShownAtRef.current = Date.now();
+      return true;
+    });
     scheduleHide();
   }, [scheduleHide]);
+
+  // Also wake HUD on mouse movement anywhere while in fullscreen.
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onMove = () => reveal();
+    document.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('mousemove', onMove, { passive: true });
+    return () => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('mousemove', onMove);
+    };
+  }, [isFullscreen, reveal]);
 
   const shown = pinned || visible;
   const displaySec = draggingSec ?? currentSec;
@@ -103,9 +119,14 @@ export function CustomPlayerHud({
         <div
           className="himig-hud-shield"
           aria-hidden="true"
+          onPointerMove={reveal}
+          onMouseMove={reveal}
           onClick={() => {
-            if (shown && !pinned) setVisible(false);
-            else reveal();
+            if (!shown) {
+              reveal();
+            } else if (!pinned && Date.now() - lastShownAtRef.current > 350) {
+              setVisible(false);
+            }
           }}
         />
       )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { YouTubeResult } from '@himig-karaoke/shared';
-import { appendDeduplicated, getLocalArtistAffinity, getSongBadges, historyToPlayedRefs, karaokeSuggestions, rankKaraokeResults, scoreKaraokeResult } from '../karaokeRanking';
+import { appendDeduplicated, diversifyKaraokeRecommendations, getLocalArtistAffinity, getSongBadges, historyToPlayedRefs, karaokeSuggestions, rankKaraokeResults, scoreKaraokeResult } from '../karaokeRanking';
 
 const item = (videoId: string, title: string, durationSec: number | null, channel = 'Artist'): YouTubeResult => ({ id: videoId, videoId, source: 'youtube', title, durationSec, channel, thumbnailUrl: '' });
 
@@ -40,10 +40,21 @@ describe('karaoke ranking and pagination', () => {
     expect(getSongBadges(item('abc12345678', 'Renamed Version', 180), [], refs)).toEqual(['Played']);
   });
   it('weights artists from local Insights play counts and favorites', () => {
-    const profile = { songs: { s: { channel: 'Affinity Artist', validPlayCount: 3 } }, favorites: {} } as never;
+    const profile = { songs: { s: { title: 'Song - Real Singer (Karaoke)', channel: 'CoversPH', validPlayCount: 3 } }, favorites: {} } as never;
     const affinity = getLocalArtistAffinity(profile);
-    const familiar = item('f', 'A track', 180, 'Affinity Artist');
-    const other = item('o', 'A track', 180, 'Other Artist');
+    const familiar = item('f', 'Another Track - Real Singer Karaoke', 180, 'Random Channel');
+    const other = item('o', 'Other Track Karaoke', 180, 'Other Channel');
     expect(rankKaraokeResults([other, familiar], '', [], [], affinity)[0].videoId).toBe('f');
+  });
+  it('deduplicates similar karaoke titles and deprioritizes already-seen IDs', () => {
+    const list = [
+      item('v1', 'Closer You and I (Karaoke)', 200, 'Ch1'),
+      item('v2', 'CLOSER YOU AND I - HD Karaoke Version', 200, 'Ch2'),
+      item('v3', 'Here I Am (Karaoke)', 210, 'Ch3'),
+    ];
+    const diversified = diversifyKaraokeRecommendations(list, { excludeVideoIds: new Set(['v1']), limit: 10 });
+    expect(diversified.map((x) => x.videoId)).toEqual(['v3', 'v1']);
+    const freshOnly = diversifyKaraokeRecommendations(list, { excludeVideoIds: new Set(['v1']), limit: 1 });
+    expect(freshOnly.map((x) => x.videoId)).toEqual(['v3']);
   });
 });

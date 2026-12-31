@@ -31,6 +31,7 @@ export interface YtPlayerVars {
 export interface YtPlayerInstance {
   playVideo: () => void;
   pauseVideo: () => void;
+  loadVideoById: (options: string | { videoId: string; startSeconds?: number; suggestedQuality?: string }) => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   getCurrentTime: () => number;
   getDuration: () => number;

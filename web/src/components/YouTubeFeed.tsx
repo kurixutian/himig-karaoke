@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { YouTubeResult } from '@himig-karaoke/shared';
 import { formatDuration } from '../lib/format';
 import {
   REC_CACHE_TTL_MS,
   computeUserInsights,
+  extractArtistFromKaraokeTitle,
   getRecommendationSeeds,
   isUserFavorite,
+  normalizeKaraokeBaseTitle,
   saveRecommendationCache,
   type UserProfileData,
 } from '../lib/userProfile';
 import { filterBlockedVideos, isEmbedRiskChannel, resetPipedCooldowns, searchYouTubeBrowser } from '../lib/webYoutube';
 import { IconCheck, IconHeart, IconHeartFilled, IconPlus, IconRefresh } from './Icons';
-import { appendDeduplicated, getLocalArtistAffinity, getSongBadges, rankKaraokeResults } from '../lib/karaokeRanking';
+import { appendDeduplicated, diversifyKaraokeRecommendations, getLocalArtistAffinity, getSongBadges, rankKaraokeResults } from '../lib/karaokeRanking';
 import type { StandaloneTrack } from '../lib/webKaraoke';
 
 interface YouTubeFeedProps {
@@ -50,9 +52,17 @@ export function YouTubeFeed({
   const [morePage, setMorePage] = useState(0);
   const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [noMore, setNoMore] = useState(false);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const lastSeedsRef = useRef<string[]>([]);
+  const lastMoodRef = useRef(activeMood);
   const insights = computeUserInsights(profile);
 
   useEffect(() => {
+    if (lastMoodRef.current !== activeMood) {
+      lastMoodRef.current = activeMood;
+      seenIdsRef.current.clear();
+      lastSeedsRef.current = [];
+    }
     if (activeMood === 'Favorites') return;
     setNextPageToken(null);
     setMorePage(0);
@@ -69,14 +79,21 @@ export function YouTubeFeed({
     ) {
       const cleanCached = filterBlockedVideos(cached.items).filter((i) => !isEmbedRiskChannel(i.channel));
       if (cleanCached.length > 0) {
+        lastSeedsRef.current = cached.seedQuery.replace(/^mix:/, '').split('|').filter(Boolean);
+        cleanCached.forEach((item) => seenIdsRef.current.add(item.videoId));
         setItems(cleanCached);
         return;
       }
     }
 
+    const roomQueueTitles = activeTracks.map((t) => t.title);
     const seeds = isForYou
-      ? getRecommendationSeeds(profile, roomNowPlayingTitle ? 3 : 2, roomNowPlayingTitle)
-      : [`${activeMood} ${REFRESH_VARIANTS[refreshTick % REFRESH_VARIANTS.length]}`];
+      ? getRecommendationSeeds(profile, 3, roomNowPlayingTitle, {
+          excludeSeeds: refreshTick > 0 ? lastSeedsRef.current : [],
+          roomQueueTitles,
+        })
+      : [`${activeMood} ${REFRESH_VARIANTS[(refreshTick + Math.floor(Math.random() * 2)) % REFRESH_VARIANTS.length]}`];
+    lastSeedsRef.current = seeds;
 
     let cancelled = false;
     setLoading(true);
@@ -86,7 +103,7 @@ export function YouTubeFeed({
         const seen = new Set<string>();
         const merged: YouTubeResult[] = [];
         // Interleave results across seeds so no single query dominates the feed.
-        const perSeedCap = isForYou ? (seeds.length >= 3 ? 5 : 7) : 14;
+        const perSeedCap = isForYou ? 8 : 20;
         const lists = responses.map((r) => r.results.slice(0, perSeedCap));
         setNextPageToken(responses[0]?.nextPageToken ?? null);
         const maxLen = Math.max(0, ...lists.map((l) => l.length));
@@ -98,13 +115,27 @@ export function YouTubeFeed({
             merged.push(track);
           }
         }
-        // Shuffle slightly on refresh for variety while keeping results fresh.
-        const finalItems = isForYou
-          ? [...merged].sort(() => Math.random() - 0.5).slice(0, 14)
-          : merged.slice(0, 14);
-        const artists = Object.values(profile.favorites).map((f) => f.channel);
+        const artists = Object.values(profile.favorites).flatMap((f) => {
+          const extracted = extractArtistFromKaraokeTitle(f.title, f.channel);
+          return extracted ? [f.channel, extracted] : [f.channel];
+        });
         const frequent = insights.topSongs.map((song) => song.title);
-        setItems(rankKaraokeResults(finalItems, activeMood, artists, frequent, getLocalArtistAffinity(profile)));
+        const ranked = rankKaraokeResults(merged, isForYou ? '' : activeMood, artists, frequent, getLocalArtistAffinity(profile));
+
+        const excludeVideoIds = new Set<string>(activeTracks.map((t) => t.videoId).filter((id): id is string => Boolean(id)));
+        const excludeTitleKeys = new Set<string>(activeTracks.map((t) => normalizeKaraokeBaseTitle(t.title)).filter(Boolean));
+        if (refreshTick > 0) {
+          if (seenIdsRef.current.size > 90) seenIdsRef.current.clear();
+          seenIdsRef.current.forEach((id) => excludeVideoIds.add(id));
+        }
+        const finalItems = diversifyKaraokeRecommendations(ranked, {
+          excludeVideoIds,
+          excludeTitleKeys,
+          limit: 14,
+          jitter: refreshTick > 0 ? 7 : isForYou ? 2.5 : 0,
+        });
+        finalItems.forEach((item) => seenIdsRef.current.add(item.videoId));
+        setItems(finalItems);
         setMorePage(0); setNoMore(finalItems.length === 0);
         if (isForYou && finalItems.length > 0) {
           onProfileUpdated(saveRecommendationCache(`mix:${seeds.join('|')}`, finalItems));

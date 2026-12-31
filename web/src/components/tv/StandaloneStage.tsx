@@ -91,6 +91,7 @@ export function StandaloneStage({
   const yt = useYouTubePlayer({
     containerRef: ytContainerRef,
     videoId: isYouTube ? `${current.videoId ?? ''}` : null,
+    trackKey: isYouTube ? current.id : null,
     active: isYouTube,
     retryKey,
     initialTempo: tempo,
@@ -255,7 +256,7 @@ export function StandaloneStage({
       </div>
       <div className="himig-stage-media">
         {isYouTube ? (
-          <div key={`${current.id}_${retryKey}`} ref={ytContainerRef} style={{ width: '100%', height: '100%' }} />
+          <div key={retryKey} ref={ytContainerRef} style={{ width: '100%', height: '100%' }} />
         ) : current.objectUrl ? (
           <video
             key={current.id}

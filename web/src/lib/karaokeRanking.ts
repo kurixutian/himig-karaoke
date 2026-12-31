@@ -1,5 +1,5 @@
 import type { YouTubeResult } from '@himig-karaoke/shared';
-import type { UserProfileData } from './userProfile';
+import { extractArtistFromKaraokeTitle, normalizeKaraokeBaseTitle, type UserProfileData } from './userProfile';
 
 const POSITIVE = /karaoke|instrumental|minus\s*one|lyrics?|videoke|sing\s*along/i;
 const NEGATIVE = /official\s*(music\s*)?video|live concert|reaction|cover reaction|full album|compilation|1 hour|1:00:|shorts?/i;
@@ -8,16 +8,51 @@ const MAX_SEC = 8 * 60;
 
 export function getLocalArtistAffinity(profile: Pick<UserProfileData, 'songs' | 'favorites'>): Array<{ artist: string; weight: number }> {
   const weights = new Map<string, number>();
+  const addWeight = (raw: string | null | undefined, delta: number) => {
+    const key = raw?.trim().toLowerCase() ?? '';
+    if (!key || key === 'youtube') return;
+    weights.set(key, (weights.get(key) ?? 0) + delta);
+  };
   for (const song of Object.values(profile.songs)) {
-    const artist = song.channel.trim().toLowerCase();
-    if (!artist || artist === 'youtube') continue;
-    weights.set(artist, (weights.get(artist) ?? 0) + Math.min(4, Math.max(1, song.validPlayCount)));
+    const boost = Math.min(4, Math.max(1, song.validPlayCount));
+    addWeight(song.channel, boost);
+    const extracted = extractArtistFromKaraokeTitle(song.title, song.channel);
+    if (extracted && extracted.toLowerCase() !== song.channel.trim().toLowerCase()) addWeight(extracted, boost + 1);
   }
   for (const favorite of Object.values(profile.favorites)) {
-    const artist = favorite.channel.trim().toLowerCase();
-    if (artist && artist !== 'youtube') weights.set(artist, (weights.get(artist) ?? 0) + 2);
+    addWeight(favorite.channel, 2);
+    const extracted = extractArtistFromKaraokeTitle(favorite.title, favorite.channel);
+    if (extracted && extracted.toLowerCase() !== favorite.channel.trim().toLowerCase()) addWeight(extracted, 3);
   }
   return [...weights].map(([artist, weight]) => ({ artist, weight }));
+}
+
+export function diversifyKaraokeRecommendations(
+  ranked: YouTubeResult[],
+  options: { excludeVideoIds?: Set<string>; excludeTitleKeys?: Set<string>; limit?: number; jitter?: number } = {},
+): YouTubeResult[] {
+  const limit = options.limit ?? 14;
+  const excludeIds = options.excludeVideoIds ?? new Set<string>();
+  const excludeTitles = options.excludeTitleKeys ?? new Set<string>();
+  const jitter = options.jitter ?? 0;
+
+  const working = jitter > 0
+    ? ranked.map((item, idx) => ({ item, order: idx + Math.random() * jitter })).sort((a, b) => a.order - b.order).map((x) => x.item)
+    : ranked;
+
+  const fresh: YouTubeResult[] = [];
+  const fallback: YouTubeResult[] = [];
+  const usedTitles = new Set<string>();
+
+  for (const item of working) {
+    const titleKey = normalizeKaraokeBaseTitle(item.title) || normalizeSongIdentity(item.videoId, item.title);
+    if (usedTitles.has(titleKey)) continue;
+    usedTitles.add(titleKey);
+    if (excludeIds.has(item.videoId) || excludeTitles.has(titleKey)) fallback.push(item);
+    else fresh.push(item);
+  }
+
+  return [...fresh, ...fallback].slice(0, limit);
 }
 
 export function normalizeSongIdentity(videoId: string | undefined, title: string): string {
